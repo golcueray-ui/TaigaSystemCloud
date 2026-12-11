@@ -13,3 +13,7 @@
 10. **Dağıtım** — tek APK ve EXE/MSI, lisanslar, güvenli imza, güncelleme ve kaldırma, SHA-256 ve özel Releases.
 
 Hedef gezinme sırası Ana sayfa, Cihazlar, Uzaktan kontrol, Dosyalar, Cloud, Yedekleme ve kurtarma, Otomasyon, Ayarlar. İlk kullanılabilir sürüm için FEATURES.md kabul satırlarının gerçek hedeflerde doğrulanması gerekir.
+
+### 0.2 ilerlemesi
+
+Aşama 1 ve 2 kesişiminde CLI kimliği ve doğrudan QUIC ping doğrulandı. Öncelik işletim sistemi anahtar koruması ile ortak Rust güven yöneticisi, ardından Flutter üzerinden aynı iki uç deneyi. Ağ keşfi ve Blobs aktarımı bu güven sınırına bağlanacak.

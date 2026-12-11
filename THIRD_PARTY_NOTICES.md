@@ -7,3 +7,7 @@ Linux geliştirmede [Eclipse Temurin OpenJDK](https://adoptium.net/) 17 kullanı
 CI araçları actions/checkout ve actions/upload-artifact MIT, actionlint MIT. Uygulamayla paketlenmezler.
 
 Özel depo yükümlülükleri kaldırmaz. MIT, BSD ve Apache bileşenlerinde telif ve lisansları, varsa gerekli NOTICE ve değişiklik bildirimlerini taşı. MPL kapsamındaki dosya değişiklikleri ve GPL kapsamındaki dağıtımlar için kaynak yükümlülüklerini kontrol et. AGPL değişikliklerinde ağ kullanıcılarına karşı kaynak sunma koşulları da doğabilir. Ayrı süreç kullanımı otomatik muafiyet değildir. Yayından önce gerçek dağıtım içeriğine göre incele.
+
+## 0.2 geliştirme motoru
+
+Iroh, Tokio, RustCrypto, zeroize, tempfile, anyhow ve rpassword lisans envanteri DEPENDENCIES.md içinde. Linux, Android ve Windows yerel motor çıktıları henüz dağıtıma hazırlanmadı. Windows çapraz derlemesi LLVM-MinGW libunwind içeriğini statik bağlar. Dağıtımdan önce LLVM istisnaları dahil araç zinciri bildirimlerini, Rust geçişli bağımlılıklarının telif ve lisans metinlerini gerçek hedef başına topla ve pakete dahil et. Bu özet yayın lisans paketinin yerini tutmaz.

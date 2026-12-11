@@ -10,3 +10,12 @@ Debian 13 x64 bulutta temiz araç kurulumu ve tekrar derleme başarılı. Temuri
 ## Sonraki doğrulama
 
 Galaxy S23 ve tablet üzerinde açık/koyu tema, döndürme, sistem çubukları, uzun içerik, belge seçimini iptal ve izin kaybı. Windows 10/11 üzerinde kurulum, kaldırma, Türkçe yollar, yüksek DPI ve klavye. Her iki tarafta bağımsız özet karşılaştırması, 4 GiB üzeri akış ve okuma sırasında kaynak değişimi. Sonraki modüllerde güven iptali, yeniden oynatma, yol kaçışı, dolu disk, ağ ve güç kesintisi, bozulmuş parça ve katalogsuz kurtarma. Gerçek cihaz sonuçlarını model ve sistem sürümüyle kaydet.
+
+## 0.2.0-dev · 2026-12-11
+
+- Linux Rust 1.94.0 derleme, fmt, clippy -D warnings ve 3 birim testi geçti. Kasa biçimi, ayrı ALPN ve özel IP kuralı sınandı.
+- scripts/test-lan.py loopback, tek özel IP ve aynı makinenin iki ayrı özel IPv4 adresinde geçti. Gerçek UDP/QUIC akışları. Üç bağımsız kimlik, tekrar init reddi, yanlış parola, kayıt dışı eş, yanlış istemci kimliği, iki taraflı kayıt, süreç yeniden başlatma, iki yönlü PING/PONG, yerel iptal, bozuk ve kayıp kasa sınandı. Farklı fiziksel cihazlar veya yönlendirici üzerinden trafik sınanmadı.
+- Cargo audit 376 bağımlılıkta bilinen açık raporlamadı. Bir chrono bakım uyarısı var. actionlint geçti. Actions çalıştırılmadı.
+- MSVC araçları ve GNU libgcc bu makinede yoktu. LLVM-MinGW gnullvm ile otomatik simge dışa aktarımını kısıtlayıp libunwind statik bağlandı. Windows PE32+ x64 konsol çıktısı ve Android API 26 ARM64 ELF oluşturuldu. İkili biçimler ve dinamik bağımlılıklar incelendi. İki hedefte de çalıştırma yapılmadı.
+- Java 10/10, JAR yeniden derleme ve headless çizim geçti. Mevcut APK SHA-256 doğrulandı. Java kaynakları ve APK değiştirilmedi.
+- Sırada iki fiziksel uç, kesinti sırasında eş kayıt tutarlılığı, eşzamanlı iptal, güven deposu geri alma, donanım destekli koruma ve Flutter köprü testleri var.

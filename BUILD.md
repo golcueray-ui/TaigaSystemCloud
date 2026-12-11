@@ -21,3 +21,44 @@ Windows x64 JDK 17, Git Bash ve WiX 3.x ile test ve desktop betiklerini çalış
 `.github/workflows/build.yml` yalnız workflow_dispatch. Varsayılan dala girdikten sonra Actions → TaigaLabs test packages → Run workflow. Tek hedef seçilir. Bütçe kutusu işaretlenmeden iş atlanır. Kutucuk maliyeti teknik olarak engellemez. Önce kalan kotayı ve aşımda durdurma ayarını kontrol et. 12 dakika zaman aşımı, 3 gün artifact saklama. Otomatik release yok. Runner imajında JDK 17 ve Android araçları hazır olduğundan ek önbellek yok.
 
 2026-12-11 tarihinde [runner listesi](https://github.com/actions/runner-images), [GitHub Free kotası](https://github.com/github/docs/blob/main/data/reusables/billing/actions-included-quotas.md) ve [standart fiyatlar](https://github.com/github/docs/blob/main/data/reusables/billing/actions-standard-runner-prices.md) kontrol edildi. windows-2025 x64 ve ubuntu-24.04 mevcut. Özel depoda Free için aylık 12 USD dahil hesaplama, 500 MB artifact ve depo başına 10 GB cache belirtiliyor. Standart x64 Windows 0,010 USD/dk ve Linux 0,006 USD/dk. Bu hesaba ait plan, bakiye ve harcama limiti bilinmiyor. İmaj, fiyat ve şartlar değişebilir.
+
+## Rust LAN motoru 0.2.0-dev
+
+Linux x64 için rustup, C araç zinciri ve Python 3 gerekir. engine/rust-toolchain.toml Rust 1.94.0 seçer. Depo kökünde çalıştır.
+
+```bash
+cd engine
+rustup component add rustfmt clippy
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --locked
+cd ..
+python3 scripts/test-lan.py
+```
+
+Son komut yalnız loopback kullanır. İsteğe bağlı bir veya iki yerel RFC1918 IPv4 adresi verilirse bunlara bağlanır. Test geçici ve bağımsız kasalarla ayrı süreçler açar. Python test koşucusu Linux içindir. Actions içindeki rust-lan hedefi bu kontrolleri manuel sunar. Bu görevde tetiklenmedi.
+
+### İki uçta kullanım
+
+Her cihazda kullanıcıya özel dizinde `taiga-lan cihaz.tsc init` ile yeni kasa oluştur. Terminal parolayı görünmeden ister. Aynı kasayı kopyalama. `id` komutu mevcut açık kimliği gösterir. Her iki kimliği güvenilen ayrı kanaldan tam olarak karşılaştır. Aşağıdaki A_ID ve B_ID yerine 64 haneli açık kimlikleri, örnek IP'ler yerine cihazların yerel adreslerini kullan. Parolayı argüman olarak verme.
+
+```text
+A: taiga-lan cihaz.tsc pair-listen B_ID 192.168.1.10:45190
+B: taiga-lan cihaz.tsc pair-connect A_ID 192.168.1.11:0 192.168.1.10:45190
+A: taiga-lan cihaz.tsc list
+B: taiga-lan cihaz.tsc list
+B: taiga-lan cihaz.tsc listen A_ID 192.168.1.11:45190
+A: taiga-lan cihaz.tsc connect B_ID 192.168.1.10:0 192.168.1.11:45190
+A: taiga-lan cihaz.tsc revoke B_ID
+```
+
+Her dinleyici bir bağlantı kabul eder. Çift yönlü test için iki rolü değiştir. Dosya aktarımı yok. Güvenlik duvarını kapatma veya internete port yönlendirme yapma.
+
+### Linux üzerinden motoru çapraz derleme
+
+Rustup ile `rustup target add aarch64-linux-android x86_64-pc-windows-gnullvm`. ANDROID_NDK_ROOT NDK r27d köküne, LLVM_MINGW_ROOT LLVM-MinGW 20261202 Ubuntu x64 UCRT köküne işaret eder. İlgili araç mevcutken depo kökünde `scripts/cross-lan.sh android` veya `scripts/cross-lan.sh windows`. Çıktılar engine/target altındaki hedefin debug dizininde. Android ELF bir APK değildir. Windows konsol EXE'si kurulum paketi değildir. Üretimde Windows MSVC ve imzalı paketler ayrıca doğrulanacak.
+
+### Flutter için CI kararı
+
+Flutter istemcisi eklenince manuel iki ayrı hedef kullan. SDK sürümünü ve yükleyici eyleminin SHA'sını sabitle. [flutter-action](https://github.com/subosito/flutter-action) veya doğrulanmış resmî SDK arşivi, pubspec.lock ve Cargo.lock kullan. Linux'ta Android SDK/NDK, Rust ABI kütüphanesi, flutter analyze, flutter test ve flutter build apk. Windows runner'da C++ Desktop iş yükü, MSVC Rust DLL ve flutter build windows. Önbelleği platform, SDK ve kilit dosyalarına bağla. Dağıtım anahtarını test işlerine verme. Flutter projesi henüz eklenmediğinden çalışmayan Flutter işi tanımlanmadı.

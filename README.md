@@ -4,6 +4,10 @@
 
 Windows 10/11 ve Android telefon/tablet için kişisel cihaz, dosya ve kurtarma projesi. Özel depo [golcueray-ui/TaigaSystemCloud](https://github.com/golcueray-ui/TaigaSystemCloud), ana dal `main`. Arayüz dili Türkçe.
 
+## 0.2.0-dev bağlantı motoru
+
+Ayrı Rust komut satırı aracıyla kalıcı kimlik, karşılıklı eşleştirme, güven iptali ve doğrudan QUIC bağlantısı sınanabilir. [Çalıştırma](BUILD.md) ve [güvenlik sınırları](SECURITY.md). Flutter hedef arayüzdür. Aşağıdaki Java istemcileri bağımsız çalışır.
+
 ## 0.1.0-dev ile yapılabilenler
 
 Uygulamayı açın. Görünen kapasite, masaüstünde kullanıcı klasörünün, Android'de uygulama verisinin bulunduğu birime aittir. Kaynağı ve kopyayı sistem seçicisinden sırayla seçin. Uygulama iki okumanın bayt sayısını ve SHA-256 özetini karşılaştırır. Özet metnini seçip kopyalayabilirsiniz. Bir dosya değiştiyse yeniden seçin. Sonuçlar oturumluk ve yereldir.

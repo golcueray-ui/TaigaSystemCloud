@@ -1,10 +1,14 @@
 # Mimari · TaigaLabs
 
-## Çalışan sınırlar
+## 0.2 Rust bağlantı motoru
+
+`engine/src/lib.rs` Iroh Endpoint, doğrudan özel IPv4, süre sınırı ve iki ALPN protokolünü kapsar. `main.rs` yalnızca CLI adaptörü ve güven politikasını uygular. `vault.rs` şifreli kalıcılığı sağlar. Ağ kütüphanesini bir UI üzerinden çağırmadan önce güven kontrolünü ve kimlik deposunu ortak bir Rust oturum yöneticisine taşı. Düşük seviyeli Lan çağrısı tek başına kayıtlı eş politikası değildir. Grafik uygulamalar henüz bu motoru çağırmıyor.
+
+## 0.1 çalışan referans istemciler
 
 Tek süreç. `core` Android veya masaüstü API'si bilmez. Fingerprint akıştan 128 KiB bloklarla SHA-256 ve 64 bit boyut üretir. Akışı açıp kapatan platformdur. Comparison iki sonucu RAM'de tutar. Yeni okuma eski sonucu önce geçersiz kılar. UI iş parçacığı yalnızca durumu değiştirir. Java 17 araç zinciri, Android için Java 8 sözdizimi ve API 26 tabanı kullanılır.
 
-`android` sistem belge seçicisi ve StatFs kullanır. Kalıcı URI izni istemez. `desktop` Swing, JFileChooser ve kullanıcı biriminin kullanılabilir alanını kullanır. Masaüstü paketinde jpackage ile çalışma zamanı taşınacak. `tests` ortak JVM testleridir. Android ve Windows için ayrı UI maliyeti kabul edildi. İş kurallarını ekranlara taşımayın.
+`android` sistem belge seçicisi ve StatFs kullanır. Kalıcı URI izni istemez. `desktop` Swing, JFileChooser ve kullanıcı biriminin kullanılabilir alanını kullanır. Masaüstü paketinde jpackage ile çalışma zamanı taşınacak. `tests` ortak JVM testleridir. Ayrı UI maliyeti prototiple sınırlı. İş kurallarını ekranlara taşımayın.
 
 ## Planlanan sınırlar
 

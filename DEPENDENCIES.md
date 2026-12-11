@@ -1,6 +1,6 @@
 # Bileşen değerlendirmesi · 2026-12-11
 
-Uygulamada harici motor veya Maven paketi yok. Derleme girdileri BUILD.md ve scripts/bootstrap-linux.sh içinde sabit. CI eylemleri commit SHA ile sabit. Aşağıdakiler entegrasyon öncesi araştırmadır.
+0.1 grafik istemcilerinde harici motor veya Maven paketi yok. 0.2 Rust motorunun gerçek bağımlılıkları aşağıda ayrıca kayıtlı. Derleme girdileri BUILD.md ve scripts/bootstrap-linux.sh içinde sabit. CI eylemleri commit SHA ile sabit. Aşağıdakiler entegrasyon öncesi araştırmadır.
 
 GitHub REST üzerinden 21 deponun varsayılan dalı, son gönderimi, lisans tanıması ve yayımlanmış güvenlik duyuruları kontrol edildi. Her biri için yapı manifesti okundu. Hiçbiri arşivlenmiş görünmedi. Tarih son gönderimdir, kararlılık ölçüsü değildir. Lisanslar ön inceleme düzeyindedir. Her dosyanın, alt modülün ve geçişli bağımlılığın denetimi, gerçek performans ve paket boyutu ölçümü bekliyor. W Windows, A Android anlamındadır.
 
@@ -33,3 +33,9 @@ GitHub REST üzerinden 21 deponun varsayılan dalı, son gönderimi, lisans tan�
 - [dav-server](https://github.com/messense/dav-server-rs/security/advisories/GHSA-jj29-x8v4-w733) için XML kaynak tüketimi düzeltmesi 0.12.0. [Iroh](https://github.com/n0-computer/iroh/security/advisories/GHSA-rqw2-29g8-jwxw) ve relay için 1.4.2 düzeltmelerini içermeyen sürümleri dışla.
 - [LocalSend](https://github.com/localsend/localsend/security/advisories/GHSA-hxmj-fjxh-v795) web paylaşımı düzeltmesi 1.19.0. Syncthing web GUI ve relay geçmişi, rclone ve copyparty duyuruları entegrasyon anında tekrar incelenmeli. Duyuru yokluğu güvenlik kanıtı değildir.
 - Sürüm adayları pin değildir. Entegrasyonda tam sürüm, kaynak SHA, imza, SBOM, lisans metinleri ve arayüz uyumluluk testi ekle. Önce ayrı testte platform/ABI, RAM, pil ve kesinti ölç. Sonra tek motor seç. Dış hizmet varsayılan olarak kullanma.
+
+## 0.2 Rust motorunda kullanılanlar
+
+Sürümler engine/Cargo.lock ile kilitli. Iroh 1.7.0 (MIT veya Apache-2.0) varsayılan özellikler kapalı, tls-ring açık. Tokio 1.54.1 MIT. RustCrypto argon2 0.5.3, chacha20poly1305 0.10.1, zeroize 1.9.2, tempfile 3.27.0 ve anyhow 1.0.105 MIT veya Apache-2.0. rpassword 7.5.5 Apache-2.0. Blobs veya başka bir ağ motoru eklenmedi.
+
+cargo-audit 0.23.0 taramasında ilk age denemesi x25519-dalek üzerinden curve25519-dalek 4.1.3 getiriyordu. RUSTSEC-2026-0620 nedeniyle kaldırıldı. Son kilitte 5.1.0 var. Iroh → netwatch → chrono 0.4.46 için RUSTSEC-2026-0543 bakım uyarısını izle. Uyarı bastırılmadı.
