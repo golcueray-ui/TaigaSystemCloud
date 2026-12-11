@@ -34,3 +34,5 @@ Cloud yükleme, BLAKE3 tekilleştirme ve sürüm indirimi loopback testi geçti.
 Flutter kaynakta · dar ekranda sekmeli dosyalar, genişte iki panel, Ctrl+E/J, izinler, metin ve cihaz bilgisi, sürüm indirme ve Restic. SDK doğrulaması yok.
 
 Eşitleme ve otomasyon · Rust yerel iki uç testi geçti. Ayrı okuma izni, sürümlü alım, toplu değişiklik durdurması, medya ve Android ağ/pil kuralları. Çift yönlü birleşim ve kapalı uygulamada görev yok.
+
+Ekran · Android kaynak ve Flutter izleyici geliştirmede. Yalnız görüntü, en çok 5 dakika, 2 kare/sn üst sınır. Windows yakalama, ses ve giriş yok.

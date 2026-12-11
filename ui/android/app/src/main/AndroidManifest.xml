@@ -3,8 +3,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
     <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application android:label="TaigaSystemCloud" android:allowBackup="false" android:usesCleartextTraffic="false">
+        <service android:name="tr.taigalabs.cloud.ProjectionService" android:exported="false"
+            android:stopWithTask="true" android:foregroundServiceType="mediaProjection"/>
         <activity android:name="tr.taigalabs.cloud.MainActivity" android:exported="true"
             android:theme="@android:style/Theme.Material.NoActionBar"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"

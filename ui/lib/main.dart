@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
@@ -11,6 +12,7 @@ import 'engine.dart';
 part 'library.dart';
 part 'operations.dart';
 part 'rules.dart';
+part 'screen.dart';
 
 void main() => runApp(const TaigaApp());
 

@@ -13,11 +13,13 @@ const tabs = [
   ('Hakkında', Icons.landscape_rounded),
   ('Senkronizasyon', Icons.sync),
   ('Otomasyon', Icons.schedule),
+  ('Uzaktan erişim', Icons.screen_share_outlined),
 ];
 Widget tools(int i, Map state, String? peer, VoidCallback theme) {
   final List peers = state['peers'];
   final List notes = state['notes'];
   final transfer = state['transfer'];
+  if (i == 12) return ScreenRoom(peers, state["viewer"]);
   if (i == 10 || i == 11) return Rules(peers, i == 11);
   if (i == 2) return Explorer(peers, peer);
   if (i == 3) return Transfers(transfer);

@@ -3,6 +3,7 @@ mod jobs;
 mod library;
 mod network;
 mod recovery;
+mod screen;
 mod sync;
 use crate::{
     discovery, files,
@@ -90,6 +91,7 @@ pub struct Node {
     cloud_write: Semaphore,
     queue: jobs::Queue,
     automation: sync::Automation,
+    screen: screen::Screen,
 }
 fn field<'a>(v: &'a Value, k: &str) -> Result<&'a str> {
     v[k].as_str().context("Eksik alan")
@@ -144,6 +146,7 @@ impl Node {
             cloud_write: Semaphore::new(1),
             queue: jobs::Queue::open(&home)?,
             automation: sync::Automation::open(&home)?,
+            screen: Default::default(),
             state: Mutex::new(State {
                 session,
                 access,
@@ -265,6 +268,8 @@ impl Node {
                     return files::provide(&root, path, &self.home, conn.clone(), tx).await;
                 }
                 files::list(&root, path)?
+            } else if op == "frame" {
+                self.frame(id)?
             } else if op == "info" {
                 ensure!(
                     self.state
@@ -520,7 +525,11 @@ impl Node {
             }
             "cloudPut" => self.cloud_send(peer()?, field(&msg, "path")?).await,
             "cloudList" if msg["peer"].is_null() => self.cloud_list(),
-            "info" | "note" | "cloudList" => {
+            "screenStop" => {
+                self.stop_screen();
+                Ok(Value::Null)
+            }
+            "frame" | "info" | "note" | "cloudList" => {
                 let (_, value) = self.trusted(peer()?, msg, WAIT).await?;
                 Ok(value)
             }
@@ -575,7 +584,7 @@ impl Node {
                     .map(|(id, _)| id.to_string())
                     .collect();
                 Ok(
-                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
+                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"viewer":self.viewer(),"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
                     "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"restic":recovery::available(),"relay":self.relay.is_some(),"notes":s.notifications}),
                 )
             }

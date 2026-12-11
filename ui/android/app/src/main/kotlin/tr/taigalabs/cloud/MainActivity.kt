@@ -1,5 +1,8 @@
 package tr.taigalabs.cloud
 
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
@@ -23,11 +26,59 @@ class MainActivity : FlutterActivity() {
     private external fun prepare(home: String, key: ByteArray, create: Boolean): Boolean
     private val worker = Executors.newSingleThreadExecutor()
     private var multicast: WifiManager.MulticastLock? = null
+    private var pendingViewer: String? = null
+    private var pendingResult: MethodChannel.Result? = null
+    private fun consent() {
+        val manager = getSystemService(MediaProjectionManager::class.java)
+        if (manager == null) { finishConsent(false); return }
+        runCatching { startActivityForResult(manager.createScreenCaptureIntent(), 4650) }
+            .onFailure { finishConsent(false) }
+    }
+    private fun finishConsent(ok: Boolean) {
+        pendingResult?.success(ok)
+        pendingResult = null
+        pendingViewer = null
+    }
+    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, names, results)
+        if (code == 4651 && pendingViewer != null) {
+            if (results.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) consent()
+            else finishConsent(false)
+        }
+    }
+    override fun onActivityResult(code: Int, status: Int, data: Intent?) {
+        super.onActivityResult(code, status, data)
+        if (code != 4650 || pendingViewer == null) return
+        if (status != RESULT_OK || data == null) { finishConsent(false); return }
+        val intent = Intent(this, ProjectionService::class.java)
+            .putExtra("peer", pendingViewer).putExtra("consent", data)
+        finishConsent(runCatching {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+        }.isSuccess)
+    }
     private var started = false
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "taiga/platform").setMethodCallHandler { call, result ->
+            if (call.method == "project") {
+                if (!started || pendingViewer != null || Build.VERSION.SDK_INT < 24) {
+                    result.success(false)
+                    return@setMethodCallHandler
+                }
+                pendingViewer = call.argument<String>("peer")
+                pendingResult = result
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4651)
+                } else consent()
+                return@setMethodCallHandler
+            }
+            if (call.method == "stopProjection") {
+                stopService(Intent(this, ProjectionService::class.java))
+                result.success(null)
+                return@setMethodCallHandler
+            }
             if (call.method == "power") {
                 val status = runCatching {
                     val battery = getSystemService(BatteryManager::class.java)

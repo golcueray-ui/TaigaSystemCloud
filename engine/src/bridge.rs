@@ -203,3 +203,43 @@ pub unsafe extern "C" fn taiga_free(value: *mut c_char) {
         drop(unsafe { CString::from_raw(value) })
     }
 }
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_begin(
+    mut env: jni::JNIEnv,
+    _: jni::objects::JObject,
+    peer: jni::objects::JString,
+) -> jni::sys::jboolean {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
+        let id = String::from(env.get_string(&peer)?).parse()?;
+        NODE.get().context("Motor kapalı")?.start_screen(id)
+    }))
+    .is_ok_and(|r| r.is_ok()) as u8
+}
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_frame(
+    env: jni::JNIEnv,
+    _: jni::objects::JObject,
+    bytes: jni::objects::JByteArray,
+) -> jni::sys::jboolean {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
+        NODE.get()
+            .context("Motor kapalı")?
+            .screen_image(env.convert_byte_array(bytes)?)
+    }))
+    .is_ok_and(|r| r.is_ok()) as u8
+}
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_end(
+    _: jni::JNIEnv,
+    _: jni::objects::JObject,
+) {
+    let _ = std::panic::catch_unwind(|| {
+        if let Some(node) = NODE.get() {
+            node.stop_screen()
+        }
+    });
+}

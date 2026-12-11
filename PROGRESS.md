@@ -41,3 +41,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.5 Flutter panel, kuyruk, Cloud, izinler ve kurtarma FFI komutlarını kullanıyor. Dört Dart dosyası biçimlendirici ile ayrıştırıldı. Flutter analizi ve platform denemeleri bekliyor.
 
 0.4.6 Tek yönlü çalışma alanı eşitleme ve otomasyon eklendi. İki uçlu sürüm, silme, izin ve koşul testi geçti. Android ölçümleri kaynak düzeyinde.
+
+0.4.7 Ekran aktarımı için Android sistem izni, görünür hizmet ve Flutter izleyici kaynağı. Rust izleyici sınırı testi ve izole Kotlin hizmet kontrolü geçti. Android yakalama, JNI ve oynatma cihaz bekliyor.
