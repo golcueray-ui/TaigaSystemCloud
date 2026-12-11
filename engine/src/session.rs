@@ -62,11 +62,11 @@ impl Session {
     }
     pub(crate) fn remember(&mut self, id: EndpointId) -> Result<()> {
         ensure!(id != self.id(), "Kendi kimliğiniz");
-        if self.vault.peers.insert(id) {
-            if let Err(e) = self.vault.save(&self.path, &self.password, false) {
-                self.vault.peers.remove(&id);
-                return Err(e);
-            }
+        if self.vault.peers.insert(id)
+            && let Err(e) = self.vault.save(&self.path, &self.password, false)
+        {
+            self.vault.peers.remove(&id);
+            return Err(e);
         }
         Ok(())
     }
@@ -93,6 +93,31 @@ impl Session {
         if matches!(purpose, Purpose::Pair) {
             self.remember(peer)?;
         }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn persistent_trust_and_lock() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("trusted.tsc");
+        let pass = Zeroizing::new(iroh::SecretKey::generate().public().to_string());
+        let peer = iroh::SecretKey::generate().public();
+        let open = |new| Session::open(path.clone(), pass.clone(), new);
+        let mut first = open(true)?;
+        let id = first.id();
+        assert!(open(false).is_err());
+        first.remember(peer)?;
+        drop(first);
+        let mut next = open(false)?;
+        assert_eq!(id, next.id());
+        next.require(peer)?;
+        next.revoke(peer)?;
+        drop(next);
+        assert!(open(false)?.require(peer).is_err());
         Ok(())
     }
 }

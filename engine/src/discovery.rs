@@ -77,9 +77,8 @@ pub async fn run(node: Arc<Node>) -> Result<()> {
                 let SocketAddr::V4(source)=source else {continue};
                 if !source.ip().is_private() || n>=buf.len(){continue;}
                 let Ok(s)=std::str::from_utf8(&buf[..n]) else {continue};
-                if let Some((id,addr))=verify(s,*source.ip()){
-                    if id!=node.id{node.hint(id,addr);}
-                }
+                if let Some((id,addr))=verify(s,*source.ip())
+                    && id!=node.id{node.hint(id,addr);}
             }
         }
     }

@@ -97,6 +97,7 @@ mod tests {
         let mut gate = Gate::default();
         let invite = Invite::issue(&key, addr).unwrap();
         let text = invite.text.clone();
+        assert_eq!(invite.address, addr);
         assert!(Invite::parse(&text.replace(":8000", ":8001")).is_err());
         gate.replace(invite);
         assert!(gate.claim(&text, key.public()).is_err());
