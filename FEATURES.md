@@ -26,3 +26,5 @@ Durumlar Planlandı → Geliştiriliyor → Derlendi → Otomatik test edildi �
 Kuyruk kaydı ve çalışma klasörü işlemleri otomatik test edildi. Tam süreç yeniden başlatma, Windows junction ve cihaz testleri bekliyor.
 
 İnternet ve cihaz bilgileri geliştiriliyor. Relay adres kontrolü otomatik test edildi. Gerçek NAT geçişi bekliyor.
+
+Restic yerel şifreli yedekleme ve doğrulamalı geri yükleme Linux üzerinde otomatik test edildi. Format onayı yok.

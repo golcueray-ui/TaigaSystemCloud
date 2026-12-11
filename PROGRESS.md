@@ -33,3 +33,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.1 Kaydedilen işler, düzenlenebilir çalışma alanı ve önizleme komutları Rust içinde. Normal disk paylaşımları salt okunur kalır. UI ve ağ katmanları sırada.
 
 0.4.2 İsteğe bağlı özel relay, arayüz yenileme, mesaj ve durum izinleri eklendi. Dış sunucu kullanılmadı. Fiziksel ağ doğrulaması bekliyor.
+
+0.4.3 Restic 0.20.0 ile gerçek eski sürüm kurtarıldı. Windows paket motoru ve uzak REST doğrulaması bekliyor.

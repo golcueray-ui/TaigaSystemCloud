@@ -45,3 +45,7 @@ cargo-audit 0.23.0 taramasında ilk age denemesi x25519-dalek üzerinden curve25
 - [Iroh Blobs 0.105.0](https://github.com/n0-computer/iroh-blobs) fs-store özelliğiyle Rust motoruna entegre edildi. Yerel QUIC üzerinde test edildi. cap-std 4.0.3 dizin yetkileri, BLAKE3 1.8.9 bütünlük, socket2 0.6.7 ve if-addrs 0.15.0 multicast içindir. Rust sürümleri engine/Cargo.lock içinde.
 - [Flutter FFI](https://pub.dev/packages/ffi) 2.2.0, [qr_flutter](https://pub.dev/packages/qr_flutter) 4.1.0, [mobile_scanner](https://pub.dev/packages/mobile_scanner) 7.5.1, [file_picker](https://pub.dev/packages/file_picker) 13.6.1 kaynakta sabit. Pub çözümü/derlemesi yapılmadı. jni 0.21.1 ve windows-sys 0.61.2 hedefe özel.
 - Bu oturum tam güvenlik taraması içermedi. Üretimden önce güncel kilitleri ve mobil eklentilerin yerel dağıtım şartlarını incele.
+
+## 0.4
+
+Restic v0.20.0 CLI BSD-2-Clause. Uygulama sadece kendi dizinindeki engines/restic(.exe) yolunu kullanır. Linux testi için doğrulanmış hazır motor geçici dizindeydi. Dağıtımda sabit sürüm, doğrulanmış imza ve sağlama toplamı ile motoru ekle. Rest Server ayrı bir isteğe bağlı HTTPS depo hedefi. Iroh tabanlı çoğaltma için ikinci Syncthing kimliği eklenmedi. Serde 1.0.230 MIT veya Apache-2.0 kuyruk için doğrudan kullanılır.

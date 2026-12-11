@@ -1,6 +1,7 @@
 mod jobs;
 mod library;
 mod network;
+mod recovery;
 use crate::{
     discovery, files,
     invite::{Gate, Invite},
@@ -79,6 +80,7 @@ pub struct Node {
     store: FsStore,
     downloads: Semaphore,
     edits: Mutex<()>,
+    backups: Semaphore,
     queue: jobs::Queue,
 }
 fn field<'a>(v: &'a Value, k: &str) -> Result<&'a str> {
@@ -129,6 +131,7 @@ impl Node {
             store,
             downloads: Semaphore::new(1),
             edits: Mutex::new(()),
+            backups: Semaphore::new(1),
             queue: jobs::Queue::open(&home)?,
             state: Mutex::new(State {
                 session,
@@ -452,6 +455,8 @@ impl Node {
                 let (_, value) = self.trusted(peer()?, msg, WAIT).await?;
                 Ok(value)
             }
+            "recovery" => self.recovery(msg).await,
+            "suggested" => Ok(recovery::suggested()),
             "local" => self.local_file(&msg),
             "edit" | "preview" => {
                 let (_, v) = self.trusted(peer()?, msg, WAIT).await?;
@@ -499,7 +504,7 @@ impl Node {
                     .collect();
                 Ok(
                     json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"free":available,"transfer":s.transfer,
-                    "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"relay":self.relay.is_some(),"notes":s.notifications}),
+                    "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"restic":recovery::available(),"relay":self.relay.is_some(),"notes":s.notifications}),
                 )
             }
             "invite" => {
