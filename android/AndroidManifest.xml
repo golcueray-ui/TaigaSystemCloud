@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="tr.taigalabs.cloud.debug" android:versionCode="1" android:versionName="0.1.0-dev">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <application android:label="TaigaSystemCloud" android:theme="@style/Taiga"
+        android:icon="@drawable/taiga" android:allowBackup="false" android:usesCleartextTraffic="false">
+        <activity android:name="tr.taigalabs.cloud.MainActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

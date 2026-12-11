@@ -1,0 +1,8 @@
+<resources>
+    <style name="Taiga" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#11141F</item>
+        <item name="android:colorAccent">#AAB5FF</item>
+    </style>
+    <color name="surface">#202535</color>
+    <color name="accent">#AAB5FF</color>
+</resources>
