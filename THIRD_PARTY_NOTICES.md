@@ -11,3 +11,5 @@ CI araçları actions/checkout ve actions/upload-artifact MIT, actionlint MIT. U
 ## 0.2 geliştirme motoru
 
 Iroh, Tokio, RustCrypto, zeroize, tempfile, anyhow ve rpassword lisans envanteri DEPENDENCIES.md içinde. Linux, Android ve Windows yerel motor çıktıları henüz dağıtıma hazırlanmadı. Windows çapraz derlemesi LLVM-MinGW libunwind içeriğini statik bağlar. Dağıtımdan önce LLVM istisnaları dahil araç zinciri bildirimlerini, Rust geçişli bağımlılıklarının telif ve lisans metinlerini gerçek hedef başına topla ve pakete dahil et. Bu özet yayın lisans paketinin yerini tutmaz.
+
+0.3 Rust eklemelerinde iroh-blobs, cap-std, fs2, futures-util, socket2, jni, windows-sys ve serde_json MIT veya Apache-2.0 seçeneklerine sahip. BLAKE3 Apache-2.0 seçeneğine sahip. if-addrs MIT veya BSD-3-Clause. data-encoding ve tokio-util MIT. Flutter kaynaklarındaki ffi, mobile_scanner ve qr_flutter BSD tarzı lisanslar, file_picker MIT. Yayın öncesi gerçek geçişli paketler, platform kamera bileşenleri, lisans metinleri ve telifleri dahil edilmeli.

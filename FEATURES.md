@@ -1,4 +1,4 @@
-# Durum · 0.2.0-dev motor ve 0.1.0-dev istemciler
+# Durum · 0.3.0-dev motor ve 0.1.0-dev istemciler
 
 Durumlar Planlandı → Geliştiriliyor → Derlendi → Otomatik test edildi → Gerçek cihazda test edildi → Tamamlandı. Platform nedeniyle kısıtlı ayrıca işaretlenir. Alt bileşen başarısı bütün özelliği onaylamaz.
 
@@ -11,7 +11,11 @@ Durumlar Planlandı → Geliştiriliyor → Derlendi → Otomatik test edildi �
 | Şifreli kimlik, yeniden başlatmada kalıcılık, güven iptali ve yabancı kimliği reddetme | Otomatik test edildi | CLI, işletim sistemi deposu bekliyor |
 | Karşılıklı tam kimlik eşleştirmesi ve iki yönlü LAN ping | Otomatik test edildi | Linux üzerinde iki süreç, fiziksel ağ ve grafik arayüz bekliyor |
 | İnternet, P2P ve relay | Planlandı | Ağ koşullarına bağlı |
-| Dosya aktarımı, doğrulama, kopmada veri koruması | Planlandı | Şimdilik yalnız yerel karşılaştırma |
+| QR davet metni, onay, yeniden kullanım reddi | Otomatik test edildi | Kamera ve ekran doğrulanmadı |
+| İmzalı keşif, yeniden bağlanma | Geliştiriliyor | İmza ve adres testi geçti, multicast ve zamanlayıcı saha testi yok |
+| Dosya aktarımı, doğrulama, kopmada devam | Otomatik test edildi | Linux loopback, 8 MiB, işlem içinde yeniden istek |
+| Salt okunur klasör listeleme, izin ve iptal | Otomatik test edildi | Linux, Windows reparse ve Android belge sağlayıcıları bekliyor |
+| Flutter, FFI, Android Keystore, Windows DPAPI | Geliştiriliyor | Kaynak var, platform doğrulaması yok |
 | Canlı ekran ve kontrol | Planlandı | Android'de onaysız yakalama platform nedeniyle kısıtlı |
 | Canlı dosya erişimi ve kişisel Cloud | Planlandı | Ayrı davranışlar |
 | Bağımsız yedek ve gerçek kurtarma | Planlandı | Format onayı yok |

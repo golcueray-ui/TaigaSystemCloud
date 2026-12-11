@@ -39,3 +39,9 @@ GitHub REST üzerinden 21 deponun varsayılan dalı, son gönderimi, lisans tan�
 Sürümler engine/Cargo.lock ile kilitli. Iroh 1.7.0 (MIT veya Apache-2.0) varsayılan özellikler kapalı, tls-ring açık. Tokio 1.54.1 MIT. RustCrypto argon2 0.5.3, chacha20poly1305 0.10.1, zeroize 1.9.2, tempfile 3.27.0 ve anyhow 1.0.105 MIT veya Apache-2.0. rpassword 7.5.5 Apache-2.0. Blobs veya başka bir ağ motoru eklenmedi.
 
 cargo-audit 0.23.0 taramasında ilk age denemesi x25519-dalek üzerinden curve25519-dalek 4.1.3 getiriyordu. RUSTSEC-2026-0620 nedeniyle kaldırıldı. Son kilitte 5.1.0 var. Iroh → netwatch → chrono 0.4.46 için RUSTSEC-2026-0543 bakım uyarısını izle. Uyarı bastırılmadı.
+
+## 0.3 eklemeleri
+
+- [Iroh Blobs 0.105.0](https://github.com/n0-computer/iroh-blobs) fs-store özelliğiyle Rust motoruna entegre edildi. Yerel QUIC üzerinde test edildi. cap-std 4.0.3 dizin yetkileri, BLAKE3 1.8.9 bütünlük, socket2 0.6.7 ve if-addrs 0.15.0 multicast içindir. Rust sürümleri engine/Cargo.lock içinde.
+- [Flutter FFI](https://pub.dev/packages/ffi) 2.2.0, [qr_flutter](https://pub.dev/packages/qr_flutter) 4.1.0, [mobile_scanner](https://pub.dev/packages/mobile_scanner) 7.5.1, [file_picker](https://pub.dev/packages/file_picker) 13.6.1 kaynakta sabit. Pub çözümü/derlemesi yapılmadı. jni 0.21.1 ve windows-sys 0.61.2 hedefe özel.
+- Bu oturum tam güvenlik taraması içermedi. Üretimden önce güncel kilitleri ve mobil eklentilerin yerel dağıtım şartlarını incele.

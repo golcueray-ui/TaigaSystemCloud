@@ -17,3 +17,7 @@ Hedef gezinme sırası Ana sayfa, Cihazlar, Uzaktan kontrol, Dosyalar, Cloud, Ye
 ### 0.2 ilerlemesi
 
 Aşama 1 ve 2 kesişiminde CLI kimliği ve doğrudan QUIC ping doğrulandı. Öncelik işletim sistemi anahtar koruması ile ortak Rust güven yöneticisi, ardından Flutter üzerinden aynı iki uç deneyi. Ağ keşfi ve Blobs aktarımı bu güven sınırına bağlanacak.
+
+### 0.3 ilerlemesi
+
+Aşama 2 ve 3 için QR ve izin deneyi ile çift yönlü Iroh Blobs aktarımı geçti. Sonraki hedefler ağ değişimi, iptal, uygulama yeniden başladığında aktarım devamı, platform köprüleri ve Android belge sağlayıcıları. Ayrıntılar PROGRESS.md içinde.

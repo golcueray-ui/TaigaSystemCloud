@@ -1,5 +1,13 @@
 # Mimari · TaigaLabs
 
+## 0.3 ortak oturum ve uygulama katmanı
+
+Session TSC1 kilidini, açık kimliği ve güven listesini sahiplenir. CLI manuel ALPN ile devam eder. app özelliği yeni taigalabs/session/3 ALPN üzerinden Node, tek Tokio çalışma zamanı ve kısıtlı JSON komutları sağlar. Yeni dosya protokolü eski CLI ile konuşmaz.
+
+Flutter Isolate.run içinden taiga_request çağırır, sonucu taiga_free ile bırakır. Yalnız komutlar, durum ve yollar taşınır. Anahtar ve dosya içeriği Dart'a dönmez. Android platform kanalı güvenli açılışı başlatır. JNI sırrı Rust'a verir. Windows tarafında DPAPI kullanılır.
+
+Her get isteği için ayrı geçici Iroh Blobs deposu yalnız istenen dosyayı sunar. Alıcı FsStore önbelleği sunucuya bağlanmaz. Alıcı hash bazında eksik aralıkları ister. Hedefte geçici kopya tam BLAKE3 ve boyut doğrulamasından geçer, mevcut hedefi değiştirmeyen hard link ile yayımlanır. Kaynak silinmez.
+
 ## 0.2 Rust bağlantı motoru
 
 `engine/src/lib.rs` Iroh Endpoint, doğrudan özel IPv4, süre sınırı ve iki ALPN protokolünü kapsar. `main.rs` yalnızca CLI adaptörü ve güven politikasını uygular. `vault.rs` şifreli kalıcılığı sağlar. Ağ kütüphanesini bir UI üzerinden çağırmadan önce güven kontrolünü ve kimlik deposunu ortak bir Rust oturum yöneticisine taşı. Düşük seviyeli Lan çağrısı tek başına kayıtlı eş politikası değildir. Grafik uygulamalar henüz bu motoru çağırmıyor.

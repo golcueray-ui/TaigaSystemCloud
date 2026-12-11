@@ -1,5 +1,11 @@
 # Test günlüğü · 2026-12-11
 
+## 0.3.0-dev · Linux hedefli kontroller
+
+8/8 Rust kütüphane testi geçti. Özel adresler, ALPN ayrımı, bozuk kasa, oturum kilidi ve yeniden açmada güven/iptal, QR imza değişikliği + tekrar + süre, keşif kaynak imzası, dizin sınırı ve ikili aktarım. Son test tek süreçte iki ayrı Iroh endpoint ve geçici kasa kullanır. QR metniyle onay öncesi güven reddi, paylaşım öncesi liste reddi, her iki yönde 131077 bayt aktarımı, içerik eşitliği, üzerine yazma reddi, iptal sinyali doğrulandı. 8 MiB aktarım 256 KiB ilerlemeden sonra bağlantı kapatılarak kesildi. Boş olmayan eksik önbellek ve ikinci istekle tam dosya doğrulandı.
+
+Cargo check ve Clippy (-D warnings) ile varsayılan ve app kodları Linux'ta kontrol edildi. Dart dosyaları wasm-fmt/dart_fmt 0.4.0 ile sözdizimi/biçim kontrolünden geçti. Android XML ve pubspec YAML ayrıştırıldı. Flutter analyzer, native platform derleme, kamera, multicast ağı, otomatik yeniden deneme zamanlaması, gerçek cihaz, süreç ölümü ve 4 GiB üzeri dosya test edilmedi. Önceki istemciler ve paketler yeniden derlenmedi.
+
 Debian 13 x64 bulutta temiz araç kurulumu ve tekrar derleme başarılı. Temurin 17.0.21.1+2. BUILD.md komutlarıyla yeniden çalıştırılabilir.
 
 - scripts/test.sh 10/10 geçti. Boş akış ve abc SHA-256 vektörleri, kısa okumalı 1 MiB + 9 bayt, eşitlik, tek bayt değişimi, eski sonucu temizleme, Türkçe kapasite, bilinmeyen kapasite, okuma hatası ve iptal.

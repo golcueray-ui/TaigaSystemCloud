@@ -1,10 +1,19 @@
-# Devam noktası · 0.2.0-dev · 2026-12-11
+# Devam noktası · 0.3.0-dev · 2026-12-11
+
+GitHub dalı feature/bootstrap. main korunuyor. Rust + Flutter. Java ve Swing referansına özellik ekleme. Kullanıcı evine dönene ve talimatı değiştirene kadar yalnız kaynak geliştirme ve küçük kontroller. APK, EXE, MSI, JAR, kurulum paketi, çapraz derleme, tam build, Actions ve release yok. Ücretli servis kullanma. Önceki araştırmaları veya tam bağımlılık taramalarını tekrarlama.
+
+- engine/src/session.rs mevcut TSC1 kasasını ortaklaştırdı. Eski CLI korunuyor. Yeni bağlantı yüzeyi Cargo app özelliğiyle açılıyor. İmzalı davet, ikinci cihaz onayı, imzalı yerel keşif, eş yönetimi, salt okunur yetki, Iroh Blobs ve BLAKE3 mevcut. Rust kütüphane testleri 8/8. Gerçek QUIC loopback, iki yönlü dosya ve 8 MiB kesinti testi geçti. TESTING.md sınırlarına bak.
+- ui/ Flutter kaynakları, Kotlin Keystore → JNI, Windows kullanıcı DPAPI ve Dart FFI kaynakları eklendi. Flutter SDK yok. Dart yalnız sözdizimi kontrolünden geçti. Platform bağdaştırıcıları derlenmedi. Paket ve fiziksel cihaz testi yapılmadı.
+- Sonraki dar görev, kullanıcı hâlâ uzaktaysa, oturum durdurma ve ağ değişiminde yeniden bağlanmayı sağlamlaştırmak. Android arka planında duyuruyu kes, IP değişiminde endpoint'i yeniden bağla, aktarım sırasında iptal ve süreç yeniden başlatma testlerini ekle. Ardından güvenli önbellek temizliği ve gelen dosyalar için Android SAF dışa aktarması.
+- Derleme izni geldiğinde Flutter platform dosyalarını mevcut Kotlin/manifest ve Dart kaynaklarını koruyarak tamamla. Native kütüphane yükleme, Keystore ve DPAPI yeniden başlatma, anahtar kaybı, kamera, Windows güvenlik duvarı, S23 ile iki cihaz testi ve çok büyük dosya doğrulaması bekliyor.
+
+## Önceki çalışma · 0.2
 
 GitHub feature/bootstrap dalında devam et. main birleştirilmedi. engine/ Rust 1.94.0 + Iroh 1.7.0. CLI'da şifreli kalıcı kimlik, elle doğrulanan iki açık anahtarla eşleştirme, liste, iptal, doğrudan QUIC ve iki yönlü ping çalıştı. BUILD.md komutları ve TESTING.md sonuçlarına bak. Motor Windows x64 ve Android ARM64 için çapraz derlendi. Sadece Linux'ta çalıştırıldı. Aynı makinenin iki özel adresi fiziksel cihaz testinin yerini tutmaz. chrono bakım uyarısı izlenecek.
 
 Java/Swing ve Android 0.1 referanslarını koru. Yeni ekranları Flutter'da hedefle. Rust tek bağlantı motoru, Kotlin işletim sistemi adaptörü. Karar ve kanıtlar DECISIONS.md sonunda. Flutter SDK indirme alanı bu ortamda 403 verdi. Flutter derlemesi ve Actions çalıştırılmadı. Ücretli iş başlatma.
 
-**Sonraki somut görev:** CLI'daki eş politikası ve kasa işlemlerini test edilebilir ortak Rust oturum yöneticisine çıkar. Anahtar sağlayıcı sınırı ve Android Keystore sarmalama adaptörüyle başla. Yeni kimlik oluşturma, yeniden başlatma ve anahtar kaybını doğrula. Ardından Windows DPAPI ve Flutter kimlik/eşleştirme ekranını aynı motora bağla. Ham anahtarı Dart'a verme. QR, keşif, dosya aktarımı, masaüstü kontrolü ve yedek henüz yok.
+**0.2 sonundaki hedef (tarihsel):** CLI'daki eş politikası ve kasa işlemlerini test edilebilir ortak Rust oturum yöneticisine çıkar. Anahtar sağlayıcı sınırı ve Android Keystore sarmalama adaptörüyle başla. Yeni kimlik oluşturma, yeniden başlatma ve anahtar kaybını doğrula. Ardından Windows DPAPI ve Flutter kimlik/eşleştirme ekranını aynı motora bağla. Ham anahtarı Dart'a verme. QR, keşif, dosya aktarımı, masaüstü kontrolü ve yedek henüz yok.
 
 ## Önceki çalışma · 0.1
 

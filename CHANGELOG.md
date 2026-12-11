@@ -1,5 +1,11 @@
 # Değişiklikler
 
+## 0.3.0-dev · yayımlanmadı
+
+- Ortak güven deposu, imzalı QR daveti, yerel keşif, yeniden bağlantı ve izin iptali.
+- Iroh Blobs ile iki yönde dosya çekme, eksik aralıklar, BLAKE3, ilerleme ve izinli dizin listeleme.
+- Flutter Türkçe arayüz, Dart FFI, Android Keystore ve Windows DPAPI kaynakları.
+
 ## 0.1.0-dev · 2026-12-11 · yayımlanmadı
 
 - TaigaLabs Android ve masaüstü istemcileri, yerel SHA-256 karşılaştırma ve disk kapasitesi.

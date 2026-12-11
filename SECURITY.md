@@ -1,5 +1,13 @@
 # Güvenlik sınırları
 
+## 0.3 uygulama motoru
+
+- 90 saniyelik QR içinde tam anahtar, LAN adresi, son zaman, 32 bayt OS rastgele nonce ve Ed25519 imzası var. Davet yalnız bellekte, ilk geçerli talepte tüketilir. Tarayan ekranın kimliğini gösteren cihazda **tam olarak karşılaştırmadan onaylama**. Fotoğraflanmış QR ilk talebi engelleyebilir. Saatler yakın olmalı. Her iki uç QUIC kimliğini doğrular. İki kasa yazımı dağıtık atomik işlem değildir.
+- Uygulama başlatılınca açık kimlik ve adres imzalı olarak 10 saniyede bir 239.255.73.41:43741 grubuna TTL 1 ile duyurulur. Yerel ağdaki gözlemciler cihazı izleyebilir. Multicast soketi tüm IPv4 adreslerinde dinler, ilk özel IPv4 arayüzüne katılır. Kaynak ve imza kontrolü güven vermez. Çevrimiçi durum son 35 saniyedeki başarılı bağlantıya dayanır. Güvenilir uçlara yaklaşık 15 saniyede bir yeniden ping denenir. Ağ arayüzü değişimi ve tamamen durdurma henüz yok.
+- Güven dosya izni sağlamaz. Eş başına açıkça seçilen tek dosya veya dizin oturuma özel, salt okunur. Kök cap-std dizin yetkisiyle açılır. Bağlantılar ve uygunsuz yol bileşenleri reddedilir. Paylaşım değişimi/iptal ilgili işlemlere iptal sinyali verir. Klasör içindeki yeni içerik de açılır. Windows junction ve dosya değişimi yarışlarını gerçek cihazda sına. Bir dizinde en fazla 1024 kayıt ve 1 MiB yanıt. Sayfalama henüz yok.
+- AndroidKeyStore AES-256-GCM ve kullanıcı DPAPI rastgele kasa parolasını sarar. Özel Ed25519 anahtarı işlem belleğine açılır. Eksik anahtar ya da kasa sessizce yenilenmemeli. İlk kurulum iki dosya arasında kesilirse kullanıcı müdahalesi gerekebilir. Bellekteki açık anahtar materyali, önbellek ve disk geri alma risklerini ayrıca değerlendir.
+- Alıcı önbelleği, indirilenler ve gönderim geçici kopyaları içerik olarak şifrelenmez. Ek disk alanı gerekir. Otomatik önbellek temizliği henüz yok. Boş alan yetmiyorsa yeniden denemeyi durdur. Yalnız kişisel cihazlar ve güvenilen ağda deneyin.
+
 0.1 grafik istemcisi port açmaz, kayıt tutmaz, dosya yazmaz ve Android manifestinde izin istemez. Sistem seçicisinin sunduğu sağlayıcı veya bağlı ağ diski kendi bağlantısını kullanabilir. SHA-256 tek başına gönderenin kimliğini veya dosyanın okuma sırasında sabit kaldığını kanıtlamaz. Hassas özetleri paylaşmayın.
 
 ## 0.2 deneysel LAN sınırı

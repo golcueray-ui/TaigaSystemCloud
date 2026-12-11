@@ -1,5 +1,11 @@
 # TaigaLabs · Derleme
 
+## 0.3 sınırlı kontroller
+
+engine içinde yalnız ilgili kod değiştiğinde Cargo 1.94 ile cargo check --locked --lib --tests --features app ve cargo test --locked --lib --features app app::tests::paired_transfer kullanılabilir. App varsayılan CLI'dan ayrı. Mevcut Actions yeni app özelliğini otomatik çalıştırmaz.
+
+İleride platform doğrulaması için ui/ altında Flutter 3.41+ ve Dart 3.11+ platform taşıyıcılarını tamamla. Var olan kaynakların üzerine otomatik oluşturma çalıştırma. Windows runner, Android Gradle dosyaları, Flutter kilidi ve native çıktı yerleşimi bekliyor. Rust kütüphanesinin app özellikli cdylib çıktısı Windows'ta uygulama yanında taiga_lan.dll, Android'de libtaiga_lan.so olmalı. JNI adı tr.taigalabs.cloud.MainActivity.prepare ile eşleşmeli. Android küçültme kurallarında koru. Bu oturumda paketleme yapılmadı.
+
 ## Linux x64 bulut
 
 Bash, curl, tar, zip, unzip, OpenSSL ve sha256sum gerekir. Android SDK kullanım koşulları geçerlidir. `build/toolchain` yoksa bir kez `scripts/bootstrap-linux.sh` çalıştır. Araçlar yerelse tekrar indirme. Betik mevcut dizinin üzerine yazmaz. Temurin 17.0.21.1+2, Android platform 35 r02 ve Build Tools 35.0.1 SHA-256 ile doğrulanır. SDK ve JDK hazırsa JAVA_HOME, PATH ve ANDROID_HOME üzerinden de kullanılabilir.

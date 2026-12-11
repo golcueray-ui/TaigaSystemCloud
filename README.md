@@ -1,5 +1,9 @@
 # TaigaSystemCloud
 
+## 0.3.0-dev
+
+Yeni [Rust motoru](engine/src/app.rs) imzalı tek kullanımlık eşleştirme, izinli klasör listeleme ve kesintiye dayanıklı dosya indirme içerir. İki uç da paylaşabilir. [Flutter kaynakları](ui/lib/main.dart) henüz platformlarla derlenmedi. Bu sürüm için indirilebilir paket yok. [Kapsam](FEATURES.md) ve [testler](TESTING.md).
+
 **Developed by TaigaLabs** · Personal Device Ecosystem
 
 Windows 10/11 ve Android telefon/tablet için kişisel cihaz, dosya ve kurtarma projesi. Özel depo [golcueray-ui/TaigaSystemCloud](https://github.com/golcueray-ui/TaigaSystemCloud), ana dal `main`. Arayüz dili Türkçe.
