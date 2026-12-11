@@ -1,0 +1,50 @@
+name: TaigaLabs test packages
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Hedef platform
+        type: choice
+        options: [android, windows]
+        required: true
+      budget_checked:
+        description: Actions bakiyesini ve harcama sınırını kontrol ettim
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  package:
+    if: inputs.budget_checked
+    timeout-minutes: 12
+    runs-on: ${{ inputs.platform == 'windows' && 'windows-2025' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check runner JDK and run shared tests
+        shell: bash
+        run: |
+          java -version
+          javac -version | grep '^javac 17\.'
+          scripts/test.sh
+      - name: Android debug APK
+        if: inputs.platform == 'android'
+        shell: bash
+        run: scripts/android.sh
+      - name: Desktop JAR and render test
+        if: inputs.platform == 'windows'
+        shell: bash
+        run: scripts/desktop.sh
+      - name: Windows installer
+        if: inputs.platform == 'windows'
+        shell: pwsh
+        run: ./scripts/windows.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: TaigaSystemCloud-${{ inputs.platform }}-${{ github.run_id }}
+          path: |
+            build/TaigaSystemCloud-debug.apk*
+            build/windows/*.exe*
+          if-no-files-found: error
+          retention-days: 3
