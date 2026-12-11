@@ -1,0 +1,104 @@
+package tr.taigalabs.cloud
+
+import android.net.wifi.WifiManager
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.AtomicFile
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.security.KeyStore
+import java.security.SecureRandom
+import java.util.concurrent.Executors
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+class MainActivity : FlutterActivity() {
+    private external fun prepare(home: String, key: ByteArray, create: Boolean): Boolean
+    private val worker = Executors.newSingleThreadExecutor()
+    private var multicast: WifiManager.MulticastLock? = null
+    private var started = false
+
+    override fun configureFlutterEngine(engine: FlutterEngine) {
+        super.configureFlutterEngine(engine)
+        MethodChannel(engine.dartExecutor.binaryMessenger, "taiga/platform").setMethodCallHandler { call, result ->
+            if (call.method != "unlock") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            worker.execute {
+                val ok = runCatching { System.loadLibrary("taiga_lan"); unlock() }.getOrDefault(false)
+                runOnUiThread {
+                    started = ok
+                    if (ok && !isFinishing && !isDestroyed) enableDiscovery()
+                    result.success(ok)
+                }
+            }
+        }
+    }
+
+    private fun enableDiscovery() {
+        if (!started || multicast?.isHeld == true) return
+        runCatching {
+            val wifi = applicationContext.getSystemService(WifiManager::class.java)
+            multicast = wifi?.createMulticastLock("TaigaLabs.LAN")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }
+    }
+
+    override fun onResume() { super.onResume(); enableDiscovery() }
+    override fun onPause() {
+        if (multicast?.isHeld == true) multicast?.release()
+        super.onPause()
+    }
+    override fun onDestroy() { worker.shutdown(); super.onDestroy() }
+
+    private fun unlock(): Boolean {
+        val alias = "tr.taigalabs.cloud.wrap.v1"
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val home = File(noBackupFilesDir, "taiga")
+        check(home.isDirectory || home.mkdirs())
+        val wrapped = AtomicFile(File(home, "device.key"))
+        val create = !wrapped.baseFile.exists()
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        val secret = if (create) {
+            check(!store.containsAlias(alias) && !File(home, "device.tsc").exists())
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            generator.init(KeyGenParameterSpec.Builder(alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+            cipher.init(Cipher.ENCRYPT_MODE, generator.generateKey())
+            val data = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            try {
+                check(cipher.iv.size == 12)
+                val blob = cipher.iv + cipher.doFinal(data)
+                val stream = wrapped.startWrite()
+                try {
+                    stream.write(blob)
+                    wrapped.finishWrite(stream)
+                } catch (e: Exception) {
+                    wrapped.failWrite(stream)
+                    throw e
+                }
+                check(wrapped.readFully().contentEquals(blob))
+                data
+            } catch (e: Exception) {
+                data.fill(0)
+                throw e
+            }
+        } else {
+            val blob = wrapped.readFully()
+            check(blob.size == 60)
+            val key = store.getKey(alias, null) as SecretKey
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, blob, 0, 12))
+            cipher.doFinal(blob, 12, blob.size - 12)
+        }
+        return try { prepare(home.absolutePath, secret, create) } finally { secret.fill(0) }
+    }
+}
