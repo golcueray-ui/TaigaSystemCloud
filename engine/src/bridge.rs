@@ -1,0 +1,192 @@
+//! Small UTF-8 JSON command ABI. Secrets never cross the Dart boundary.
+use crate::{app::Node, session::Session};
+use anyhow::{Context, Result, ensure};
+use serde_json::{Value, json};
+use std::{
+    ffi::{CStr, CString, c_char},
+    path::PathBuf,
+    sync::{Arc, OnceLock},
+};
+use tokio::{
+    runtime::Runtime,
+    sync::{Mutex, OnceCell},
+};
+use zeroize::Zeroizing;
+
+static RUNTIME: OnceLock<Runtime> = OnceLock::new();
+static NODE: OnceCell<Arc<Node>> = OnceCell::const_new();
+static READY: Mutex<Option<Credentials>> = Mutex::const_new(None);
+struct Credentials {
+    home: PathBuf,
+    password: Zeroizing<String>,
+    create: bool,
+}
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_tr_taigalabs_cloud_MainActivity_prepare(
+    mut env: jni::JNIEnv,
+    _: jni::objects::JObject,
+    dir: jni::objects::JString,
+    secret: jni::objects::JByteArray,
+    create: jni::sys::jboolean,
+) -> jni::sys::jboolean {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
+        if NODE.get().is_some() {
+            return Ok(());
+        }
+        let home = PathBuf::from(String::from(env.get_string(&dir)?));
+        let key = Zeroizing::new(env.convert_byte_array(secret)?);
+        ensure!(
+            key.len() == 32 && home.is_absolute(),
+            "Platform anahtarı geçersiz"
+        );
+        let password = Zeroizing::new(data_encoding::HEXLOWER.encode(&key));
+        *READY.blocking_lock() = Some(Credentials {
+            home,
+            password,
+            create: create != 0,
+        });
+        Ok(())
+    }))
+    .is_ok_and(|r| r.is_ok()) as u8
+}
+
+#[cfg(windows)]
+mod dpapi {
+    use super::*;
+    use chacha20poly1305::aead::{OsRng, rand_core::RngCore};
+    use std::{
+        fs,
+        io::Write,
+        ptr::{null, null_mut},
+    };
+    use windows_sys::Win32::{Foundation::LocalFree, Security::Cryptography::*};
+    use zeroize::Zeroize;
+    fn protect(input: &[u8], encrypt: bool) -> Result<Zeroizing<Vec<u8>>> {
+        ensure!(!input.is_empty() && input.len() <= 8192, "Anahtar boyutu");
+        let source = CRYPT_INTEGER_BLOB {
+            cbData: input.len() as u32,
+            pbData: input.as_ptr().cast_mut(),
+        };
+        let mut out = CRYPT_INTEGER_BLOB {
+            cbData: 0,
+            pbData: null_mut(),
+        };
+        // User scope only. DPAPI allocates the result with LocalAlloc.
+        unsafe {
+            let ok = if encrypt {
+                CryptProtectData(
+                    &source,
+                    null(),
+                    null(),
+                    null(),
+                    null(),
+                    CRYPTPROTECT_UI_FORBIDDEN,
+                    &mut out,
+                )
+            } else {
+                CryptUnprotectData(
+                    &source,
+                    null_mut(),
+                    null(),
+                    null(),
+                    null(),
+                    CRYPTPROTECT_UI_FORBIDDEN,
+                    &mut out,
+                )
+            };
+            if ok == 0 {
+                return Err(std::io::Error::last_os_error().into());
+            }
+            let buf = std::slice::from_raw_parts_mut(out.pbData, out.cbData as usize);
+            let copy = Zeroizing::new(buf.to_vec());
+            buf.zeroize();
+            LocalFree(out.pbData.cast());
+            Ok(copy)
+        }
+    }
+    pub(super) fn credentials() -> Result<Credentials> {
+        let home = PathBuf::from(std::env::var_os("LOCALAPPDATA").context("Uygulama dizini yok")?)
+            .join("TaigaLabs/TaigaSystemCloud");
+        fs::create_dir_all(&home)?;
+        let file = home.join("device.key");
+        let create = !file.try_exists()?;
+        let key = if create {
+            ensure!(!home.join("device.tsc").try_exists()?, "Anahtar eksik");
+            let mut key = Zeroizing::new(vec![0; 32]);
+            OsRng
+                .try_fill_bytes(&mut key)
+                .map_err(|_| anyhow::anyhow!("Rastgele veri yok"))?;
+            let mut tmp = tempfile::NamedTempFile::new_in(&home)?;
+            tmp.write_all(&protect(&key, true)?)?;
+            tmp.as_file().sync_all()?;
+            tmp.persist_noclobber(file)?;
+            key
+        } else {
+            protect(&fs::read(file)?, false)?
+        };
+        ensure!(key.len() == 32, "Anahtar boyutu");
+        Ok(Credentials {
+            home,
+            password: Zeroizing::new(data_encoding::HEXLOWER.encode(&key)),
+            create,
+        })
+    }
+}
+
+async fn start() -> Result<Arc<Node>> {
+    let mut ready = READY.lock().await;
+    #[cfg(windows)]
+    if ready.is_none() {
+        *ready = Some(dpapi::credentials()?);
+    }
+    let creds = ready.as_mut().context("Güvenli cihaz deposu açılamadı")?;
+    let path = creds.home.join("device.tsc");
+    ensure!(
+        creds.create || path.try_exists()?,
+        "Kasa bulunamadı, yeni kimlik oluşturulmadı"
+    );
+    let session = Session::open(path, creds.password.clone(), creds.create)?;
+    creds.create = false;
+    let node = Node::start(session, creds.home.clone()).await?;
+    *ready = None;
+    Ok(node)
+}
+fn dispatch(input: &[u8]) -> Result<Value> {
+    ensure!(input.len() < 16384, "İstek sınırı");
+    let cmd = serde_json::from_slice(input)?;
+    let runtime = RUNTIME.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .worker_threads(2)
+            .build()
+            .expect("runtime")
+    });
+    runtime.block_on(async { NODE.get_or_try_init(start).await?.command(cmd).await })
+}
+
+/// # Safety
+/// Input must be a live, NUL-terminated UTF-8 string for this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn taiga_request(input: *const c_char) -> *mut c_char {
+    let value = std::panic::catch_unwind(|| {
+        if input.is_null() {
+            return json!({"error":"Boş istek"});
+        }
+        match dispatch(unsafe { CStr::from_ptr(input) }.to_bytes()) {
+            Ok(v) => json!({"result":v}),
+            Err(e) => json!({"error":e.to_string()}),
+        }
+    })
+    .unwrap_or_else(|_| json!({"error":"Motor hatası"}));
+    CString::new(value.to_string()).unwrap().into_raw()
+}
+/// # Safety
+/// Pass a result returned by taiga_request exactly once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn taiga_free(value: *mut c_char) {
+    if !value.is_null() {
+        drop(unsafe { CString::from_raw(value) })
+    }
+}

@@ -1,15 +1,12 @@
-mod vault;
-
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Result, bail, ensure};
 use iroh::EndpointId;
 use std::{
     env,
-    fs::OpenOptions,
     io::{self, IsTerminal, Write},
     path::PathBuf,
 };
-use taiga_lan::{Lan, Purpose};
-use vault::Vault;
+use taiga_lan::{Purpose, session::Session};
+
 use zeroize::Zeroizing;
 
 fn password() -> Result<Zeroizing<String>> {
@@ -36,74 +33,45 @@ async fn main() -> Result<()> {
         bail!("taiga-lan <kasa.tsc> init|id|list|revoke|pair-listen|pair-connect|listen|connect");
     };
     let path = env::current_dir()?.join(PathBuf::from(file));
-    ensure!(
-        path.extension().is_some_and(|s| s == "tsc"),
-        "Kasa uzantısı .tsc olmalı"
-    );
-    let lock = OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(path.with_extension("tsc.lock"))?;
-    lock.try_lock().context("Kasa kullanımda")?;
     let pass = password()?;
-    if cmd == "init" && rest.is_empty() {
-        ensure!(!path.try_exists()?, "Mevcut kasa değiştirilemez");
-        if io::stdin().is_terminal() {
-            eprintln!("Yeni parolayı tekrar girin.");
-            ensure!(password()? == pass, "Parolalar eşleşmiyor");
-        }
-        let vault = Vault::create();
-        vault.save(&path, &pass, true)?;
-        println!("{}", vault.key.public());
-        return Ok(());
+    let create = cmd == "init" && rest.is_empty();
+    if create && io::stdin().is_terminal() {
+        eprintln!("Yeni parolayı tekrar girin.");
+        ensure!(password()? == pass, "Parolalar eşleşmiyor");
     }
-    let mut vault = Vault::load(&path, &pass).context("Kasa açılamadı")?;
+    let mut session = Session::open(path, pass, create)?;
     match (cmd.as_str(), rest) {
-        ("id", []) => println!("{}", vault.key.public()),
+        ("init" | "id", []) => println!("{}", session.id()),
         ("list", []) => {
-            for peer in vault.peers {
+            for peer in session.peers() {
                 println!("{peer}");
             }
         }
         ("revoke", [id]) => {
-            ensure!(
-                vault.peers.remove(&id.parse::<EndpointId>()?),
-                "Eş kayıtlı değil"
-            );
-            vault.save(&path, &pass, false)?;
+            session.revoke(id.parse()?)?;
             println!("REVOKED");
         }
         ("pair-connect" | "connect", [_, _, _]) | ("pair-listen" | "listen", [_, _]) => {
             let peer = rest[0].parse::<EndpointId>()?;
             ensure!(
-                peer.to_string() == rest[0] && peer != vault.key.public(),
+                peer.to_string() == rest[0] && peer != session.id(),
                 "Karşı cihazın tam kimliği gerekli"
             );
             let pairing = cmd.starts_with("pair-");
-            if !pairing {
-                ensure!(vault.peers.contains(&peer), "Eş kayıtlı değil");
-            }
             let target = rest.get(2).map(|s| s.parse()).transpose()?;
             let purpose = if pairing {
                 Purpose::Pair
             } else {
                 Purpose::Ping
             };
-            let lan = Lan::bind(
-                vault.key.clone(),
-                rest[1].parse()?,
-                purpose,
-                target.is_none(),
-            )
-            .await?;
-            println!("BOUND {}", lan.address()?);
-            io::stdout().flush()?;
-            lan.exchange(peer, target).await?;
+            session
+                .manual(peer, rest[1].parse()?, target, purpose, |address| {
+                    println!("BOUND {address}");
+                    io::stdout().flush()?;
+                    Ok(())
+                })
+                .await?;
             if pairing {
-                if vault.peers.insert(peer) {
-                    vault.save(&path, &pass, false)?;
-                }
                 println!("PAIRED {peer}");
             } else {
                 println!("OK {peer}");

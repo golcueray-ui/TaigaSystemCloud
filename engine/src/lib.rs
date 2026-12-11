@@ -1,4 +1,8 @@
-//! TaigaLabs direct LAN transport. No discovery, public relay or file capabilities.
+//! Shared TaigaLabs trust and local transport.
+#[cfg(any(test, feature = "app"))]
+mod invite;
+pub mod session;
+mod vault;
 use anyhow::{Context, Result, ensure};
 use iroh::{
     Endpoint, EndpointAddr, EndpointId, SecretKey,
@@ -27,7 +31,7 @@ fn local(ip: Ipv4Addr) -> bool {
     ip.is_private() || ip.is_loopback()
 }
 
-pub struct Lan {
+struct Lan {
     endpoint: Endpoint,
     purpose: Purpose,
 }
@@ -115,3 +119,12 @@ mod tests {
         assert_ne!(Purpose::Pair.protocol(), Purpose::Ping.protocol());
     }
 }
+
+#[cfg(feature = "app")]
+mod app;
+#[cfg(feature = "app")]
+mod bridge;
+#[cfg(feature = "app")]
+mod discovery;
+#[cfg(feature = "app")]
+mod files;
