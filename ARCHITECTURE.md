@@ -1,0 +1,21 @@
+# Mimari · TaigaLabs
+
+## Çalışan sınırlar
+
+Tek süreç. `core` Android veya masaüstü API'si bilmez. Fingerprint akıştan 128 KiB bloklarla SHA-256 ve 64 bit boyut üretir. Akışı açıp kapatan platformdur. Comparison iki sonucu RAM'de tutar. Yeni okuma eski sonucu önce geçersiz kılar. UI iş parçacığı yalnızca durumu değiştirir. Java 17 araç zinciri, Android için Java 8 sözdizimi ve API 26 tabanı kullanılır.
+
+`android` sistem belge seçicisi ve StatFs kullanır. Kalıcı URI izni istemez. `desktop` Swing, JFileChooser ve kullanıcı biriminin kullanılabilir alanını kullanır. Masaüstü paketinde jpackage ile çalışma zamanı taşınacak. `tests` ortak JVM testleridir. Android ve Windows için ayrı UI maliyeti kabul edildi. İş kurallarını ekranlara taşımayın.
+
+## Planlanan sınırlar
+
+1. Yerel anahtar sağlayıcısı → kalıcı cihaz kimliği → doğrulanmış eş → her işlem için ayrı izin. IP, görünen ad ve keşif paketi kimlik kanıtı olamaz. Windows ve Android alıcı veya gönderen olabilir. Eşleşmede yetenekler sürümlü olarak müzakere edilir.
+2. Yerel SQLite kataloğu yalnızca gerekli olduğunda. Şema sürümü, işlem içinde ileri migrasyon, önce tutarlı kopya, daha yeni şemayı yazmaya kapatma ve geri dönüş testi. Sırlar işletim sisteminde. JSON yedek manifesti katalogdan bağımsız, sürümlü ve şifreli depoda.
+3. Bağlantıda aynı LAN'da keşif ve doğrudan doğrulanmış oturum önce gelir. İnternette ulaşılabilir IPv6 veya IPv4, sonra eş bulma ve NAT geçişi, son seçenek şifreli relay. STUN dış adres adayını bildirir, TURN trafik taşır. Iroh kendi relay mekanizmasına sahiptir. İkisini birden kurma. CGNAT, simetrik NAT ve UDP kısıtları doğrudan yolu engelleyebilir. Güvenlik duvarını otomatik açma. Kendi relay'i için dışarıdan erişim, trafik ve sürekli açık makine gerekir. Ücretsiz üçüncü taraf sürekliliği varsayılmaz.
+4. Dosya kökleri yetkiyle sınırlandırılır. Kesintide geçici hedef ve doğrulanmış parça günlüğü tutulur. Yeniden bağlanmada kaynak sürümü kontrol edilir. Tam içerik, uzunluk ve hedef diske yazma doğrulanmadan görünür hedefe geçilmez. Çakışma ayrı ad veya açık onay gerektirir.
+5. Canlı erişim uzaktaki aslı okur. Cloud belirlenen fiziksel birimlerde ortak alan tutar. Senkronizasyon değişiklikleri ve onaylı silmeleri yayabilir. Yedek bağımsız anlık görüntüler tutar, diğer modların silmelerini almaz. Yedek hedefine normal dosya yetkisi verme.
+
+## Ekran ve cihazlar
+
+Android 14+ hedeflerinde her yakalama oturumu için kullanıcı onayı, mediaProjection türü foreground service, ilgili servis izinleri, görünür bildirim, VirtualDisplay öncesi callback ve onStop temizliği planlanır. AccessibilityService giriş için ayrı ve kullanıcı tarafından etkinleştirilen yetkidir. Güvenli yüzeyleri, kilidi ve üretici kısıtlarını aşma. Android'de sessiz sürekli kontrol vaat edilmez. Windows için kullanıcı oturumu ve ayrıcalıklı görevler ayrılacak. GPU kodlayıcı, ses, ekran ve giriş yetenekleri dinamik ölçülecek. Android sürüm ve dağıtım kuralları uygulama öncesi yeniden kontrol edilmeli.
+
+Kaynaklar [MediaProjectionManager](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/media/java/android/media/projection/MediaProjectionManager.java), [MediaProjection](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/media/java/android/media/projection/MediaProjection.java), [AccessibilityService](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/core/java/android/accessibilityservice/AccessibilityService.java). AOSP kaynak incelemesi yapıldı. developer.android.com doğrudan erişilemedi.

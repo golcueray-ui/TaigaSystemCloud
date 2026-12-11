@@ -1,2 +1,13 @@
 # TaigaSystemCloud
-Taiga labs
+
+**Developed by TaigaLabs** · Personal Device Ecosystem
+
+Windows 10/11 ve Android telefon/tablet için kişisel cihaz, dosya ve kurtarma projesi. Özel depo [golcueray-ui/TaigaSystemCloud](https://github.com/golcueray-ui/TaigaSystemCloud), ana dal `main`. Arayüz dili Türkçe.
+
+## 0.1.0-dev ile yapılabilenler
+
+Uygulamayı açın. Görünen kapasite, masaüstünde kullanıcı klasörünün, Android'de uygulama verisinin bulunduğu birime aittir. Kaynağı ve kopyayı sistem seçicisinden sırayla seçin. Uygulama iki okumanın bayt sayısını ve SHA-256 özetini karşılaştırır. Özet metnini seçip kopyalayabilirsiniz. Bir dosya değiştiyse yeniden seçin. Sonuçlar oturumluk ve yereldir.
+
+Aynı dosyayı iki kez seçmek de eşleşme verir. Sonuç bağımsız kopya, dosya kökeni veya başarılı yedek kanıtı değildir. **Format kararı için kullanmayın.** Ağ, eşleştirme, yedek ve uzaktan erişim henüz yok. Üyelik, reklam ve telemetri yok.
+
+[Derleme ve paketler](BUILD.md) · [Özellikler](FEATURES.md) · [Testler](TESTING.md) · [Güvenlik](SECURITY.md) · [Devam noktası](PROGRESS.md)
