@@ -29,3 +29,5 @@ Galaxy S23 ve tablet üzerinde açık/koyu tema, döndürme, sistem çubukları,
 ## 0.4 hedefli kontroller
 
 Rust jobs::durable_pause_and_pin ve library::edit_scope geçti. Kuyruk yeniden açılma, özet değişikliği, iptal, üzerine yazma reddi, üst dizine kaçış reddi, taşıma ve çöp kutusundan geri alma sınandı.
+
+0.4 Ağ yapılandırması için HTTPS, kullanıcı bilgisi ve query reddi sınandı. Gerçek relay, NAT ve arayüz geçişi çalıştırılmadı.

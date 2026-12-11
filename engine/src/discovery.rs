@@ -57,7 +57,7 @@ fn verify(msg: &str, src: Ipv4Addr) -> Option<(EndpointId, SocketAddrV4)> {
 }
 
 pub async fn run(node: Arc<Node>) -> Result<()> {
-    let ip = *node.addr.ip();
+    let ip = *node.address().ip();
     let socket = Socket::new(Domain::IPV4, Type::DGRAM, None)?;
     socket.set_reuse_address(true)?;
     socket.bind(&SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, PORT).into())?;

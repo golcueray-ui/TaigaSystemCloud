@@ -71,6 +71,7 @@ class Dashboard extends StatefulWidget {
 class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Map? state;
   String? error;
+  final relay = TextEditingController();
   bool loading = false, polling = false, foreground = true;
   int page = 0;
   Timer? timer;
@@ -88,12 +89,18 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState value) {
     foreground = value == AppLifecycleState.resumed;
+    if (state != null && Platform.isAndroid) {
+      command('visibility', {
+        'visible': foreground,
+      }).catchError((Object _) => null);
+    }
   }
 
   @override
   void dispose() {
     timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    relay.dispose();
     invite.dispose();
     super.dispose();
   }
@@ -125,7 +132,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Future<void> start() async {
     setState(() => loading = true);
     try {
-      await unlock();
+      await unlock(relay.text.trim());
       await refresh();
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
@@ -508,10 +515,25 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                           'Başlatınca bu cihazın açık kimliği yerel ağda duyurulur. Dosyalarınız yalnızca izin verdiğiniz cihazlara açılır.',
                         ),
                         const SizedBox(height: 16),
+                        ExpansionTile(
+                          title: const Text('İsteğe bağlı internet bağlantısı'),
+                          children: [
+                            const Text(
+                              'İki cihazda da kendi Iroh relay sunucunuzun HTTPS adresini kullanın. Boş bırakırsanız yalnızca yerel ağ kullanılır. Relay, bağlantı adreslerini ve trafik miktarını görebilir. İlk eşleştirmeyi yerel ağda yapın.',
+                            ),
+                            TextField(
+                              controller: relay,
+                              enabled: !loading,
+                              decoration: const InputDecoration(
+                                labelText: 'Relay adresi',
+                              ),
+                            ),
+                          ],
+                        ),
                         FilledButton(
                           onPressed: loading ? null : start,
                           child: Text(
-                            loading ? 'Açılıyor…' : 'Yerel ağı başlat',
+                            loading ? 'Açılıyor…' : 'Bağlantıyı başlat',
                           ),
                         ),
                       ] else

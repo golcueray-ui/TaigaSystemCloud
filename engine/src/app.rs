@@ -1,5 +1,6 @@
 mod jobs;
 mod library;
+mod network;
 use crate::{
     discovery, files,
     invite::{Gate, Invite},
@@ -39,6 +40,10 @@ struct Access {
     root: Option<Arc<files::Share>>,
     edit: bool,
     last_seen: Option<Instant>,
+    last_time: Option<u64>,
+    latency: Option<u64>,
+    info: bool,
+    notes: bool,
 }
 impl Default for Access {
     fn default() -> Self {
@@ -47,6 +52,10 @@ impl Default for Access {
             root: None,
             edit: false,
             last_seen: None,
+            last_time: None,
+            latency: None,
+            info: false,
+            notes: false,
         }
     }
 }
@@ -58,11 +67,13 @@ struct State {
     pending: Option<Pending>,
     transfer: Value,
     discovering: bool,
+    visible: bool,
+    notifications: Vec<Value>,
 }
 pub struct Node {
     pub id: EndpointId,
-    pub addr: SocketAddrV4,
-    endpoint: Endpoint,
+    link: std::sync::RwLock<network::Link>,
+    relay: Option<iroh::RelayUrl>,
     state: Mutex<State>,
     home: PathBuf,
     store: FsStore,
@@ -81,41 +92,39 @@ fn was_seen(a: &Access) -> bool {
 }
 
 impl Node {
-    pub async fn start(session: Session, home: PathBuf) -> Result<Arc<Self>> {
-        Self::on_address(session, home, discovery::address()?).await
+    pub async fn start(session: Session, home: PathBuf, url: &str) -> Result<Arc<Self>> {
+        let node = Self::build(
+            session,
+            home,
+            discovery::address().unwrap_or(std::net::Ipv4Addr::LOCALHOST),
+            network::relay(url)?,
+        )
+        .await?;
+        tokio::spawn(node.clone().monitor());
+        Ok(node)
     }
+    #[cfg(test)]
     async fn on_address(
         session: Session,
         home: PathBuf,
         ip: std::net::Ipv4Addr,
     ) -> Result<Arc<Self>> {
-        let endpoint = Endpoint::builder(presets::Minimal)
-            .clear_ip_transports()
-            .clear_relay_transports()
-            .clear_address_lookup()
-            .secret_key(session.key().clone())
-            .bind_addr(SocketAddrV4::new(ip, 0))?
-            .alpns(vec![ALPN.to_vec()])
-            .bind()
-            .await?;
-        let addr = endpoint
-            .bound_sockets()
-            .into_iter()
-            .find_map(|a| {
-                if let SocketAddr::V4(v) = a {
-                    Some(v)
-                } else {
-                    None
-                }
-            })
-            .context("LAN adresi yok")?;
+        Self::build(session, home, ip, None).await
+    }
+    async fn build(
+        session: Session,
+        home: PathBuf,
+        ip: std::net::Ipv4Addr,
+        relay: Option<iroh::RelayUrl>,
+    ) -> Result<Arc<Self>> {
+        let link = network::Link::open(session.key().clone(), ip, relay.clone()).await?;
         let home = home.canonicalize()?;
         let access = session.peers().map(|id| (id, Access::default())).collect();
         let store = FsStore::load(home.join("cache")).await?;
         let node = Arc::new(Self {
             id: session.id(),
-            addr,
-            endpoint,
+            link: std::sync::RwLock::new(link),
+            relay,
             home: home.clone(),
             store,
             downloads: Semaphore::new(1),
@@ -128,24 +137,18 @@ impl Node {
                 gate: Gate::default(),
                 pending: None,
                 transfer: Value::Null,
-                discovering: true,
+                discovering: false,
+                visible: true,
+                notifications: vec![],
             }),
         });
-        if ip.is_private() {
-            let n = node.clone();
-            tokio::spawn(async move {
-                if discovery::run(n.clone()).await.is_err() {
-                    n.state.lock().unwrap().discovering = false;
-                }
-            });
-        }
-        tokio::spawn(node.clone().accept());
+        tokio::spawn(node.clone().accept(node.endpoint()));
         tokio::spawn(node.clone().reconnect());
         tokio::spawn(node.clone().worker());
         Ok(node)
     }
     pub fn beacon(&self) -> String {
-        crate::discovery::sign(self.state.lock().unwrap().session.key(), self.addr)
+        crate::discovery::sign(self.state.lock().unwrap().session.key(), self.address())
     }
     pub fn hint(&self, id: EndpointId, addr: SocketAddrV4) {
         let mut s = self.state.lock().unwrap();
@@ -162,6 +165,7 @@ impl Node {
     fn seen(&self, id: EndpointId) {
         if let Some(a) = self.state.lock().unwrap().access.get_mut(&id) {
             a.last_seen = Some(Instant::now());
+            a.last_time = Some(jobs::now());
         }
     }
     fn remember(&self, id: EndpointId) -> Result<()> {
@@ -170,15 +174,15 @@ impl Node {
         s.access.entry(id).or_default().last_seen = Some(Instant::now());
         Ok(())
     }
-    async fn accept(self: Arc<Self>) {
+    async fn accept(self: Arc<Self>, endpoint: Endpoint) {
         let slots = Arc::new(Semaphore::new(8));
-        while let Some(incoming) = self.endpoint.accept().await {
-            let IncomingAddr::Ip(SocketAddr::V4(source)) = incoming.remote_addr() else {
-                continue;
+        while let Some(incoming) = endpoint.accept().await {
+            let source = match incoming.remote_addr() {
+                IncomingAddr::Ip(SocketAddr::V4(addr)) if crate::local(*addr.ip()) => Some(addr),
+                IncomingAddr::Ip(_) if self.relay.is_some() => None,
+                IncomingAddr::Relay { url, .. } if self.relay.as_ref() == Some(&url) => None,
+                _ => continue,
             };
-            if !crate::local(*source.ip()) {
-                continue;
-            }
             let Ok(slot) = slots.clone().try_acquire_owned() else {
                 continue;
             };
@@ -191,12 +195,13 @@ impl Node {
             });
         }
     }
-    async fn serve(&self, conn: Connection, source: SocketAddrV4) -> Result<()> {
+    async fn serve(&self, conn: Connection, source: Option<SocketAddrV4>) -> Result<()> {
         let id = conn.remote_id();
         let (mut tx, mut rx) = timeout(WAIT, conn.accept_bi()).await??;
         let req: Value = serde_json::from_slice(&timeout(WAIT, rx.read_to_end(8192)).await??)?;
         let op = field(&req, "op")?;
         if op == "pair" {
+            let source = source.context("İlk eşleşme yerel ağda yapılmalı")?;
             let (send, recv) = oneshot::channel();
             let deadline = {
                 let mut s = self.state.lock().unwrap();
@@ -223,7 +228,29 @@ impl Node {
         let token = self.lease(id)?;
         self.seen(id);
         let work = async {
-            let value = if op == "ping" {
+            let value = if op == "info" {
+                ensure!(
+                    self.state
+                        .lock()
+                        .unwrap()
+                        .access
+                        .get(&id)
+                        .is_some_and(|a| a.info),
+                    "Bilgi izni yok"
+                );
+                json!({"os":std::env::consts::OS,"arch":std::env::consts::ARCH,"threads":std::thread::available_parallelism()?.get(),"free":fs2::available_space(&self.home)?,"total":fs2::total_space(&self.home)?})
+            } else if op == "note" {
+                let text = field(&req, "text")?;
+                ensure!(!text.is_empty() && text.len() <= 2048, "İleti boyutu");
+                let mut s = self.state.lock().unwrap();
+                ensure!(s.access.get(&id).is_some_and(|a| a.notes), "Mesaj izni yok");
+                if s.notifications.len() >= 50 {
+                    s.notifications.remove(0);
+                }
+                s.notifications
+                    .push(json!({"id":id.to_string(),"at":jobs::now(),"text":text}));
+                json!(true)
+            } else if op == "ping" {
                 json!(true)
             } else {
                 let root = self
@@ -265,17 +292,11 @@ impl Node {
     async fn request(
         &self,
         id: EndpointId,
-        addr: SocketAddrV4,
+        addr: Option<SocketAddrV4>,
         msg: Value,
         wait: Duration,
     ) -> Result<(Connection, Value)> {
-        ensure!(
-            crate::local(*addr.ip()) && addr.port() != 0 && id != self.id,
-            "Adres geçersiz"
-        );
-        let remote = EndpointAddr::new(id).with_ip_addr(addr.into());
-        let conn = timeout(WAIT, self.endpoint.connect(remote, ALPN)).await??;
-        ensure!(conn.remote_id() == id, "Kimlik uyuşmuyor");
+        let conn = self.dial(id, addr, msg["op"] != "pair").await?;
         let (mut tx, mut rx) = timeout(WAIT, conn.open_bi()).await??;
         timeout(WAIT, tx.write_all(&serde_json::to_vec(&msg)?)).await??;
         tx.finish()?;
@@ -290,14 +311,7 @@ impl Node {
         wait: Duration,
     ) -> Result<(Connection, Value)> {
         let token = self.lease(id)?;
-        let addr = self
-            .state
-            .lock()
-            .unwrap()
-            .hints
-            .get(&id)
-            .map(|v| v.0)
-            .context("Cihaz bulunamadı")?;
+        let addr = self.state.lock().unwrap().hints.get(&id).map(|v| v.0);
         tokio::select! {biased;
             _=token.cancelled()=>bail!("İzin iptal edildi"),
             response=self.request(id,addr,request,wait)=>{let pair=response?;self.seen(id);Ok(pair)}
@@ -310,12 +324,16 @@ impl Node {
                 let s = self.state.lock().unwrap();
                 s.access
                     .keys()
-                    .filter(|id| s.hints.contains_key(*id))
+                    .filter(|id| self.relay.is_some() || s.hints.contains_key(*id))
                     .copied()
                     .collect()
             };
             for id in ids {
+                let start = Instant::now();
                 if let Ok((conn, _)) = self.trusted(id, json!({"op":"ping"}), WAIT).await {
+                    if let Some(a) = self.state.lock().unwrap().access.get_mut(&id) {
+                        a.latency = Some(start.elapsed().as_millis() as u64);
+                    }
                     conn.close(0u32.into(), b"ok");
                 }
             }
@@ -416,6 +434,24 @@ impl Node {
         let op = field(&msg, "op")?;
         let peer = || -> Result<EndpointId> { Ok(field(&msg, "peer")?.parse()?) };
         match op {
+            "visibility" => {
+                self.state.lock().unwrap().visible = msg["visible"] == true;
+                Ok(Value::Null)
+            }
+            "permission" => {
+                let mut s = self.state.lock().unwrap();
+                let a = s.access.get_mut(&peer()?).context("Eş yok")?;
+                match field(&msg, "kind")? {
+                    "info" => a.info = msg["enabled"] == true,
+                    "notes" => a.notes = msg["enabled"] == true,
+                    _ => bail!("Yetki tanımsız"),
+                }
+                Ok(Value::Null)
+            }
+            "info" | "note" => {
+                let (_, value) = self.trusted(peer()?, msg, WAIT).await?;
+                Ok(value)
+            }
             "local" => self.local_file(&msg),
             "edit" | "preview" => {
                 let (_, v) = self.trusted(peer()?, msg, WAIT).await?;
@@ -454,7 +490,7 @@ impl Node {
                 {
                     s.pending = None;
                 }
-                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit})).collect();
+                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"last":a.last_time,"info":a.info,"notes":a.notes})).collect();
                 let nearby: Vec<_> = s
                     .hints
                     .iter()
@@ -463,12 +499,16 @@ impl Node {
                     .collect();
                 Ok(
                     json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"free":available,"transfer":s.transfer,
-                    "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering}),
+                    "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"relay":self.relay.is_some(),"notes":s.notifications}),
                 )
             }
             "invite" => {
                 let mut s = self.state.lock().unwrap();
-                let invite = Invite::issue(s.session.key(), self.addr)?;
+                ensure!(
+                    !self.address().ip().is_loopback() || cfg!(test),
+                    "Yerel ağ yok"
+                );
+                let invite = Invite::issue(s.session.key(), self.address())?;
                 let value = json!(invite.text);
                 s.pending = None;
                 s.gate.replace(invite);
@@ -503,7 +543,7 @@ impl Node {
                     remaining,
                     self.request(
                         id,
-                        invite.address,
+                        Some(invite.address),
                         json!({"op":"pair","invite":invite.text}),
                         remaining,
                     ),
@@ -655,7 +695,7 @@ mod tests {
             .await?;
         assert!(lease.is_cancelled() && a.lease(b.id).is_err());
         for n in [a, b] {
-            n.endpoint.close().await;
+            n.endpoint().close().await;
             n.store.shutdown().await?;
         }
         Ok(())

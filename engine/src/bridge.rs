@@ -135,7 +135,7 @@ mod dpapi {
     }
 }
 
-async fn start() -> Result<Arc<Node>> {
+async fn start(url: &str) -> Result<Arc<Node>> {
     let mut ready = READY.lock().await;
     #[cfg(windows)]
     if ready.is_none() {
@@ -149,13 +149,13 @@ async fn start() -> Result<Arc<Node>> {
     );
     let session = Session::open(path, creds.password.clone(), creds.create)?;
     creds.create = false;
-    let node = Node::start(session, creds.home.clone()).await?;
+    let node = Node::start(session, creds.home.clone(), url).await?;
     *ready = None;
     Ok(node)
 }
 fn dispatch(input: &[u8]) -> Result<Value> {
     ensure!(input.len() < 16384, "İstek sınırı");
-    let cmd = serde_json::from_slice(input)?;
+    let cmd: Value = serde_json::from_slice(input)?;
     let runtime = RUNTIME.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -163,7 +163,20 @@ fn dispatch(input: &[u8]) -> Result<Value> {
             .build()
             .expect("runtime")
     });
-    runtime.block_on(async { NODE.get_or_try_init(start).await?.command(cmd).await })
+    runtime.block_on(async {
+        {
+            let url = if cmd["op"] == "start" {
+                cmd["relay"].as_str().unwrap_or("")
+            } else {
+                ""
+            };
+            let node = NODE.get_or_try_init(|| start(url)).await?;
+            if cmd["op"] == "start" {
+                return Ok(Value::Null);
+            }
+            node.command(cmd).await
+        }
+    })
 }
 
 /// # Safety

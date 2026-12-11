@@ -1,0 +1,153 @@
+use super::*;
+use iroh::{RelayMode, RelayUrl};
+use std::net::Ipv4Addr;
+
+pub(super) fn relay(input: &str) -> Result<Option<RelayUrl>> {
+    if input.is_empty() {
+        return Ok(None);
+    }
+    let url: RelayUrl = input.parse()?;
+    ensure!(
+        url.scheme() == "https"
+            && url.host_str().is_some()
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.query().is_none()
+            && url.fragment().is_none()
+            && url.path() == "/",
+        "Kimlik bilgisi içermeyen HTTPS relay adresi gerekli"
+    );
+    Ok(Some(url))
+}
+pub(super) struct Link {
+    pub endpoint: Endpoint,
+    pub addr: SocketAddrV4,
+}
+impl Link {
+    pub async fn open(key: iroh::SecretKey, ip: Ipv4Addr, relay: Option<RelayUrl>) -> Result<Self> {
+        let mut builder = Endpoint::builder(presets::Minimal)
+            .clear_ip_transports()
+            .clear_relay_transports()
+            .clear_address_lookup()
+            .secret_key(key)
+            .alpns(vec![ALPN.to_vec()]);
+        let bind = if let Some(url) = relay {
+            builder = builder.relay_mode(RelayMode::custom([url]));
+            Ipv4Addr::UNSPECIFIED
+        } else {
+            ip
+        };
+        let endpoint = builder
+            .bind_addr(SocketAddrV4::new(bind, 0))?
+            .bind()
+            .await?;
+        let port = endpoint
+            .bound_sockets()
+            .into_iter()
+            .find(SocketAddr::is_ipv4)
+            .context("UDP adresi yok")?
+            .port();
+        Ok(Self {
+            endpoint,
+            addr: SocketAddrV4::new(ip, port),
+        })
+    }
+}
+impl Node {
+    pub(crate) fn address(&self) -> SocketAddrV4 {
+        self.link.read().unwrap().addr
+    }
+    pub(super) fn endpoint(&self) -> Endpoint {
+        self.link.read().unwrap().endpoint.clone()
+    }
+    pub(super) async fn monitor(self: Arc<Self>) {
+        let mut listener = None;
+        loop {
+            let ip = discovery::address().unwrap_or(Ipv4Addr::LOCALHOST);
+            if ip != *self.address().ip() {
+                let key = self.state.lock().unwrap().session.key().clone();
+                if let Ok(link) = Link::open(key, ip, self.relay.clone()).await {
+                    let old = std::mem::replace(&mut *self.link.write().unwrap(), link);
+                    if let Some(handle) = listener.take() {
+                        let handle: tokio::task::JoinHandle<()> = handle;
+                        handle.abort();
+                    }
+                    {
+                        let mut s = self.state.lock().unwrap();
+                        s.gate = Gate::default();
+                        s.pending = None;
+                        s.hints.clear();
+                        for a in s.access.values_mut() {
+                            a.last_seen = None;
+                        }
+                    }
+                    tokio::spawn(self.clone().accept(self.endpoint()));
+                    old.endpoint.close().await;
+                }
+            }
+            let visible = self.state.lock().unwrap().visible && ip.is_private();
+            if !visible {
+                if let Some(handle) = listener.take() {
+                    handle.abort();
+                }
+                self.state.lock().unwrap().discovering = false;
+            } else if listener.as_ref().is_none_or(|h| h.is_finished()) {
+                let node = self.clone();
+                self.state.lock().unwrap().discovering = true;
+                listener = Some(tokio::spawn(async move {
+                    let _ = discovery::run(node.clone()).await;
+                    node.state.lock().unwrap().discovering = false;
+                }));
+            }
+            sleep(Duration::from_secs(5)).await;
+        }
+    }
+
+    pub(super) async fn dial(
+        &self,
+        id: EndpointId,
+        addr: Option<SocketAddrV4>,
+        internet: bool,
+    ) -> Result<Connection> {
+        ensure!(id != self.id, "Kendi kimliğiniz");
+        let endpoint = self.endpoint();
+        if let Some(addr) = addr {
+            ensure!(
+                crate::local(*addr.ip()) && addr.port() != 0,
+                "Adres geçersiz"
+            );
+            let remote = EndpointAddr::new(id).with_ip_addr(addr.into());
+            let wait = if internet && self.relay.is_some() {
+                Duration::from_secs(2)
+            } else {
+                WAIT
+            };
+            if let Ok(Ok(conn)) = timeout(wait, endpoint.connect(remote, ALPN)).await {
+                ensure!(conn.remote_id() == id, "Kimlik uyuşmuyor");
+                return Ok(conn);
+            }
+        }
+        ensure!(internet, "Yerel cihaz bulunamadı");
+        self.lease(id)?;
+        let url = self.relay.clone().context("Cihaz çevrimdışı")?;
+        let conn = timeout(
+            WAIT,
+            endpoint.connect(EndpointAddr::new(id).with_relay_url(url), ALPN),
+        )
+        .await??;
+        ensure!(conn.remote_id() == id, "Kimlik uyuşmuyor");
+        Ok(conn)
+    }
+}
+#[test]
+fn opt_in() {
+    assert!(relay("").unwrap().is_none());
+    assert!(relay("https://relay.example.org").unwrap().is_some());
+    for url in [
+        "http://relay.example.org",
+        "https://user@relay.example.org",
+        "https://relay.example.org/?key=x",
+    ] {
+        assert!(relay(url).is_err());
+    }
+}

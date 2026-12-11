@@ -31,3 +31,5 @@ Aşama 0 ön incelemesi ve aşama 1'in yerel doğrulama dilimi yapıldı. DEPEND
 Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap. Referans cihazlar Galaxy S23 ve Windows 11 Ryzen 5 5500, RTX 3060 Ti, 16 GB, 1440p. Donanımı veya disk kapasitesini sabit varsayma. Gizlilik, ücretsiz kullanım, tek paket ve format güvenliği öncelikli.
 
 0.4.1 Kaydedilen işler, düzenlenebilir çalışma alanı ve önizleme komutları Rust içinde. Normal disk paylaşımları salt okunur kalır. UI ve ağ katmanları sırada.
+
+0.4.2 İsteğe bağlı özel relay, arayüz yenileme, mesaj ve durum izinleri eklendi. Dış sunucu kullanılmadı. Fiziksel ağ doğrulaması bekliyor.

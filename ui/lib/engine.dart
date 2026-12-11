@@ -40,7 +40,7 @@ Future<dynamic> command(String op, [Map<String, dynamic> args = const {}]) {
   return Isolate.run(() => _call(input));
 }
 
-Future<void> unlock() async {
+Future<void> unlock(String relay) async {
   if (Platform.isAndroid) {
     const channel = MethodChannel('taiga/platform');
     if (await channel.invokeMethod<bool>('unlock') != true) {
@@ -49,5 +49,5 @@ Future<void> unlock() async {
   } else if (!Platform.isWindows) {
     throw UnsupportedError('Windows veya Android gerekli.');
   }
-  await command('state');
+  await command('start', {'relay': relay});
 }

@@ -24,3 +24,5 @@ Durumlar Planlandı → Geliştiriliyor → Derlendi → Otomatik test edildi �
 ## 0.4 ekleri
 
 Kuyruk kaydı ve çalışma klasörü işlemleri otomatik test edildi. Tam süreç yeniden başlatma, Windows junction ve cihaz testleri bekliyor.
+
+İnternet ve cihaz bilgileri geliştiriliyor. Relay adres kontrolü otomatik test edildi. Gerçek NAT geçişi bekliyor.

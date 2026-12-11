@@ -24,3 +24,7 @@
 - Kök dışına kaçış, sembolik bağ, junction, alternatif veri akışı ve doğrulamadan sonra yol değiştirme testleri. Android'de yalnızca verilen URI kapsamı. Dosyayı otomatik silme. Kritik işlemlerde yeniden doğrulama.
 - Yedek deposunu ayrı yazma yetkisi ve append-only ile koru. Saklama ve temizlik yetkisi ayrı. Kaynakla aynı fiziksel disk, farklı bölüm bile olsa arıza koruması sağlamaz. Diskin fiziksel kimliği belirsizse uyar. Çevrimdışı kurtarma anahtarı, doğrulanmış anlık görüntü ve boş hedefe gerçek geri yükleme olmadan format onayı verme. Yerel katalog silinerek geri dönüş sınanmalı.
 - Güncellemede SHA-256 yanında güvenilir yayıncı imzası ve sürüm gerileme kontrolü gerekli. Debug imzasını üretime taşıma. Her bağımlılık değişikliğinde upstream güvenlik duyuruları ve geçişli bağımlılıkları yeniden denetle.
+
+## 0.4 bağlantıları
+
+Relay boşken seçili özel IPv4 arayüzüne, ağ yoksa loopback adresine bağlanılır. Yalnız açılışta açıkça girilen HTTPS Iroh relay adresi internet yolunu etkinleştirir. Bu durumda UDP soketi tüm IPv4 arayüzlerini kullanır. Uzak erişim QUIC kimliği ve yerel güven listesi gerektirir. İlk eşleştirme yerel uçlarla sınırlandırılır. Her iki uç aynı kendi barındırdığınız Iroh relay adresini kullanmalıdır. Trafik şifrelidir, relay adres ve trafik metadatasını görür. CGNAT ve UDP kısıtlarında doğrudan bağlantı garantisi yok. Üçüncü taraf ücretsiz relay seçilmedi. Sunucu, trafik ve süreklilik kullanıcının sorumluluğundadır. Android arka planda keşif durur, bu durum diğer açık oturumları sonlandırmaz.
