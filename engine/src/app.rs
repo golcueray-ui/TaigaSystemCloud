@@ -511,6 +511,9 @@ impl Node {
             }
             "state" => {
                 let available = fs2::available_space(&self.home).ok();
+                let backup = std::fs::read(self.home.join("last-backup.json"))
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
                 let mut s = self.state.lock().unwrap();
                 if s.pending
                     .as_ref()
@@ -526,7 +529,7 @@ impl Node {
                     .map(|(id, _)| id.to_string())
                     .collect();
                 Ok(
-                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"free":available,"transfer":s.transfer,
+                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"backup":backup,"free":available,"transfer":s.transfer,
                     "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"restic":recovery::available(),"relay":self.relay.is_some(),"notes":s.notifications}),
                 )
             }

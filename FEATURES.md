@@ -30,3 +30,5 @@ Kuyruk kaydı ve çalışma klasörü işlemleri otomatik test edildi. Tam süre
 Restic yerel şifreli yedekleme ve doğrulamalı geri yükleme Linux üzerinde otomatik test edildi. Format onayı yok.
 
 Cloud yükleme, BLAKE3 tekilleştirme ve sürüm indirimi loopback testi geçti. Harici depolar ve otomatik çoğaltma bekliyor.
+
+Flutter kaynakta · dar ekranda sekmeli dosyalar, genişte iki panel, Ctrl+E/J, izinler, metin ve cihaz bilgisi, sürüm indirme ve Restic. SDK doğrulaması yok.

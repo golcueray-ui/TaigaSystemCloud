@@ -7,6 +7,7 @@ use std::{
 };
 
 fn parent(root: &Dir, path: &str) -> Result<(Dir, String)> {
+    ensure!(!path.starts_with('/'), "Mutlak yol kabul edilmez");
     let (prefix, name) = path.rsplit_once('/').unwrap_or(("", path));
     files::filename(name)?;
     let dir = if prefix.is_empty() {

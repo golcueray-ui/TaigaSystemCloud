@@ -37,3 +37,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.3 Restic 0.20.0 ile gerçek eski sürüm kurtarıldı. Windows paket motoru ve uzak REST doğrulaması bekliyor.
 
 0.4.4 Cloud izni, sürüm listesi ve kuyruktan eski sürüm indirme testi geçti. UI ve otomasyon sırada.
+
+0.4.5 Flutter panel, kuyruk, Cloud, izinler ve kurtarma FFI komutlarını kullanıyor. Dört Dart dosyası biçimlendirici ile ayrıştırıldı. Flutter analizi ve platform denemeleri bekliyor.

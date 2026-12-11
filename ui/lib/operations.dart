@@ -1,0 +1,441 @@
+part of 'main.dart';
+
+const tabs = [
+  ('Ana sayfa', Icons.dashboard_rounded),
+  ('Cihazlarım', Icons.devices),
+  ('Dosyalar', Icons.folder_open),
+  ('Aktarımlar', Icons.swap_vert),
+  ('Kişisel Cloud', Icons.cloud_outlined),
+  ('Yedek ve kurtarma', Icons.restore),
+  ('Bildirimler', Icons.notifications_outlined),
+  ('Güvenlik', Icons.shield_outlined),
+  ('Ayarlar', Icons.tune),
+  ('Hakkında', Icons.landscape_rounded),
+];
+Widget tools(int i, Map state, String? peer, VoidCallback theme) {
+  final List peers = state['peers'];
+  final List notes = state['notes'];
+  final transfer = state['transfer'];
+  if (i == 2) return Explorer(peers, peer);
+  if (i == 3) return Transfers(transfer);
+  if (i == 4) return Cloud(peers);
+  if (i == 5 && state['restic'] == true) return const Recovery();
+  return ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      Text(
+        tabs[i].$1,
+        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+      ),
+      const SizedBox(height: 18),
+      if (i == 5)
+        const Text(
+          'Bu kurulumda Restic motoru yok. Yedek alınmadı. Format öncesinde ayrı fiziksel depolama, çevrimdışı anahtar ve doğrulanmış geri yükleme gereklidir.',
+        ),
+      if (i == 6) ...[
+        if (notes.isEmpty) const Text('Bu oturumda ileti yok.'),
+        for (final n in notes.reversed)
+          Card(
+            child: ListTile(
+              title: SelectableText(n['text']),
+              subtitle: Text("${short(n['id'])} · ${stamp(n['at'])}"),
+            ),
+          ),
+      ],
+      if (i == 7) ...[
+        const Text(
+          'İzinler bu oturumla sınırlı. Cihazlarım menüsünden değiştirebilir veya güveni iptal edebilirsiniz.',
+        ),
+        for (final p in peers)
+          Card(
+            child: ListTile(
+              title: SelectableText(p['id']),
+              subtitle: Text(
+                [
+                  if (p['edit']) 'Düzenleme' else if (p['sharing']) 'Okuma',
+                  if (p['cloud']) 'Cloud',
+                  if (p['notes']) 'İleti',
+                  if (p['info']) 'Sistem bilgisi',
+                  'Şifreli bağlantı',
+                ].join(' · '),
+              ),
+            ),
+          ),
+      ],
+      if (i == 8) ...[
+        ListTile(
+          title: const Text('Açık / koyu tema'),
+          trailing: const Icon(Icons.contrast),
+          onTap: theme,
+        ),
+        ListTile(
+          title: Text(
+            state['relay'] ? 'Özel relay etkin' : 'Yalnızca yerel ağ',
+          ),
+          subtitle: const Text('Bağlantı türünü başlatırken seçebilirsiniz.'),
+        ),
+      ],
+      if (i == 9)
+        const Card(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: SelectableText(
+              'TaigaSystemCloud\nDeveloped by TaigaLabs\nPersonal Device Ecosystem\n\n0.4.0-dev',
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+class Transfers extends StatefulWidget {
+  final Map? transfer;
+  const Transfers(this.transfer, {super.key});
+  @override
+  State<Transfers> createState() => _TransfersState();
+}
+
+class _TransfersState extends State<Transfers> with Operations<Transfers> {
+  static const labels = {
+    'waiting': 'Bekliyor',
+    'running': 'İndiriliyor',
+    'paused': 'Duraklatıldı',
+    'done': 'Doğrulandı',
+    'failed': 'Başarısız',
+    'cancelled': 'İptal edildi',
+  };
+  List rows = [];
+  Timer? timer;
+  @override
+  void initState() {
+    super.initState();
+    run(load);
+    timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed)
+        run(load);
+    });
+  }
+
+  Future<void> load() async {
+    rows = await command('jobs');
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.transfer;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          'Aktarım kuyruğu',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        status,
+        if (t != null) ...[
+          Text(
+            "${t['name']} · ${size(t['done'])} / ${size(t['bytes'])} · ${size(t['speed'])}/sn · ${t['eta'] ?? '—'} sn",
+          ),
+          const LinearProgressIndicator(),
+        ],
+        if (rows.isEmpty && !busy) const Text('Henüz aktarım yok.'),
+        for (final j in rows.reversed)
+          Card(
+            child: ListTile(
+              title: Text(j['name']),
+              subtitle: Text(
+                "${short(j['peer'])} · ${labels[j['status']]} · ${stamp(j['updated'])}\n${j['error'] ?? j['path']}",
+              ),
+              trailing: ['done', 'cancelled'].contains(j['status'])
+                  ? null
+                  : PopupMenuButton<String>(
+                      onSelected: (op) => run(() async {
+                        await command(op, {'id': j['id']});
+                        await load();
+                      }),
+                      itemBuilder: (_) => [
+                        if (['paused', 'failed'].contains(j['status']))
+                          const PopupMenuItem(
+                            value: 'resume',
+                            child: Text('Sürdür'),
+                          )
+                        else
+                          const PopupMenuItem(
+                            value: 'pause',
+                            child: Text('Duraklat'),
+                          ),
+                        const PopupMenuItem(
+                          value: 'cancel',
+                          child: Text('İptal et'),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class Cloud extends StatefulWidget {
+  final List peers;
+  const Cloud(this.peers, {super.key});
+  @override
+  State<Cloud> createState() => _CloudState();
+}
+
+class _CloudState extends State<Cloud> with Operations<Cloud> {
+  String peer = '', query = '';
+  Map? data;
+  @override
+  void initState() {
+    super.initState();
+    run(load);
+  }
+
+  Future<void> load() async {
+    data = null;
+    data = await command('cloudList', {if (peer.isNotEmpty) 'peer': peer});
+  }
+
+  void upload() => run(() async {
+    final files = await FilePicker.pickFiles(allowMultiple: true);
+    for (final f in files) {
+      await command('cloudPut', {'peer': peer, 'path': f.path});
+    }
+    await load();
+  });
+  void download(Map r) => run(() async {
+    final name = await ask(context, 'Gelen kutusundaki ad', r['name']);
+    if (name == null) return;
+    await command('enqueue', {
+      'cloud': true,
+      'peer': peer,
+      'path': r['hash'],
+      'name': name,
+    });
+    message('Sürüm kuyruğa eklendi');
+  });
+  @override
+  Widget build(BuildContext context) {
+    final List items = data?['items'] ?? [];
+    final counts = <String, int>{};
+    for (final r in items) {
+      counts.update(r['hash'], (v) => v + 1, ifAbsent: () => 1);
+    }
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        Text('Kişisel Cloud', style: Theme.of(context).textTheme.headlineSmall),
+        choosePeer(
+          widget.peers,
+          peer,
+          (v) => run(() async {
+            peer = v!;
+            await load();
+          }),
+          local: 'Bu cihazdaki depo',
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                data == null
+                    ? 'Depo bilgisi yok'
+                    : "${size(data!['free'])} boş / ${size(data!['total'])}",
+              ),
+            ),
+            IconButton(
+              onPressed: () => run(load),
+              icon: const Icon(Icons.refresh),
+            ),
+            if (peer.isNotEmpty && data != null)
+              IconButton(
+                tooltip: 'Yükle',
+                onPressed: upload,
+                icon: const Icon(Icons.cloud_upload_outlined),
+              ),
+          ],
+        ),
+        status,
+        TextField(
+          decoration: const InputDecoration(labelText: 'Ad veya kategori ara'),
+          onChanged: (v) => setState(() => query = v.toLowerCase()),
+        ),
+        for (final r in items)
+          if ("${r['name']} ${r['category']}".toLowerCase().contains(query))
+            Card(
+              child: ListTile(
+                title: Text("${r['name']} · v${r['version']}"),
+                subtitle: Text(
+                  "${r['category']} · ${size(r['bytes'])} · ${stamp(r['at'])}${counts[r['hash']]! > 1 ? ' · Tekilleştirildi' : ''}",
+                ),
+                trailing: peer.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.download),
+                        onPressed: () => download(r),
+                      ),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+class Recovery extends StatefulWidget {
+  const Recovery({super.key});
+  @override
+  State<Recovery> createState() => _RecoveryState();
+}
+
+class _RecoveryState extends State<Recovery> with Operations<Recovery> {
+  final fields = <String, String>{};
+  List versions = [], suggested = [];
+  String result = '';
+  @override
+  void initState() {
+    super.initState();
+    run(() async {
+      suggested = await command('suggested');
+    });
+  }
+
+  Widget folder(String key, String title) => ListTile(
+    title: Text(title),
+    subtitle: Text(fields[key] ?? 'Klasör seçin'),
+    trailing: const Icon(Icons.folder_open),
+    onTap: () => run(() async {
+      final v = await FilePicker.getDirectoryPath();
+      if (v != null) {
+        fields[key] = v;
+        versions = [];
+        result = '';
+      }
+    }),
+  );
+  void execute(String op, [String? id]) => run(() async {
+    if (op == 'init' &&
+        !await details(
+          context,
+          'Yeni şifreli depo',
+          const Text(
+            'Anahtar için ayrı, çevrimdışı saklayacağınız çıkarılabilir bir ortam seçin. Anahtarı kaybederseniz yedeği açamazsınız. Bu klasörü asla paylaşmayın.',
+          ),
+          accept: 'Anahtar oluştur',
+        ))
+      return;
+    if (op == 'restore' &&
+        !await details(
+          context,
+          'Boş hedefe geri yükle?',
+          Text("$id\n${fields['destination']}"),
+          accept: 'Kurtar',
+        ))
+      return;
+    result = '';
+    final v = await command('recovery', {
+      ...fields,
+      'action': op,
+      'snapshot': id,
+      'confirm': op == 'init',
+    });
+    switch (op) {
+      case 'init':
+        result = 'Depo ve kurtarma anahtarı oluşturuldu.';
+      case 'backup':
+        result =
+            "${v['files']} dosya · ${size(v['bytes'])}\n${v['sameDisk'] == true
+                ? 'Dikkat! Aynı fiziksel disk. Disk kaybına karşı korumaz.'
+                : v['sameDisk'] == null
+                ? 'Fiziksel disk ayrımı doğrulanamadı.'
+                : 'Diskler farklı.'} Yedeği kontrol edin ve kurtarma testi yapın.";
+      case 'list':
+        versions = v;
+      case 'restore':
+        result = 'Seçilen sürüm geri yüklendi ve doğrulandı.';
+      case 'check':
+        result =
+            'Depo bütünlüğü kontrol edildi. Kurtarma testi ayrıca gereklidir.';
+    }
+  });
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(18),
+    children: [
+      Text(
+        'Yedek ve kurtarma',
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      const Text(
+        'Aynı fiziksel diskteki iki bölüm birlikte kaybolabilir. Format öncesinde bağımsız disk, çevrimdışı anahtar ve gerçek kurtarma testi gerekir.',
+      ),
+      folder('repository', '1 · Restic deposu'),
+      folder('keys', '2 · Anahtar klasörü'),
+      Wrap(
+        spacing: 10,
+        children: [
+          OutlinedButton(
+            onPressed: () => execute('init'),
+            child: const Text('Yeni depo'),
+          ),
+          OutlinedButton(
+            onPressed: () => execute('check'),
+            child: const Text('Tüm veriyi kontrol et'),
+          ),
+        ],
+      ),
+      folder('source', '3 · Kaynak'),
+      Wrap(
+        children: [
+          for (final s in suggested)
+            ActionChip(
+              label: Text(s),
+              onPressed: busy
+                  ? null
+                  : () => setState(() => fields['source'] = s),
+            ),
+        ],
+      ),
+      FilledButton(
+        onPressed: () => execute('backup'),
+        child: const Text('Şifreli yedek al'),
+      ),
+      status,
+      SelectableText(result),
+      folder('destination', '4 · Boş kurtarma hedefi'),
+      ListTile(
+        title: const Text('Dosya / klasör filtresi'),
+        subtitle: Text(fields['include'] ?? 'Tüm yedek'),
+        onTap: () => run(() async {
+          final x = await ask(context, 'Restic include deseni');
+          if (x != null) fields['include'] = x;
+        }),
+        trailing: fields['include'] == null
+            ? null
+            : IconButton(
+                onPressed: () => setState(() => fields.remove('include')),
+                icon: const Icon(Icons.clear),
+              ),
+      ),
+      OutlinedButton(
+        onPressed: () => execute('list'),
+        child: const Text('Sürümleri listele'),
+      ),
+      for (final s in versions.reversed)
+        ListTile(
+          title: Text(s['time']),
+          subtitle: Text("${s['paths']}"),
+          trailing: IconButton(
+            icon: const Icon(Icons.restore),
+            onPressed: () => execute('restore', s['id']),
+          ),
+        ),
+    ],
+  );
+}

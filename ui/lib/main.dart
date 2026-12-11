@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'engine.dart';
+part 'library.dart';
+part 'operations.dart';
 
 void main() => runApp(const TaigaApp());
 
@@ -256,7 +260,44 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Future<void> peerAction(String id, String action) async {
     try {
       final args = <String, dynamic>{'peer': id};
-      if (action == 'revoke') {
+      if (grants.containsKey(action)) {
+        final enabled =
+            state!['peers'].firstWhere((d) => d['id'] == id)[action] != true;
+        if (!enabled ||
+            await confirm(
+              'İzin ver?',
+              '$id\n${grants[action]}\nİzin bu oturum için geçerlidir.',
+            )) {
+          await command('permission', {
+            ...args,
+            'kind': action,
+            'enabled': enabled,
+          });
+        }
+      } else if (action == 'workspace') {
+        if (await confirm(
+          'Çalışma alanını paylaş?',
+          '$id\nBu cihaz tüm çalışma alanını okuyabilir, dosya ekleyebilir, taşıyabilir ve çöpe atabilir.',
+        )) {
+          await command('share', {...args, 'workspace': true, 'confirm': true});
+        }
+      } else if (action == 'note') {
+        final text = await ask(context, 'Metin gönder');
+        if (text != null) {
+          await command('note', {...args, 'text': text});
+          notify('İleti ulaştı');
+        }
+      } else if (action == 'infoView') {
+        final m = await command('info', args);
+        if (mounted)
+          await details(
+            context,
+            'Cihaz bilgisi',
+            SelectableText(
+              "${m['os']} · ${m['arch']} · ${m['threads']} iş parçacığı\n${size(m['free'])} boş / ${size(m['total'])}",
+            ),
+          );
+      } else if (action == 'revoke') {
         if (await confirm('Güveni iptal et?', id))
           await command('revoke', args);
       } else if (action == 'stop') {
@@ -284,6 +325,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     }
   }
 
+  String? selected;
+  static const grants = {
+    'notes': 'İleti alımı',
+    'info': 'Sistem ve disk bilgisi paylaşımı',
+    'cloud': 'Tüm Cloud sürümlerini okuma ve yükleme',
+  };
   Widget peerCard(Map device) {
     final String id = device['id'];
     final bool online = device['online'];
@@ -296,15 +343,34 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         ),
         title: Text('${id.substring(0, 8)}…${id.substring(56)}'),
         subtitle: Text(
-          "${online ? 'Çevrimiçi' : 'Yanıt yok'}${device['sharing'] ? ' · Okuma izni var' : ''}",
+          "${online ? 'Çevrimiçi' : 'Yanıt yok'}${device['edit'] == true
+              ? ' · Düzenleme'
+              : device['sharing']
+              ? ' · Okuma'
+              : ''}\n${online && device['latency'] != null ? "${device['latency']} ms" : stamp(device['last'])}",
         ),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => Browser(peer: id)),
-        ),
+        onTap: () => setState(() {
+          selected = id;
+          page = 2;
+        }),
         trailing: PopupMenuButton<String>(
           onSelected: (v) => peerAction(id, v),
           itemBuilder: (_) => [
+            const PopupMenuItem(
+              value: 'infoView',
+              child: Text('Cihaz bilgisi al'),
+            ),
+            const PopupMenuItem(value: 'note', child: Text('Metin gönder')),
+            const PopupMenuItem(
+              value: 'workspace',
+              child: Text('Çalışma alanını düzenlemeye aç'),
+            ),
+            for (final g in grants.entries)
+              CheckedPopupMenuItem(
+                value: g.key,
+                checked: device[g.key] == true,
+                child: Text(g.value),
+              ),
             const PopupMenuItem(value: 'file', child: Text('Dosya paylaş')),
             if (Platform.isWindows)
               const PopupMenuItem(
@@ -365,6 +431,23 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             ),
           ],
         ),
+        if (s['backup'] != null)
+          ListTile(
+            leading: const Icon(Icons.history),
+            title: Text('Son yedek · ${stamp(s["backup"]["time"])}'),
+            subtitle: const Text('Kurtarma testi ayrıca gerekli'),
+          ),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final i in [2, 3, 4, 5])
+              ActionChip(
+                avatar: Icon(tabs[i].$2, size: 18),
+                label: Text(tabs[i].$1),
+                onPressed: () => setState(() => page = i),
+              ),
+          ],
+        ),
         if (transfer != null)
           Card(
             child: Padding(
@@ -376,7 +459,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                   LinearProgressIndicator(
                     value: total == null || total == 0 ? null : done / total,
                   ),
-                  Text('${size(done)} / ${size(total)}'),
+                  Text(
+                    '${size(done)} / ${size(total)} · ${size(transfer["speed"])}/sn · ${transfer["eta"] ?? "—"} sn',
+                  ),
                 ],
               ),
             ),
@@ -432,136 +517,155 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 820;
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('TaigaSystemCloud'),
-        actions: [
-          IconButton(
-            tooltip: 'Tema değiştir',
-            onPressed: widget.onTheme,
-            icon: Icon(
-              theme.brightness == Brightness.dark
-                  ? Icons.light_mode_outlined
-                  : Icons.dark_mode_outlined,
+    Widget menu() => ListView(
+      padding: const EdgeInsets.all(10),
+      children: [
+        for (var i = 0; i < tabs.length; i++)
+          ListTile(
+            leading: Icon(tabs[i].$2),
+            title: Text(tabs[i].$1),
+            selected: page == i,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
+            selectedTileColor: theme.colorScheme.primaryContainer,
+            enabled: state != null || i == 0,
+            onTap: () {
+              if (!wide) Navigator.pop(context);
+              setState(() {
+                page = i;
+                selected = null;
+              });
+            },
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: Row(
-          children: [
-            if (wide)
-              NavigationRail(
-                extended: true,
-                selectedIndex: page,
-                onDestinationSelected: (i) => setState(() => page = i),
-                destinations: const [
-                  NavigationRailDestination(
-                    icon: Icon(Icons.dashboard_rounded),
-                    label: Text('Ana sayfa'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.devices),
-                    label: Text('Cihazlar'),
-                  ),
-                ],
+      ],
+    );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+            setState(() => page = 0),
+        if (state != null)
+          const SingleActivator(LogicalKeyboardKey.keyE, control: true): () =>
+              setState(() => page = 2),
+        if (state != null)
+          const SingleActivator(LogicalKeyboardKey.keyJ, control: true): () =>
+              setState(() => page = 3),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          drawer: wide ? null : Drawer(child: SafeArea(child: menu())),
+          appBar: AppBar(
+            title: const Text('TaigaSystemCloud'),
+            actions: [
+              IconButton(
+                tooltip: 'Tema değiştir',
+                onPressed: widget.onTheme,
+                icon: Icon(
+                  theme.brightness == Brightness.dark
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                ),
               ),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 920),
-                  child: ListView(
-                    padding: EdgeInsets.all(wide ? 32 : 18),
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(26),
-                          gradient: const LinearGradient(
-                            colors: [Color(0xff5637cd), Color(0xff244cb7)],
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+            ],
+          ),
+          body: SafeArea(
+            child: Row(
+              children: [
+                if (wide) SizedBox(width: 238, child: menu()),
+                if (page >= 2 && state != null)
+                  Expanded(child: tools(page, state!, selected, widget.onTheme))
+                else
+                  Expanded(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 920),
+                        child: ListView(
+                          padding: EdgeInsets.all(wide ? 32 : 18),
                           children: [
-                            const Icon(
-                              Icons.landscape_rounded,
-                              color: Colors.white,
-                              size: 36,
-                            ),
-                            const SizedBox(height: 18),
-                            Text(
-                              page == 0 ? 'Kişisel ağım' : 'Cihazlarım',
-                              style: theme.textTheme.headlineMedium?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
+                            Container(
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(26),
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xff5637cd),
+                                    Color(0xff244cb7),
+                                  ],
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(
+                                    Icons.landscape_rounded,
+                                    color: Colors.white,
+                                    size: 36,
+                                  ),
+                                  const SizedBox(height: 18),
+                                  Text(
+                                    page == 0 ? 'Kişisel ağım' : 'Cihazlarım',
+                                    style: theme.textTheme.headlineMedium
+                                        ?.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                  ),
+                                  const Text(
+                                    'Developed by TaigaLabs',
+                                    style: TextStyle(color: Colors.white70),
+                                  ),
+                                ],
                               ),
                             ),
-                            const Text(
-                              'Developed by TaigaLabs',
-                              style: TextStyle(color: Colors.white70),
-                            ),
+                            const SizedBox(height: 20),
+                            if (error != null)
+                              Text(
+                                error!,
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                ),
+                              ),
+                            if (state == null) ...[
+                              const Text(
+                                'Başlatınca bu cihazın açık kimliği yerel ağda duyurulur. Dosyalarınız yalnızca izin verdiğiniz cihazlara açılır.',
+                              ),
+                              const SizedBox(height: 16),
+                              ExpansionTile(
+                                title: const Text(
+                                  'İsteğe bağlı internet bağlantısı',
+                                ),
+                                children: [
+                                  const Text(
+                                    'İki cihazda da kendi Iroh relay sunucunuzun HTTPS adresini kullanın. Boş bırakırsanız yalnızca yerel ağ kullanılır. Relay, bağlantı adreslerini ve trafik miktarını görebilir. İlk eşleştirmeyi yerel ağda yapın.',
+                                  ),
+                                  TextField(
+                                    controller: relay,
+                                    enabled: !loading,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Relay adresi',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              FilledButton(
+                                onPressed: loading ? null : start,
+                                child: Text(
+                                  loading ? 'Açılıyor…' : 'Bağlantıyı başlat',
+                                ),
+                              ),
+                            ] else
+                              ...content(state!),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      if (error != null)
-                        Text(
-                          error!,
-                          style: TextStyle(color: theme.colorScheme.error),
-                        ),
-                      if (state == null) ...[
-                        const Text(
-                          'Başlatınca bu cihazın açık kimliği yerel ağda duyurulur. Dosyalarınız yalnızca izin verdiğiniz cihazlara açılır.',
-                        ),
-                        const SizedBox(height: 16),
-                        ExpansionTile(
-                          title: const Text('İsteğe bağlı internet bağlantısı'),
-                          children: [
-                            const Text(
-                              'İki cihazda da kendi Iroh relay sunucunuzun HTTPS adresini kullanın. Boş bırakırsanız yalnızca yerel ağ kullanılır. Relay, bağlantı adreslerini ve trafik miktarını görebilir. İlk eşleştirmeyi yerel ağda yapın.',
-                            ),
-                            TextField(
-                              controller: relay,
-                              enabled: !loading,
-                              decoration: const InputDecoration(
-                                labelText: 'Relay adresi',
-                              ),
-                            ),
-                          ],
-                        ),
-                        FilledButton(
-                          onPressed: loading ? null : start,
-                          child: Text(
-                            loading ? 'Açılıyor…' : 'Bağlantıyı başlat',
-                          ),
-                        ),
-                      ] else
-                        ...content(state!),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: wide
-          ? null
-          : NavigationBar(
-              selectedIndex: page,
-              onDestinationSelected: (i) => setState(() => page = i),
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.dashboard_rounded),
-                  label: 'Ana sayfa',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.devices),
-                  label: 'Cihazlar',
-                ),
               ],
             ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -589,116 +693,6 @@ class _ScannerState extends State<Scanner> {
             Navigator.pop(context, raw);
           }
         }
-      },
-    ),
-  );
-}
-
-class Browser extends StatefulWidget {
-  const Browser({super.key, required this.peer});
-  final String peer;
-  @override
-  State<Browser> createState() => _BrowserState();
-}
-
-class _BrowserState extends State<Browser> {
-  String path = '';
-  bool downloading = false;
-  late Future<dynamic> rows;
-  Future<dynamic> load() =>
-      command('list', {'peer': widget.peer, 'path': path});
-  @override
-  void initState() {
-    super.initState();
-    rows = load();
-  }
-
-  void open(String next) => setState(() {
-    path = next;
-    rows = load();
-  });
-  Future<void> get(String file) async {
-    if (downloading) return;
-    setState(() => downloading = true);
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final result = await command('get', {'peer': widget.peer, 'path': file});
-      messenger.showSnackBar(
-        SnackBar(content: Text("Doğrulandı · ${result['destination']}")),
-      );
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
-    } finally {
-      if (mounted) setState(() => downloading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(path.isEmpty ? 'Paylaşılanlar' : path),
-      actions: [
-        if (path.isNotEmpty)
-          IconButton(
-            icon: const Icon(Icons.arrow_upward),
-            onPressed: () => open((path.split('/')..removeLast()).join('/')),
-          ),
-        IconButton(
-          icon: const Icon(Icons.refresh),
-          onPressed: () => open(path),
-        ),
-      ],
-    ),
-    bottomNavigationBar: downloading
-        ? const SafeArea(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  LinearProgressIndicator(),
-                  SizedBox(height: 8),
-                  Text('İndiriliyor ve doğrulanıyor · Ayrıntılar ana sayfada'),
-                ],
-              ),
-            ),
-          )
-        : null,
-    body: FutureBuilder<dynamic>(
-      future: rows,
-      builder: (_, snap) {
-        if (snap.hasError)
-          return const Center(
-            child: Text('Cihaza erişilemedi. Paylaşım iznini kontrol edin.'),
-          );
-        if (!snap.hasData)
-          return const Center(child: CircularProgressIndicator());
-        final data = snap.data as List;
-        if (data.isEmpty) return const Center(child: Text('Klasör boş'));
-        return ListView.builder(
-          itemCount: data.length,
-          itemBuilder: (_, i) {
-            final row = data[i];
-            final String name = row['name'];
-            final next = path.isEmpty ? name : '$path/$name';
-            final bool folder = row['folder'];
-            return ListTile(
-              leading: Icon(
-                folder ? Icons.folder_rounded : Icons.description_outlined,
-              ),
-              title: Text(name),
-              subtitle: folder ? null : Text(size(row['bytes'])),
-              trailing: Icon(folder ? Icons.chevron_right : Icons.download),
-              onTap: () {
-                if (folder) {
-                  open(next);
-                } else {
-                  get(next);
-                }
-              },
-            );
-          },
-        );
       },
     ),
   );
