@@ -1,0 +1,21 @@
+[package]
+name = "taiga-lan"
+version = "0.2.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+iroh = { version = "=1.7.0", default-features = false, features = ["tls-ring"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+anyhow = "1"
+argon2 = { version = "0.5", features = ["zeroize"] }
+chacha20poly1305 = "0.10"
+tempfile = "3"
+rpassword = "7"
+zeroize = "1"
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package.argon2]
+opt-level = 3
