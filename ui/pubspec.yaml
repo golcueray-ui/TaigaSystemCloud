@@ -16,3 +16,6 @@ dependencies:
   mobile_scanner: 7.5.1
 flutter:
   uses-material-design: true
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

@@ -47,3 +47,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.8 İki uçta iç içe klasörler, aynı adlı iki dosya, kurtarma anahtarını liste dışı tutma, dışa aktarma ve üzerine yazma reddi geçti. Android akışla kaydetme ve Windows sürükleme UI doğrulanmadı.
 
 0.4.9 Tek oturum için tekrarlı yedek, Rest Server adresi, Android sağlık verileri ve elle pano kopyalama. Zamanlayıcı testi ve gerçek Restic geri yükleme geçti. Zamanlayıcı cihazda bekliyor.
+
+0.4.10 scripts/prepare-ui.py ile yeni geçici runner hazırlığı ve açılış widget testleri yazıldı. Betiğin dosya dönüşümü örnek şablonda kontrol edildi. Flutter create, pub, test ve platform çıktıları çalıştırılmadı.

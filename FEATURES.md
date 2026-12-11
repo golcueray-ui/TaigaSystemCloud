@@ -40,3 +40,5 @@ Ekran · Android kaynak ve Flutter izleyici geliştirmede. Yalnız görüntü, e
 Dosyalar · Alt klasör kuyruğu, paylaşımlarda arama, Windows dışa aktarma ve desteklenen sistemde akışla kaydetme. Arama cihaz başına en çok 200 sonuç. Boş klasör kopyalanmaz.
 
 Otomatik yedek · 1, 6 veya 24 saatte tekrar, yalnızca ilk başarılı işlem sonrası. Hata tekrarı durdurur. Kalıcı sistem zamanlayıcısı ve uzak sunucu testi yok.
+
+Platformlar · Runner hazırlama betiği ve iki genişlik için Flutter testi kaynakta. Gerçek Flutter şablonu ve native yerleşim denenmedi.
