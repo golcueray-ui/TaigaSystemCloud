@@ -1,3 +1,4 @@
+mod cloud;
 mod jobs;
 mod library;
 mod network;
@@ -45,6 +46,7 @@ struct Access {
     latency: Option<u64>,
     info: bool,
     notes: bool,
+    cloud: bool,
 }
 impl Default for Access {
     fn default() -> Self {
@@ -57,6 +59,7 @@ impl Default for Access {
             latency: None,
             info: false,
             notes: false,
+            cloud: false,
         }
     }
 }
@@ -81,6 +84,7 @@ pub struct Node {
     downloads: Semaphore,
     edits: Mutex<()>,
     backups: Semaphore,
+    cloud_write: Semaphore,
     queue: jobs::Queue,
 }
 fn field<'a>(v: &'a Value, k: &str) -> Result<&'a str> {
@@ -132,6 +136,7 @@ impl Node {
             downloads: Semaphore::new(1),
             edits: Mutex::new(()),
             backups: Semaphore::new(1),
+            cloud_write: Semaphore::new(1),
             queue: jobs::Queue::open(&home)?,
             state: Mutex::new(State {
                 session,
@@ -231,7 +236,14 @@ impl Node {
         let token = self.lease(id)?;
         self.seen(id);
         let work = async {
-            let value = if op == "info" {
+            let value = if matches!(op, "cloudList" | "cloudGet" | "cloudPut") {
+                self.can_store(id)?;
+                match op {
+                    "cloudList" => self.cloud_list()?,
+                    "cloudPut" => self.cloud_receive(id, conn.clone(), &req).await?,
+                    _ => return self.cloud_serve(conn.clone(), &req, tx).await,
+                }
+            } else if op == "info" {
                 ensure!(
                     self.state
                         .lock()
@@ -404,6 +416,10 @@ impl Node {
                     "Kaynak değişti"
                 );
                 if let Some(job) = job {
+                    ensure!(
+                        job.source != "cloudGet" || hash.to_hex() == path,
+                        "Yanlış Cloud sürümü"
+                    );
                     self.queue.pin(job.id, hash, bytes)?;
                 }
                 let start = Instant::now();
@@ -446,12 +462,19 @@ impl Node {
                 let a = s.access.get_mut(&peer()?).context("Eş yok")?;
                 match field(&msg, "kind")? {
                     "info" => a.info = msg["enabled"] == true,
+                    "cloud" => {
+                        a.lease.cancel();
+                        a.lease = CancellationToken::new();
+                        a.cloud = msg["enabled"] == true;
+                    }
                     "notes" => a.notes = msg["enabled"] == true,
                     _ => bail!("Yetki tanımsız"),
                 }
                 Ok(Value::Null)
             }
-            "info" | "note" => {
+            "cloudPut" => self.cloud_send(peer()?, field(&msg, "path")?).await,
+            "cloudList" if msg["peer"].is_null() => self.cloud_list(),
+            "info" | "note" | "cloudList" => {
                 let (_, value) = self.trusted(peer()?, msg, WAIT).await?;
                 Ok(value)
             }
@@ -495,7 +518,7 @@ impl Node {
                 {
                     s.pending = None;
                 }
-                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"last":a.last_time,"info":a.info,"notes":a.notes})).collect();
+                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"last":a.last_time,"info":a.info,"notes":a.notes,"cloud":a.cloud})).collect();
                 let nearby: Vec<_> = s
                     .hints
                     .iter()
@@ -629,7 +652,7 @@ mod tests {
     use super::*;
     use std::{fs, net::Ipv4Addr};
     use zeroize::Zeroizing;
-    async fn device(home: PathBuf) -> Result<Arc<Node>> {
+    pub(super) async fn device(home: PathBuf) -> Result<Arc<Node>> {
         fs::create_dir_all(&home)?;
         let pass = Zeroizing::new(iroh::SecretKey::generate().public().to_string());
         let s = Session::open(home.join("device.tsc"), pass, true)?;

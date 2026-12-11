@@ -28,3 +28,5 @@ Kuyruk kaydı ve çalışma klasörü işlemleri otomatik test edildi. Tam süre
 İnternet ve cihaz bilgileri geliştiriliyor. Relay adres kontrolü otomatik test edildi. Gerçek NAT geçişi bekliyor.
 
 Restic yerel şifreli yedekleme ve doğrulamalı geri yükleme Linux üzerinde otomatik test edildi. Format onayı yok.
+
+Cloud yükleme, BLAKE3 tekilleştirme ve sürüm indirimi loopback testi geçti. Harici depolar ve otomatik çoğaltma bekliyor.

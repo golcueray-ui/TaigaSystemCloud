@@ -35,3 +35,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.2 İsteğe bağlı özel relay, arayüz yenileme, mesaj ve durum izinleri eklendi. Dış sunucu kullanılmadı. Fiziksel ağ doğrulaması bekliyor.
 
 0.4.3 Restic 0.20.0 ile gerçek eski sürüm kurtarıldı. Windows paket motoru ve uzak REST doğrulaması bekliyor.
+
+0.4.4 Cloud izni, sürüm listesi ve kuyruktan eski sürüm indirme testi geçti. UI ve otomasyon sırada.

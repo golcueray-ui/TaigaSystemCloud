@@ -33,3 +33,5 @@ Rust jobs::durable_pause_and_pin ve library::edit_scope geçti. Kuyruk yeniden a
 0.4 Ağ yapılandırması için HTTPS, kullanıcı bilgisi ve query reddi sınandı. Gerçek relay, NAT ve arayüz geçişi çalıştırılmadı.
 
 Restic 0.20.0 resmî Linux amd64 paketinin SHA-256 değeri GitHub sürüm metadatası ile eşleşti (0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7). Geçici dizinde restore_real_file entegrasyon testi geçti. İki farklı içerik, iki snapshot, check --read-data, ilk snapshot için restore --verify ve dosya karşılaştırması, dolu hedef reddi. Bu test yalnız TAIGA_RESTIC_TEST ile doğrulanmış yerel motora açıkça yöneltilir. Windows ve REST sunucusu denenmedi.
+
+cloud::versions_and_dedup geçti. İki QUIC ucu arasında yetkisiz yükleme reddi, aynı içeriğin yeniden gönderimi, ikinci sürüm ve ilk sürümün kalıcı kuyruktan geri çekilmesi doğrulandı.
