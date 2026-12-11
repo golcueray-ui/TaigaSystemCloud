@@ -5,7 +5,7 @@ on:
       platform:
         description: Hedef platform
         type: choice
-        options: [android, windows]
+        options: [android, windows, rust-lan]
         required: true
       budget_checked:
         description: Actions bakiyesini ve harcama sınırını kontrol ettim
@@ -14,8 +14,25 @@ on:
 permissions:
   contents: read
 jobs:
+  lan:
+    if: inputs.budget_checked && inputs.platform == 'rust-lan'
+    timeout-minutes: 12
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust checks and two-process QUIC test
+        working-directory: engine
+        run: |
+          rustup component add rustfmt clippy
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked
+          python3 ../scripts/test-lan.py
   package:
-    if: inputs.budget_checked
+    if: inputs.budget_checked && inputs.platform != 'rust-lan'
     timeout-minutes: 12
     runs-on: ${{ inputs.platform == 'windows' && 'windows-2025' || 'ubuntu-24.04' }}
     steps:
