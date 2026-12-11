@@ -20,6 +20,8 @@ struct Power {
     wifi: bool,
     charging: bool,
     battery: Option<u64>,
+    memory: Option<u64>,
+    available: Option<u64>,
 }
 impl Power {
     fn permits(&self, r: &Rule) -> bool {
@@ -78,10 +80,19 @@ impl Automation {
     pub fn power(&self, v: &Value) {
         *self.power.lock().unwrap() = Power {
             sampled: Some(Instant::now()),
+            memory: v["memory"].as_u64(),
+            available: v["available"].as_u64(),
             wifi: v["wifi"] == true,
             charging: v["charging"] == true,
             battery: v["battery"].as_u64().filter(|n| *n <= 100),
         };
+    }
+    pub fn health(&self) -> Value {
+        let p = self.power.lock().unwrap();
+        if !p.sampled.is_some_and(elapsed) {
+            return Value::Null;
+        }
+        json!({"wifi":p.wifi,"battery":p.battery,"charging":p.charging,"memory":p.memory,"available":p.available})
     }
     pub fn report(&self) -> Value {
         let rules = self.rules.lock().unwrap();

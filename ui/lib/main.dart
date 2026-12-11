@@ -298,12 +298,14 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         }
       } else if (action == 'infoView') {
         final m = await command('info', args);
+        final h = m['health'];
         if (mounted)
           await details(
             context,
             'Cihaz bilgisi',
             SelectableText(
-              "${m['os']} · ${m['arch']} · ${m['threads']} iş parçacığı\n${size(m['free'])} boş / ${size(m['total'])}",
+              "${m['os']} · ${m['arch']} · ${m['threads']} iş parçacığı\n${size(m['free'])} boş / ${size(m['total'])}"
+              "${h == null ? '' : "\nPil %${h['battery'] ?? '—'} · ${h['charging'] == true ? 'Şarjda' : 'Şarjda değil'}\nWi-Fi · ${h['wifi'] == true ? 'Bağlı' : 'Bağlı değil'}\nRAM · ${size(h['available'])} boş / ${size(h['memory'])}"}",
             ),
           );
       } else if (action == 'revoke') {
@@ -441,6 +443,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             ),
           ],
         ),
+        if (s['schedule']?['failed'] == true)
+          const Text(
+            'Zamanlanmış yedek alınamadı. Yedek ve kurtarma bölümünü kontrol edin.',
+          ),
         if (s['backup'] != null)
           ListTile(
             leading: const Icon(Icons.history),

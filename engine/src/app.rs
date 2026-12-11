@@ -88,6 +88,7 @@ pub struct Node {
     downloads: Semaphore,
     edits: Mutex<()>,
     backups: Semaphore,
+    schedule: Mutex<recovery::Schedule>,
     cloud_write: Semaphore,
     queue: jobs::Queue,
     automation: sync::Automation,
@@ -114,6 +115,7 @@ impl Node {
         .await?;
         tokio::spawn(node.clone().monitor());
         tokio::spawn(node.clone().automate());
+        tokio::spawn(node.clone().run_schedule());
         Ok(node)
     }
     #[cfg(test)]
@@ -143,6 +145,7 @@ impl Node {
             downloads: Semaphore::new(1),
             edits: Mutex::new(()),
             backups: Semaphore::new(1),
+            schedule: Mutex::default(),
             cloud_write: Semaphore::new(1),
             queue: jobs::Queue::open(&home)?,
             automation: sync::Automation::open(&home)?,
@@ -280,7 +283,7 @@ impl Node {
                         .is_some_and(|a| a.info),
                     "Bilgi izni yok"
                 );
-                json!({"os":std::env::consts::OS,"arch":std::env::consts::ARCH,"threads":std::thread::available_parallelism()?.get(),"free":fs2::available_space(&self.home)?,"total":fs2::total_space(&self.home)?})
+                json!({"os":std::env::consts::OS,"arch":std::env::consts::ARCH,"health":self.automation.health(),"threads":std::thread::available_parallelism()?.get(),"free":fs2::available_space(&self.home)?,"total":fs2::total_space(&self.home)?})
             } else if op == "note" {
                 let text = field(&req, "text")?;
                 ensure!(!text.is_empty() && text.len() <= 2048, "İleti boyutu");
@@ -554,6 +557,14 @@ impl Node {
                 Ok(value)
             }
             "recovery" => self.recovery(msg).await,
+            "unschedule" => {
+                let _slot = self
+                    .backups
+                    .try_acquire()
+                    .context("Yedek sürüyor, tamamlanınca durdurun")?;
+                *self.schedule.lock().unwrap() = Default::default();
+                Ok(Value::Null)
+            }
             "suggested" => Ok(recovery::suggested()),
             "tree" => {
                 let id = peer()?;
@@ -628,7 +639,7 @@ impl Node {
                     .map(|(id, _)| id.to_string())
                     .collect();
                 Ok(
-                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"viewer":self.viewer(),"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
+                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"schedule":self.schedule.lock().unwrap().state(),"viewer":self.viewer(),"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
                     "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"restic":recovery::available(),"relay":self.relay.is_some(),"notes":s.notifications}),
                 )
             }

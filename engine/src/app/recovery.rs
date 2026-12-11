@@ -204,6 +204,10 @@ fn execute(bin: &Path, home: &Path, msg: &Value) -> Result<Value> {
                 "backup",
                 "--compression",
                 "auto",
+                "--exclude",
+                KEY,
+                "--exclude",
+                "TaigaLabs-Recovery.txt",
                 "--tag",
                 "TaigaLabs",
                 "--",
@@ -265,8 +269,15 @@ fn execute(bin: &Path, home: &Path, msg: &Value) -> Result<Value> {
 impl Node {
     pub(super) async fn recovery(&self, msg: Value) -> Result<Value> {
         let _slot = self.backups.try_acquire().context("Yedekleme sürüyor")?;
+        self.run_backup_command(msg).await
+    }
+    async fn run_backup_command(&self, msg: Value) -> Result<Value> {
         let home = self.home.clone();
-        tokio::task::spawn_blocking(move || {
+        let mut planned = Schedule::default();
+        if msg.get("hours").is_some() {
+            planned.set(&msg)?;
+        }
+        let output = tokio::task::spawn_blocking(move || {
             let result = execute(&local_engine()?, &home, &msg)?;
             if msg["action"] == "backup" {
                 jobs::save(
@@ -274,9 +285,13 @@ impl Node {
                     &json!({"time":jobs::now(),"result":result}),
                 )?;
             }
-            Ok(result)
+            Ok::<_, anyhow::Error>(result)
         })
-        .await?
+        .await??;
+        if planned.next.is_some() {
+            *self.schedule.lock().unwrap() = planned;
+        }
+        Ok(output)
     }
 }
 
@@ -310,5 +325,67 @@ fn restore_real_file() -> Result<()> {
         "önce"
     );
     assert!(run(&req).is_err());
+    Ok(())
+}
+
+// A schedule can only repeat an explicitly successful local action. Never save
+// credentials, destinations or recovery material in a background command file.
+#[derive(Default)]
+pub(super) struct Schedule {
+    next: Option<(Instant, Value)>,
+    failed: bool,
+}
+impl Schedule {
+    pub fn state(&self) -> Value {
+        json!({"next":self.next.as_ref().map(|(at,_)|jobs::now()+at.saturating_duration_since(Instant::now()).as_secs()),"failed":self.failed})
+    }
+    fn set(&mut self, options: &Value) -> Result<()> {
+        ensure!(
+            options["action"] == "backup" && options["confirm"] == true,
+            "Açık onay gerekli"
+        );
+        let hours = options["hours"].as_u64().context("Zaman aralığı eksik")?;
+        ensure!(matches!(hours, 1 | 6 | 24), "Geçersiz yedekleme aralığı");
+        let repeat = json!({"repository":field(options,"repository")?,"keys":field(options,"keys")?,
+            "source":field(options,"source")?,"action":"backup","hours":hours,"confirm":true});
+        self.failed = false;
+        self.next = Some((Instant::now() + Duration::from_secs(hours * 3600), repeat));
+        Ok(())
+    }
+    fn take_due(&mut self, now: Instant) -> Option<Value> {
+        if self.next.as_ref().is_some_and(|(at, _)| *at <= now) {
+            self.next.take().map(|(_, v)| v)
+        } else {
+            None
+        }
+    }
+}
+impl Node {
+    pub(super) async fn run_schedule(self: Arc<Self>) {
+        loop {
+            sleep(Duration::from_secs(30)).await;
+            let Ok(_slot) = self.backups.try_acquire() else {
+                continue;
+            };
+            let msg = self.schedule.lock().unwrap().take_due(Instant::now());
+            if let Some(msg) = msg
+                && self.run_backup_command(msg).await.is_err()
+            {
+                self.schedule.lock().unwrap().failed = true;
+            }
+        }
+    }
+}
+#[test]
+fn backup_timer() -> Result<()> {
+    let mut s = Schedule::default();
+    let mut v = json!({"action":"restore","hours":1,"confirm":true,"source":"A","repository":"B","keys":"C","other":"unused"});
+    assert!(s.set(&v).is_err());
+    v["action"] = json!("backup");
+    s.set(&v)?;
+    assert!(s.take_due(Instant::now()).is_none());
+    let later = Instant::now() + Duration::from_secs(3601);
+    assert!(s.take_due(later).unwrap().get("other").is_none());
+    assert!(s.take_due(later).is_none());
     Ok(())
 }

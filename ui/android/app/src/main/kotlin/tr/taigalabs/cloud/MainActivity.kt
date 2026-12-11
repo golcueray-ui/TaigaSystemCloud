@@ -81,10 +81,14 @@ class MainActivity : FlutterActivity() {
             }
             if (call.method == "power") {
                 val status = runCatching {
+                    val memory = android.app.ActivityManager.MemoryInfo()
+                    getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(memory)
                     val battery = getSystemService(BatteryManager::class.java)
                     val network = getSystemService(ConnectivityManager::class.java)
                     val caps = network?.activeNetwork?.let { network.getNetworkCapabilities(it) }
                     mapOf(
+                        "memory" to memory.totalMem.takeIf { it > 0 },
+                        "available" to memory.availMem.takeIf { memory.totalMem > 0 },
                         "charging" to (battery?.isCharging == true),
                         "battery" to battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY),
                         "wifi" to (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true)

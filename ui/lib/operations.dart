@@ -24,7 +24,7 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
   if (i == 2) return Explorer(peers, peer);
   if (i == 3) return Transfers(transfer);
   if (i == 4) return Cloud(peers);
-  if (i == 5 && state['restic'] == true) return const Recovery();
+  if (i == 5 && state['restic'] == true) return Recovery(state['schedule']);
   return ListView(
     padding: const EdgeInsets.all(20),
     children: [
@@ -43,6 +43,12 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
           Card(
             child: ListTile(
               title: SelectableText(n['text']),
+              trailing: IconButton(
+                tooltip: 'Panoya kopyala',
+                icon: const Icon(Icons.copy),
+                onPressed: () =>
+                    Clipboard.setData(ClipboardData(text: n['text'])),
+              ),
               subtitle: Text("${short(n['id'])} · ${stamp(n['at'])}"),
             ),
           ),
@@ -295,13 +301,15 @@ class _CloudState extends State<Cloud> with Operations<Cloud> {
 }
 
 class Recovery extends StatefulWidget {
-  const Recovery({super.key});
+  final Map schedule;
+  const Recovery(this.schedule, {super.key});
   @override
   State<Recovery> createState() => _RecoveryState();
 }
 
 class _RecoveryState extends State<Recovery> with Operations<Recovery> {
   final fields = <String, String>{};
+  int hours = 0;
   List versions = [], suggested = [];
   String result = '';
   @override
@@ -326,6 +334,17 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
     }),
   );
   void execute(String op, [String? id]) => run(() async {
+    if (op == 'backup' &&
+        hours > 0 &&
+        !await details(
+          context,
+          'Otomatik yedekleme',
+          Text(
+            "Bu oturum boyunca her $hours saatte aynı klasörü yedekle. Anahtar klasörünün erişilebilir olması gerekir. Ayrı bir çevrimdışı kopya saklayın.\n${fields['source']} → ${fields['repository']}",
+          ),
+          accept: 'Şimdi başlat',
+        ))
+      return;
     if (op == 'init' &&
         !await details(
           context,
@@ -349,7 +368,8 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
       ...fields,
       'action': op,
       'snapshot': id,
-      'confirm': op == 'init',
+      'confirm': op == 'init' || (op == 'backup' && hours > 0),
+      if (op == 'backup' && hours > 0) 'hours': hours,
     });
     switch (op) {
       case 'init':
@@ -382,6 +402,31 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
         'Aynı fiziksel diskteki iki bölüm birlikte kaybolabilir. Format öncesinde bağımsız disk, çevrimdışı anahtar ve gerçek kurtarma testi gerekir.',
       ),
       folder('repository', '1 · Restic deposu'),
+      TextButton.icon(
+        icon: const Icon(Icons.cloud_outlined),
+        label: const Text('HTTPS Rest Server kullan'),
+        onPressed: () => run(() async {
+          final raw = await ask(
+            context,
+            'Kendi Rest Server adresiniz',
+            'rest:https://',
+          );
+          if (raw == null) return;
+          final address = Uri.tryParse(
+            raw.startsWith('rest:') ? raw.substring(5) : raw,
+          );
+          if (address == null ||
+              address.scheme != 'https' ||
+              address.host.isEmpty ||
+              address.userInfo.isNotEmpty ||
+              address.hasQuery ||
+              address.hasFragment)
+            throw StateError('Kimlik bilgisi içermeyen HTTPS adresi gerekli.');
+          fields['repository'] = 'rest:$address';
+          versions = [];
+          result = '';
+        }),
+      ),
       folder('keys', '2 · Anahtar klasörü'),
       Wrap(
         spacing: 10,
@@ -405,6 +450,34 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
               onPressed: busy
                   ? null
                   : () => setState(() => fields['source'] = s),
+            ),
+        ],
+      ),
+      if (widget.schedule['failed'] == true)
+        const Text(
+          'Son otomatik yedek başarısız oldu. Anahtarı ve hedefi kontrol edin.',
+        ),
+      if (widget.schedule['next'] != null)
+        ListTile(
+          title: Text("Sonraki yedek · ${stamp(widget.schedule['next'])}"),
+          trailing: TextButton(
+            onPressed: () => run(() async {
+              await command('unschedule');
+              hours = 0;
+            }),
+            child: const Text('Durdur'),
+          ),
+        ),
+      DropdownButton<int>(
+        isExpanded: true,
+        value: hours,
+        onChanged: busy ? null : (v) => setState(() => hours = v!),
+        items: [
+          const DropdownMenuItem(value: 0, child: Text('Bir kez')),
+          for (final h in [1, 6, 24])
+            DropdownMenuItem(
+              value: h,
+              child: Text('Her $h saatte · bu oturumda'),
             ),
         ],
       ),

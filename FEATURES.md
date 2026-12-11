@@ -38,3 +38,5 @@ Eşitleme ve otomasyon · Rust yerel iki uç testi geçti. Ayrı okuma izni, sü
 Ekran · Android kaynak ve Flutter izleyici geliştirmede. Yalnız görüntü, en çok 5 dakika, 2 kare/sn üst sınır. Windows yakalama, ses ve giriş yok.
 
 Dosyalar · Alt klasör kuyruğu, paylaşımlarda arama, Windows dışa aktarma ve desteklenen sistemde akışla kaydetme. Arama cihaz başına en çok 200 sonuç. Boş klasör kopyalanmaz.
+
+Otomatik yedek · 1, 6 veya 24 saatte tekrar, yalnızca ilk başarılı işlem sonrası. Hata tekrarı durdurur. Kalıcı sistem zamanlayıcısı ve uzak sunucu testi yok.
