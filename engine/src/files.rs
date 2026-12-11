@@ -17,6 +17,8 @@ use tokio_util::io::ReaderStream;
 pub fn filename(name: &str) -> Result<()> {
     ensure!(
         !name.is_empty()
+            && !name.eq_ignore_ascii_case("TaigaLabs-Recovery.key")
+            && !name.eq_ignore_ascii_case("TaigaLabs-Recovery.txt")
             && !name.ends_with(['.', ' '])
             && !name
                 .chars()

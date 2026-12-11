@@ -136,7 +136,22 @@ class _ExplorerState extends State<Explorer> {
   Widget build(BuildContext context) {
     final id = widget.peers.any((p) => p['id'] == peer) ? peer : null;
     final panels = [
-      const FilePane(key: ValueKey('local')),
+      DragTarget<(String, String)>(
+        onAcceptWithDetails: (d) async {
+          final messenger = ScaffoldMessenger.of(context);
+          try {
+            await command('enqueue', {'peer': d.data.$1, 'path': d.data.$2});
+            messenger.showSnackBar(
+              const SnackBar(content: Text('Gelenler için kuyruğa eklendi')),
+            );
+          } catch (e) {
+            messenger.showSnackBar(SnackBar(content: Text('$e')));
+          }
+        },
+        builder: (c, dragging, _) => dragging.isEmpty
+            ? const FilePane(key: ValueKey('local'))
+            : const Center(child: Text('Gelenler klasörüne indir')),
+      ),
       Column(
         children: [
           choosePeer(widget.peers, id, (v) => setState(() => peer = v)),
@@ -147,24 +162,45 @@ class _ExplorerState extends State<Explorer> {
         ],
       ),
     ];
-    return LayoutBuilder(
-      builder: (c, b) => b.maxWidth > 720
-          ? Row(children: [for (final panel in panels) Expanded(child: panel)])
-          : DefaultTabController(
-              length: 2,
-              initialIndex: widget.peer == null ? 0 : 1,
-              child: Column(
-                children: [
-                  const TabBar(
-                    tabs: [
-                      Tab(text: 'Bu cihaz'),
-                      Tab(text: 'Uzak cihaz'),
-                    ],
-                  ),
-                  Expanded(child: TabBarView(children: panels)),
-                ],
-              ),
+    return Column(
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            icon: const Icon(Icons.manage_search),
+            label: const Text('Tüm paylaşımlarda ara'),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => FindFiles(widget.peers)),
             ),
+          ),
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (c, b) => b.maxWidth > 720
+                ? Row(
+                    children: [
+                      for (final panel in panels) Expanded(child: panel),
+                    ],
+                  )
+                : DefaultTabController(
+                    length: 2,
+                    initialIndex: widget.peer == null ? 0 : 1,
+                    child: Column(
+                      children: [
+                        const TabBar(
+                          tabs: [
+                            Tab(text: 'Bu cihaz'),
+                            Tab(text: 'Uzak cihaz'),
+                          ],
+                        ),
+                        Expanded(child: TabBarView(children: panels)),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -222,7 +258,54 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
     await command('enqueue', {'peer': widget.peer, 'path': file, 'name': name});
   }
 
+  Stream<Uint8List> chunks(String path) async* {
+    var offset = 0;
+    int? expected;
+    while (true) {
+      final result = await request('chunk', path, {'offset': offset});
+      expected ??= result['bytes'] as int;
+      if (expected != result['bytes']) throw StateError('Dosya boyutu değişti');
+      final data = base64Decode(result['data']);
+      if (data.isNotEmpty) yield data;
+      offset += data.length;
+      if (offset == expected) return;
+      if (data.isEmpty || offset > expected)
+        throw StateError('Dosya okunamadı');
+    }
+  }
+
   void action(String op, [String file = '']) => run(() async {
+    if (op == 'tree') {
+      if (!await details(
+        context,
+        'Klasörü indir?',
+        Text(
+          'Alt klasörler dahil dosyalar Gelenler alanına kaydedilecek.\n$file',
+        ),
+        accept: 'Kuyruğa ekle',
+      ))
+        return;
+      final n = await command('tree', {'peer': widget.peer, 'path': file});
+      message('$n dosya eklendi');
+      return;
+    }
+    if (op == 'export') {
+      if (Platform.isWindows) {
+        final dir = await FilePicker.getDirectoryPath();
+        if (dir != null) {
+          await request('export', file, {'directory': dir});
+          message('Kopya doğrulandı');
+        }
+      } else {
+        final uri = await FilePicker.saveFileFromStream(
+          fileName: file.split('/').last,
+          data: chunks(file),
+        );
+        if (uri != null)
+          message('Sistem kaydetme işlemi tamamlandı. Kaynak korundu.');
+      }
+      return;
+    }
     if (op == 'preview') {
       final v = await request(op, file);
       if (mounted)
@@ -370,7 +453,7 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                   final String name = r['name'];
                   final file = join(name);
                   final bool folder = r['folder'];
-                  return ListTile(
+                  final tile = ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(name),
                     subtitle: folder ? null : Text(size(r['bytes'])),
@@ -399,10 +482,24 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                             file,
                           ),
                     trailing: folder
-                        ? null
+                        ? (remote
+                              ? IconButton(
+                                  tooltip: 'Klasörü indir',
+                                  onPressed: () => action('tree', file),
+                                  icon: const Icon(Icons.download),
+                                )
+                              : null)
                         : PopupMenuButton<String>(
                             onSelected: (op) => action(op, file),
                             itemBuilder: (_) => [
+                              if (!remote &&
+                                  area != 'trash' &&
+                                  (Platform.isWindows ||
+                                      FilePicker.supportsSaveFileFromStream))
+                                const PopupMenuItem(
+                                  value: 'export',
+                                  child: Text('Dışa aktar'),
+                                ),
                               if (remote)
                                 const PopupMenuItem(
                                   value: 'save',
@@ -435,10 +532,139 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                             ],
                           ),
                   );
+                  if (remote && !folder && Platform.isWindows)
+                    return Draggable<(String, String)>(
+                      data: (widget.peer!, file),
+                      feedback: Material(child: Chip(label: Text(name))),
+                      child: tile,
+                    );
+                  return tile;
                 },
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class FindFiles extends StatefulWidget {
+  final List peers;
+  const FindFiles(this.peers, {super.key});
+  @override
+  State<FindFiles> createState() => _FindState();
+}
+
+class _FindState extends State<FindFiles> with Operations<FindFiles> {
+  final matches = <Map>[];
+  final missing = <String>[];
+  var largest = false;
+  void search(String term) => run(() async {
+    if (term.trim().isEmpty) return;
+    matches.clear();
+    missing.clear();
+    final devices = <String?>[
+      null,
+      for (final p in widget.peers)
+        if (p['online']) p['id'],
+    ];
+    for (final peer in devices) {
+      if (!mounted) return;
+      try {
+        final rows =
+            await command('search', {'term': term, 'peer': peer}) as List;
+        for (final row in rows) {
+          matches.add({...row as Map, 'peer': peer});
+        }
+      } catch (_) {
+        missing.add(peer == null ? 'Çalışma alanı' : short(peer));
+      }
+      if (mounted) setState(() {});
+    }
+  });
+  void open(Map row) => run(() async {
+    if (row['peer'] != null) {
+      final name = await ask(
+        context,
+        'Gelen kutusundaki ad',
+        row['path'].toString().split('/').last,
+      );
+      if (name != null) {
+        await command('enqueue', {
+          'peer': row['peer'],
+          'path': row['path'],
+          'name': name,
+        });
+        message('Kuyruğa eklendi');
+      }
+    } else {
+      final v = await command('local', {
+        'area': 'workspace',
+        'action': 'preview',
+        'path': row['path'],
+      });
+      if (mounted)
+        await details(
+          context,
+          row['path'],
+          v['image'] == null
+              ? SelectableText(v['text'])
+              : Image.memory(base64Decode(v['image']), cacheWidth: 900),
+        );
+    }
+  });
+  @override
+  Widget build(BuildContext context) {
+    final list = matches.toList();
+    if (largest) list.sort((a, b) => (b['bytes'] as int).compareTo(a['bytes']));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dosya ara')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              TextField(
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onSubmitted: search,
+                decoration: const InputDecoration(
+                  hintText: 'Dosya adı veya uzantı',
+                  prefixIcon: Icon(Icons.search),
+                ),
+              ),
+              status,
+              SwitchListTile(
+                value: largest,
+                onChanged: (v) => setState(() => largest = v),
+                title: const Text('Büyük dosyalar önce'),
+              ),
+              Text(
+                'Çalışma alanı ve çevrimiçi paylaşımlar · ${matches.length} sonuç',
+              ),
+              if (missing.isNotEmpty)
+                Text("Taranamadı · ${missing.join(', ')}"),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: list.length,
+                  itemBuilder: (_, i) {
+                    final r = list[i];
+                    return ListTile(
+                      title: Text(r['path']),
+                      subtitle: Text(
+                        "${r['peer'] == null ? 'Bu cihaz' : short(r['peer'])} · ${size(r['bytes'])}",
+                      ),
+                      trailing: Icon(
+                        r['peer'] == null ? Icons.visibility : Icons.download,
+                      ),
+                      onTap: () => open(r),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

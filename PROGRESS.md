@@ -43,3 +43,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.6 Tek yönlü çalışma alanı eşitleme ve otomasyon eklendi. İki uçlu sürüm, silme, izin ve koşul testi geçti. Android ölçümleri kaynak düzeyinde.
 
 0.4.7 Ekran aktarımı için Android sistem izni, görünür hizmet ve Flutter izleyici kaynağı. Rust izleyici sınırı testi ve izole Kotlin hizmet kontrolü geçti. Android yakalama, JNI ve oynatma cihaz bekliyor.
+
+0.4.8 İki uçta iç içe klasörler, aynı adlı iki dosya, kurtarma anahtarını liste dışı tutma, dışa aktarma ve üzerine yazma reddi geçti. Android akışla kaydetme ve Windows sürükleme UI doğrulanmadı.

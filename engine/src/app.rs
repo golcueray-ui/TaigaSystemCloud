@@ -400,7 +400,7 @@ impl Node {
         let name = path.rsplit('/').next().context("Dosya adı yok")?;
         let name = job.map_or(name, |j| j.name.as_str());
         files::filename(name)?;
-        let inbox = if let Some(j) = job.filter(|j| j.source == "mirrorGet") {
+        let mut inbox = if let Some(j) = job.filter(|j| j.source == "mirrorGet") {
             self.home
                 .join("mirrors")
                 .join(id.to_string())
@@ -408,7 +408,27 @@ impl Node {
         } else {
             self.home.join("inbox").join(id.to_string())
         };
-        std::fs::create_dir_all(&inbox)?;
+        if job.is_some_and(|j| j.tree) {
+            let mut dir = self.area("inbox")?;
+            inbox = self.home.join("inbox");
+            for part in std::iter::once(id.to_string()).chain(
+                path.rsplit_once('/')
+                    .into_iter()
+                    .flat_map(|(p, _)| p.split('/'))
+                    .map(str::to_owned),
+            ) {
+                files::filename(&part)?;
+                if let Err(e) = dir.create_dir(&part)
+                    && e.kind() != std::io::ErrorKind::AlreadyExists
+                {
+                    return Err(e.into());
+                }
+                dir = dir.open_dir(files::relative(&dir, &part)?)?;
+                inbox.push(part);
+            }
+        } else {
+            std::fs::create_dir_all(&inbox)?;
+        }
         ensure!(
             inbox.canonicalize()? == inbox,
             "Hedef bağlantısı reddedildi"
@@ -535,6 +555,30 @@ impl Node {
             }
             "recovery" => self.recovery(msg).await,
             "suggested" => Ok(recovery::suggested()),
+            "tree" => {
+                let id = peer()?;
+                let paths = self.walk(Some(id), field(&msg, "path")?, "", 4096).await?;
+                self.lease(id)?;
+                Ok(json!(
+                    self.queue.tree(
+                        id,
+                        paths
+                            .iter()
+                            .map(|p| p["path"].as_str().unwrap().to_string())
+                            .collect()
+                    )?
+                ))
+            }
+            "search" => {
+                let term = field(&msg, "term")?.trim().to_lowercase();
+                ensure!(!term.is_empty(), "Arama metni gerekli");
+                let id = if msg["peer"].is_null() {
+                    None
+                } else {
+                    Some(peer()?)
+                };
+                Ok(json!(self.walk(id, "", &term, 200).await?))
+            }
             "local" => self.local_file(&msg),
             "edit" | "preview" => {
                 let (_, v) = self.trusted(peer()?, msg, WAIT).await?;

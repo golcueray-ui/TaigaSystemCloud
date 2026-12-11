@@ -89,6 +89,49 @@ pub(super) fn preview(root: &Dir, path: &str) -> Result<Value> {
 }
 
 impl Node {
+    pub(super) async fn walk(
+        &self,
+        id: Option<EndpointId>,
+        path: &str,
+        needle: &str,
+        limit: usize,
+    ) -> Result<Vec<Value>> {
+        let mut pending = vec![path.to_string()];
+        let mut results = Vec::new();
+        let mut visited = 0;
+        let local = self.area("workspace")?;
+        while let Some(folder) = pending.pop() {
+            visited += 1;
+            ensure!(
+                folder.len() <= 2048 && visited <= 256,
+                "Tarama çok geniş. Alt klasör seçin."
+            );
+            let rows = if let Some(id) = id {
+                self.trusted(id, json!({"op":"list","path":folder}), WAIT)
+                    .await?
+                    .1
+            } else {
+                files::list(&local, &folder)?
+            };
+            for item in rows.as_array().context("Geçersiz liste")? {
+                let name = field(item, "name")?;
+                files::filename(name)?;
+                let file = if folder.is_empty() {
+                    name.to_string()
+                } else {
+                    format!("{folder}/{name}")
+                };
+                if item["folder"] == true {
+                    ensure!(pending.len() < 256, "Klasör sınırı");
+                    pending.push(file);
+                } else if name.to_lowercase().contains(needle) {
+                    ensure!(results.len() < limit, "Çok fazla sonuç. Aramayı daraltın.");
+                    results.push(json!({"path":file,"bytes":item["bytes"]}));
+                }
+            }
+        }
+        Ok(results)
+    }
     pub(super) fn area(&self, path: &str) -> Result<Dir> {
         let base = self.home.join(path);
         fs::create_dir_all(&base)?;
@@ -105,6 +148,42 @@ impl Node {
         };
         match field(req, "action")? {
             "list" => files::list(&root, field(req, "path")?),
+            "chunk" | "export" => {
+                use std::io::{Seek, SeekFrom};
+                let name = field(req, "path")?;
+                let path = files::relative(&root, name)?;
+                let mut src = root.open(path)?;
+                let meta = src.metadata()?;
+                ensure!(meta.is_file(), "Dosya seçin");
+                if req["action"] == "chunk" {
+                    let offset = req["offset"].as_u64().context("Konum eksik")?;
+                    ensure!(offset <= meta.len(), "Dosya değişti");
+                    src.seek(SeekFrom::Start(offset))?;
+                    let mut bytes = Vec::new();
+                    src.take(256 * 1024).read_to_end(&mut bytes)?;
+                    ensure!(!bytes.is_empty() || offset == meta.len(), "Dosya kısaldı");
+                    return Ok(
+                        json!({"data":data_encoding::BASE64.encode(&bytes),"bytes":meta.len()}),
+                    );
+                }
+                let dst = fs::canonicalize(field(req, "directory")?)?;
+                ensure!(
+                    dst.is_dir() && !dst.starts_with(&self.home),
+                    "Harici klasör gerekli"
+                );
+                let mut tmp = tempfile::NamedTempFile::new_in(&dst)?;
+                let n = std::io::copy(&mut src, &mut tmp)?;
+                tmp.as_file().sync_all()?;
+                let hash = blake3::Hasher::new()
+                    .update_reader(tmp.reopen()?)?
+                    .finalize();
+                ensure!(
+                    meta.len() == n && hash == digest(&root, name)?,
+                    "Dışa aktarma doğrulanamadı"
+                );
+                tmp.persist_noclobber(dst.join(name.rsplit('/').next().context("Ad yok")?))?;
+                Ok(json!({"bytes":n,"hash":hash.to_hex().to_string()}))
+            }
             "preview" => preview(&root, field(req, "path")?),
             "import" => {
                 ensure!(req["area"] == "workspace", "Çalışma klasörü gerekli");
@@ -175,5 +254,50 @@ fn edit_scope() -> Result<()> {
     let stored = run(json!({"action":"trash","path":"doc","confirm":true}))?;
     run(json!({"action":"restore","path":stored,"dest":"doc"}))?;
     assert_eq!(preview(&root, "doc")?["text"], "Taiga");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn folder_and_export() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let a = super::tests::device(tmp.path().join("a")).await?;
+    let b = super::tests::device(tmp.path().join("b")).await?;
+    a.remember(b.id)?;
+    b.remember(a.id)?;
+    a.hint(b.id, b.address());
+    let share = tmp.path().join("source");
+    fs::create_dir_all(share.join("d/sub"))?;
+    fs::write(share.join("d/sub/file.txt"), "taiga")?;
+    fs::write(share.join("d/file.txt"), "labs")?;
+    fs::write(share.join("d/TaigaLabs-Recovery.key"), "excluded")?;
+    b.command(json!({"op":"share","peer":a.id.to_string(),"path":share}))
+        .await?;
+    assert_eq!(a.walk(Some(b.id), "", "file", 50).await?.len(), 2);
+    assert_eq!(
+        a.command(json!({"op":"tree","peer":b.id.to_string(),"path":"d"}))
+            .await?,
+        2
+    );
+    timeout(Duration::from_secs(10), async {
+        while a
+            .queue
+            .snapshot()
+            .iter()
+            .any(|j| j.status != jobs::Status::Done)
+        {
+            sleep(Duration::from_millis(25)).await;
+        }
+    })
+    .await?;
+    let mut req = json!({"area":"inbox","path":format!("{}/d/sub/file.txt",b.id),"action":"chunk","offset":0,"directory":tmp.path()});
+    assert_eq!(a.local_file(&req)?["bytes"], 5);
+    req["action"] = json!("export");
+    a.local_file(&req)?;
+    assert!(a.local_file(&req).is_err());
+    assert_eq!(fs::read_to_string(tmp.path().join("file.txt"))?, "taiga");
+    for n in [a, b] {
+        n.endpoint().close().await;
+        n.store.shutdown().await?;
+    }
     Ok(())
 }

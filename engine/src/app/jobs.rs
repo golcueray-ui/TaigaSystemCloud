@@ -42,6 +42,8 @@ pub(super) struct Job {
     pub bytes: Option<u64>,
     #[serde(default)]
     pub stamp: Option<String>,
+    #[serde(default)]
+    pub tree: bool,
     pub updated: u64,
     pub error: Option<String>,
 }
@@ -72,6 +74,14 @@ impl Queue {
         for job in &mut data.jobs {
             files::filename(&job.name)?;
             job.peer.parse::<EndpointId>()?;
+            for part in job.path.split('/') {
+                files::filename(part)?;
+            }
+            ensure!(
+                matches!(job.source.as_str(), "get" | "mirrorGet" | "cloudGet"),
+                "Geçersiz kaynak"
+            );
+            ensure!(!job.tree || job.source == "get", "Geçersiz ağaç");
             if job.status == Status::Running {
                 job.status = Status::Waiting;
             }
@@ -101,6 +111,8 @@ impl Queue {
             let peer = peer.to_string();
             ensure!(
                 !q.jobs.iter().any(|j| j.peer == peer
+                    && !j.tree
+                    && j.source != "mirrorGet"
                     && j.name == name
                     && !matches!(j.status, Status::Done | Status::Cancelled)),
                 "Aynı hedef kuyrukta"
@@ -116,10 +128,48 @@ impl Queue {
                 hash: None,
                 bytes: None,
                 stamp: None,
+                tree: false,
                 updated: now(),
                 error: None,
             });
             Ok(q.seq)
+        })
+    }
+    pub fn tree(&self, id: EndpointId, paths: Vec<String>) -> Result<usize> {
+        let peer = id.to_string();
+        self.edit(|q| {
+            let mut count = 0;
+            for path in paths {
+                for part in path.split('/') {
+                    files::filename(part)?;
+                }
+                if q.jobs.iter().any(|j| {
+                    j.peer == peer
+                        && j.tree
+                        && j.path == path
+                        && !matches!(j.status, Status::Done | Status::Cancelled)
+                }) {
+                    continue;
+                }
+                let name = path.rsplit('/').next().context("Dosya adı")?.to_owned();
+                q.seq = q.seq.checked_add(1).context("Kuyruk dolu")?;
+                q.jobs.push(Job {
+                    id: q.seq,
+                    peer: peer.clone(),
+                    path,
+                    name,
+                    stamp: None,
+                    tree: true,
+                    source: "get".into(),
+                    status: Status::Waiting,
+                    hash: None,
+                    bytes: None,
+                    error: None,
+                    updated: now(),
+                });
+                count += 1;
+            }
+            Ok(count)
         })
     }
     pub fn revoke(&self, id: EndpointId) -> Result<()> {
@@ -161,6 +211,7 @@ impl Queue {
                     path,
                     name,
                     stamp: Some(stamp),
+                    tree: false,
                     source: "mirrorGet".into(),
                     status: Status::Waiting,
                     hash: None,
