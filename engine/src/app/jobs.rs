@@ -40,6 +40,8 @@ pub(super) struct Job {
     pub status: Status,
     pub hash: Option<String>,
     pub bytes: Option<u64>,
+    #[serde(default)]
+    pub stamp: Option<String>,
     pub updated: u64,
     pub error: Option<String>,
 }
@@ -113,10 +115,62 @@ impl Queue {
                 status: Status::Waiting,
                 hash: None,
                 bytes: None,
+                stamp: None,
                 updated: now(),
                 error: None,
             });
             Ok(q.seq)
+        })
+    }
+    pub fn revoke(&self, id: EndpointId) -> Result<()> {
+        let peer = id.to_string();
+        self.edit(|q| {
+            for j in &mut q.jobs {
+                if j.peer == peer && j.status != Status::Done {
+                    j.status = Status::Cancelled;
+                }
+            }
+            Ok(())
+        })
+    }
+    pub fn mirror(&self, id: EndpointId, changes: BTreeMap<String, String>) -> Result<usize> {
+        let peer = id.to_string();
+        self.edit(|q| {
+            let mut added = 0;
+            for (path, stamp) in changes {
+                if q.jobs
+                    .iter()
+                    .rev()
+                    .find(|j| j.peer == peer && j.path == path && j.source == "mirrorGet")
+                    .is_some_and(|j| {
+                        j.stamp.as_ref() == Some(&stamp)
+                            || !matches!(
+                                j.status,
+                                Status::Cancelled | Status::Done | Status::Failed
+                            )
+                    })
+                {
+                    continue;
+                }
+                let name = path.rsplit('/').next().context("Ad yok")?.to_owned();
+                files::filename(&name)?;
+                q.seq = q.seq.checked_add(1).context("Kuyruk dolu")?;
+                q.jobs.push(Job {
+                    id: q.seq,
+                    peer: peer.clone(),
+                    path,
+                    name,
+                    stamp: Some(stamp),
+                    source: "mirrorGet".into(),
+                    status: Status::Waiting,
+                    hash: None,
+                    bytes: None,
+                    error: None,
+                    updated: now(),
+                });
+                added += 1;
+            }
+            Ok(added)
         })
     }
     pub fn update(&self, id: u64, change: impl FnOnce(&mut Job) -> Result<()>) -> Result<()> {
@@ -172,7 +226,7 @@ impl Node {
     pub(super) async fn worker(self: Arc<Self>) {
         loop {
             let next = self.queue.snapshot().into_iter().find(|j| {
-                if j.status != Status::Waiting {
+                if j.status != Status::Waiting || !self.automation.allows(j) {
                     return false;
                 }
                 let Ok(peer) = j.peer.parse::<EndpointId>() else {
@@ -198,12 +252,16 @@ impl Node {
             {
                 let id = job.id;
                 let stop = async {
-                    while self.queue.active(id) {
-                        self.queue.wake.notified().await;
+                    while self.queue.active(id) && self.automation.allows(&job) {
+                        tokio::select! {_=self.queue.wake.notified()=>{},_=sleep(Duration::from_secs(10))=>{}}
                     }
                 };
                 let result = tokio::select! {biased;
-                    _=stop=>{self.state.lock().unwrap().transfer=Value::Null;continue},
+                    _=stop=>{
+                        self.state.lock().unwrap().transfer=Value::Null;
+                        let _=self.queue.update(id,|j|{if j.status==Status::Running{j.status=Status::Waiting;}Ok(())});
+                        continue
+                    },
                     result=self.fetch_job(peer,&job.path,Some(&job))=>result
                 };
                 let online = self

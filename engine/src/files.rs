@@ -95,7 +95,14 @@ pub fn list(root: &Dir, path: &str) -> Result<Value> {
             continue;
         }
         ensure!(rows.len() < 1024, "Klasör liste sınırı aşıldı");
-        rows.push(json!({"name":name,"folder":meta.is_dir(),"bytes":meta.len()}));
+        let modified = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.into_std().duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos().to_string());
+        rows.push(
+            json!({"name":name,"folder":meta.is_dir(),"bytes":meta.len(),"modified":modified}),
+        );
     }
     Ok(Value::Array(rows))
 }

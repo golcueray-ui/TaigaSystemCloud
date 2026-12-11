@@ -3,6 +3,7 @@ mod jobs;
 mod library;
 mod network;
 mod recovery;
+mod sync;
 use crate::{
     discovery, files,
     invite::{Gate, Invite},
@@ -46,6 +47,7 @@ struct Access {
     latency: Option<u64>,
     info: bool,
     notes: bool,
+    mirror: bool,
     cloud: bool,
 }
 impl Default for Access {
@@ -59,6 +61,7 @@ impl Default for Access {
             latency: None,
             info: false,
             notes: false,
+            mirror: false,
             cloud: false,
         }
     }
@@ -86,6 +89,7 @@ pub struct Node {
     backups: Semaphore,
     cloud_write: Semaphore,
     queue: jobs::Queue,
+    automation: sync::Automation,
 }
 fn field<'a>(v: &'a Value, k: &str) -> Result<&'a str> {
     v[k].as_str().context("Eksik alan")
@@ -107,6 +111,7 @@ impl Node {
         )
         .await?;
         tokio::spawn(node.clone().monitor());
+        tokio::spawn(node.clone().automate());
         Ok(node)
     }
     #[cfg(test)]
@@ -138,6 +143,7 @@ impl Node {
             backups: Semaphore::new(1),
             cloud_write: Semaphore::new(1),
             queue: jobs::Queue::open(&home)?,
+            automation: sync::Automation::open(&home)?,
             state: Mutex::new(State {
                 session,
                 access,
@@ -243,6 +249,22 @@ impl Node {
                     "cloudPut" => self.cloud_receive(id, conn.clone(), &req).await?,
                     _ => return self.cloud_serve(conn.clone(), &req, tx).await,
                 }
+            } else if matches!(op, "mirrorGet" | "mirrorList") {
+                ensure!(
+                    self.state
+                        .lock()
+                        .unwrap()
+                        .access
+                        .get(&id)
+                        .is_some_and(|a| a.mirror),
+                    "Eşitleme izni yok"
+                );
+                let root = self.area("workspace")?;
+                let path = field(&req, "path")?;
+                if op == "mirrorGet" {
+                    return files::provide(&root, path, &self.home, conn.clone(), tx).await;
+                }
+                files::list(&root, path)?
             } else if op == "info" {
                 ensure!(
                     self.state
@@ -373,8 +395,19 @@ impl Node {
         let name = path.rsplit('/').next().context("Dosya adı yok")?;
         let name = job.map_or(name, |j| j.name.as_str());
         files::filename(name)?;
-        let inbox = self.home.join("inbox").join(id.to_string());
+        let inbox = if let Some(j) = job.filter(|j| j.source == "mirrorGet") {
+            self.home
+                .join("mirrors")
+                .join(id.to_string())
+                .join(j.id.to_string())
+        } else {
+            self.home.join("inbox").join(id.to_string())
+        };
         std::fs::create_dir_all(&inbox)?;
+        ensure!(
+            inbox.canonicalize()? == inbox,
+            "Hedef bağlantısı reddedildi"
+        );
         let dest = inbox.join(name);
         if dest.try_exists()? {
             if let Some(job) = job
@@ -453,6 +486,14 @@ impl Node {
         let op = field(&msg, "op")?;
         let peer = || -> Result<EndpointId> { Ok(field(&msg, "peer")?.parse()?) };
         match op {
+            "rule" => self.rule(peer()?, &msg),
+            "rules" => Ok(self.automation.report()),
+            "power" => {
+                self.automation.power(&msg);
+                self.queue.wake.notify_one();
+                Ok(Value::Null)
+            }
+            "scan" => self.scan(peer()?).await,
             "visibility" => {
                 self.state.lock().unwrap().visible = msg["visible"] == true;
                 Ok(Value::Null)
@@ -466,6 +507,11 @@ impl Node {
                         a.lease.cancel();
                         a.lease = CancellationToken::new();
                         a.cloud = msg["enabled"] == true;
+                    }
+                    "mirror" => {
+                        a.lease.cancel();
+                        a.lease = CancellationToken::new();
+                        a.mirror = msg["enabled"] == true;
                     }
                     "notes" => a.notes = msg["enabled"] == true,
                     _ => bail!("Yetki tanımsız"),
@@ -521,7 +567,7 @@ impl Node {
                 {
                     s.pending = None;
                 }
-                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"last":a.last_time,"info":a.info,"notes":a.notes,"cloud":a.cloud})).collect();
+                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"last":a.last_time,"info":a.info,"mirror":a.mirror,"notes":a.notes,"cloud":a.cloud})).collect();
                 let nearby: Vec<_> = s
                     .hints
                     .iter()
@@ -529,7 +575,7 @@ impl Node {
                     .map(|(id, _)| id.to_string())
                     .collect();
                 Ok(
-                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"backup":backup,"free":available,"transfer":s.transfer,
+                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
                     "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"restic":recovery::available(),"relay":self.relay.is_some(),"notes":s.notifications}),
                 )
             }
@@ -594,6 +640,9 @@ impl Node {
                     a.lease.cancel();
                 }
                 s.session.revoke(id)?;
+                drop(s);
+                self.automation.forget(id)?;
+                self.queue.revoke(id)?;
                 Ok(Value::Null)
             }
             "share" => {

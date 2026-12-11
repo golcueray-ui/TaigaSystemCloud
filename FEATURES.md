@@ -32,3 +32,5 @@ Restic yerel şifreli yedekleme ve doğrulamalı geri yükleme Linux üzerinde o
 Cloud yükleme, BLAKE3 tekilleştirme ve sürüm indirimi loopback testi geçti. Harici depolar ve otomatik çoğaltma bekliyor.
 
 Flutter kaynakta · dar ekranda sekmeli dosyalar, genişte iki panel, Ctrl+E/J, izinler, metin ve cihaz bilgisi, sürüm indirme ve Restic. SDK doğrulaması yok.
+
+Eşitleme ve otomasyon · Rust yerel iki uç testi geçti. Ayrı okuma izni, sürümlü alım, toplu değişiklik durdurması, medya ve Android ağ/pil kuralları. Çift yönlü birleşim ve kapalı uygulamada görev yok.

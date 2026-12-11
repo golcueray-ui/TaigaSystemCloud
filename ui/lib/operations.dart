@@ -11,11 +11,14 @@ const tabs = [
   ('Güvenlik', Icons.shield_outlined),
   ('Ayarlar', Icons.tune),
   ('Hakkında', Icons.landscape_rounded),
+  ('Senkronizasyon', Icons.sync),
+  ('Otomasyon', Icons.schedule),
 ];
 Widget tools(int i, Map state, String? peer, VoidCallback theme) {
   final List peers = state['peers'];
   final List notes = state['notes'];
   final transfer = state['transfer'];
+  if (i == 10 || i == 11) return Rules(peers, i == 11);
   if (i == 2) return Explorer(peers, peer);
   if (i == 3) return Transfers(transfer);
   if (i == 4) return Cloud(peers);
@@ -53,6 +56,7 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
               subtitle: Text(
                 [
                   if (p['edit']) 'Düzenleme' else if (p['sharing']) 'Okuma',
+                  if (p['mirror']) 'Eşitleme',
                   if (p['cloud']) 'Cloud',
                   if (p['notes']) 'İleti',
                   if (p['info']) 'Sistem bilgisi',

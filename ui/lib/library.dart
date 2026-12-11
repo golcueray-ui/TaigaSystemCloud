@@ -303,6 +303,10 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                     value: 'inbox',
                     child: Text('Gelenler · Çevrimdışı'),
                   ),
+                  DropdownMenuItem(
+                    value: 'mirrors',
+                    child: Text('Eşitlenen sürümler'),
+                  ),
                   DropdownMenuItem(value: 'trash', child: Text('Çöp kutusu')),
                 ],
               ),

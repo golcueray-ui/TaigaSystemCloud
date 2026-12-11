@@ -177,19 +177,7 @@ mod tests {
         assert_eq!(send().await??["version"], 2);
         assert_eq!(b.versions()?.len(), 2);
         let hash = one["hash"].as_str().unwrap();
-        let job = jobs::Job {
-            id: 0,
-            peer: b.id.to_string(),
-            path: hash.into(),
-            source: "cloudGet".into(),
-            name: "old.txt".into(),
-            status: jobs::Status::Waiting,
-            hash: None,
-            bytes: None,
-            updated: 0,
-            error: None,
-        };
-        let job_id = a.queue.add(b.id, &job.path, &job.source, &job.name)?;
+        let job_id = a.queue.add(b.id, hash, "cloudGet", "old.txt")?;
         a.queue.wake.notify_one();
         timeout(Duration::from_secs(8), async {
             while !a

@@ -1,5 +1,8 @@
 package tr.taigalabs.cloud
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.BatteryManager
 import android.net.wifi.WifiManager
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -25,6 +28,20 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "taiga/platform").setMethodCallHandler { call, result ->
+            if (call.method == "power") {
+                val status = runCatching {
+                    val battery = getSystemService(BatteryManager::class.java)
+                    val network = getSystemService(ConnectivityManager::class.java)
+                    val caps = network?.activeNetwork?.let { network.getNetworkCapabilities(it) }
+                    mapOf(
+                        "charging" to (battery?.isCharging == true),
+                        "battery" to battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY),
+                        "wifi" to (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true)
+                    )
+                }.getOrNull()
+                result.success(status)
+                return@setMethodCallHandler
+            }
             if (call.method != "unlock") {
                 result.notImplemented()
                 return@setMethodCallHandler

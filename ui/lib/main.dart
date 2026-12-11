@@ -10,6 +10,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'engine.dart';
 part 'library.dart';
 part 'operations.dart';
+part 'rules.dart';
 
 void main() => runApp(const TaigaApp());
 
@@ -118,6 +119,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     if (polling) return;
     polling = true;
     try {
+      if (Platform.isAndroid) {
+        final power = await const MethodChannel(
+          'taiga/platform',
+        ).invokeMapMethod<String, dynamic>('power');
+        if (power != null) await command('power', power);
+      }
       final next = await command('state') as Map;
       if (mounted) {
         setState(() {
@@ -327,6 +334,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   String? selected;
   static const grants = {
+    'mirror': 'Çalışma alanından eşitleme',
     'notes': 'İleti alımı',
     'info': 'Sistem ve disk bilgisi paylaşımı',
     'cloud': 'Tüm Cloud sürümlerini okuma ve yükleme',
@@ -448,6 +456,13 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               ),
           ],
         ),
+        if (s['free'] != null &&
+            s['total'] != null &&
+            s['free'] < s['total'] * 0.1)
+          const ListTile(
+            leading: Icon(Icons.warning_amber),
+            title: Text('Boş disk alanı %10 altına indi.'),
+          ),
         if (transfer != null)
           Card(
             child: Padding(

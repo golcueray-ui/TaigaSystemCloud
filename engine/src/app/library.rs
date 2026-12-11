@@ -99,6 +99,7 @@ impl Node {
         let _guard = self.edits.lock().unwrap();
         let root = match req["area"].as_str().unwrap_or("workspace") {
             "workspace" => self.area("workspace")?,
+            "mirrors" => self.area("mirrors")?,
             "inbox" => self.area("inbox")?,
             _ => bail!("Geçersiz alan"),
         };
