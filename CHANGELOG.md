@@ -17,3 +17,7 @@
 - Rust/Iroh doğrudan QUIC, şifreli kalıcı kimlik, karşılıklı eşleştirme, güven listesi, iptal ve iki yönlü ping.
 - İki süreçli entegrasyon testi, manuel Rust CI ve Windows/Android motor çapraz derlemeleri.
 - Flutter hedef arayüz olarak seçildi. Java 0.1 istemcileri bağımsız korunuyor.
+
+## 0.4 kaynak geliştirmesi
+
+Aktarım kuyruğu, duraklatma, iptal, kaynak özeti sabitleme ve çevrimdışı bekleme. Kısıtlı ortak çalışma alanında dosya işlemleri ve geri alınabilir çöp kutusu.

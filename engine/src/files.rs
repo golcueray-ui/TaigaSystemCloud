@@ -34,16 +34,19 @@ pub fn filename(name: &str) -> Result<()> {
     Ok(())
 }
 
-fn relative(root: &Dir, path: &str) -> Result<PathBuf> {
+pub(crate) fn relative(root: &Dir, path: &str) -> Result<PathBuf> {
     let mut relative = PathBuf::new();
     if !path.is_empty() {
         for part in path.split('/') {
             filename(part)?;
             relative.push(part);
-            ensure!(
-                !root.symlink_metadata(&relative)?.is_symlink(),
-                "Bağlantı reddedildi"
-            );
+            let metadata = root.symlink_metadata(&relative)?;
+            #[cfg(windows)]
+            {
+                use cap_std::fs::MetadataExt;
+                ensure!(metadata.file_attributes() & 0x400 == 0, "Reparse noktası");
+            }
+            ensure!(!metadata.is_symlink(), "Bağlantı reddedildi");
         }
     }
     Ok(relative)

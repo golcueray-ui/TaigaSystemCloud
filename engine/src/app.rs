@@ -1,3 +1,5 @@
+mod jobs;
+mod library;
 use crate::{
     discovery, files,
     invite::{Gate, Invite},
@@ -35,6 +37,7 @@ struct Pending {
 struct Access {
     lease: CancellationToken,
     root: Option<Arc<files::Share>>,
+    edit: bool,
     last_seen: Option<Instant>,
 }
 impl Default for Access {
@@ -42,6 +45,7 @@ impl Default for Access {
         Self {
             lease: CancellationToken::new(),
             root: None,
+            edit: false,
             last_seen: None,
         }
     }
@@ -63,6 +67,8 @@ pub struct Node {
     home: PathBuf,
     store: FsStore,
     downloads: Semaphore,
+    edits: Mutex<()>,
+    queue: jobs::Queue,
 }
 fn field<'a>(v: &'a Value, k: &str) -> Result<&'a str> {
     v[k].as_str().context("Eksik alan")
@@ -110,9 +116,11 @@ impl Node {
             id: session.id(),
             addr,
             endpoint,
-            home,
+            home: home.clone(),
             store,
             downloads: Semaphore::new(1),
+            edits: Mutex::new(()),
+            queue: jobs::Queue::open(&home)?,
             state: Mutex::new(State {
                 session,
                 access,
@@ -133,6 +141,7 @@ impl Node {
         }
         tokio::spawn(node.clone().accept());
         tokio::spawn(node.clone().reconnect());
+        tokio::spawn(node.clone().worker());
         Ok(node)
     }
     pub fn beacon(&self) -> String {
@@ -228,6 +237,11 @@ impl Node {
                 let path = field(&req, "path")?;
                 match op {
                     "list" => root.list(path)?,
+                    "edit" => self.remote_edit(id, &req)?,
+                    "preview" => {
+                        root.check(path)?;
+                        library::preview(&root.dir, path)?
+                    }
                     "get" => {
                         root.check(path)?;
                         return files::provide(&root.dir, path, &self.home, conn.clone(), tx).await;
@@ -310,17 +324,43 @@ impl Node {
     }
 
     async fn download(&self, id: EndpointId, path: &str) -> Result<Value> {
+        self.fetch_job(id, path, None).await
+    }
+    async fn fetch_job(
+        &self,
+        id: EndpointId,
+        path: &str,
+        job: Option<&jobs::Job>,
+    ) -> Result<Value> {
         let _permit = self
             .downloads
             .try_acquire()
             .context("Başka aktarım sürüyor")?;
         let token = self.lease(id)?;
         let name = path.rsplit('/').next().context("Dosya adı yok")?;
+        let name = job.map_or(name, |j| j.name.as_str());
         files::filename(name)?;
         let inbox = self.home.join("inbox").join(id.to_string());
         std::fs::create_dir_all(&inbox)?;
         let dest = inbox.join(name);
-        ensure!(!dest.try_exists()?, "Hedef dosya zaten var");
+        if dest.try_exists()? {
+            if let Some(job) = job
+                && let Some(hash) = &job.hash
+                && std::fs::symlink_metadata(&dest)?.is_file()
+            {
+                let mut h = blake3::Hasher::new();
+                let file = dest.clone();
+                let actual = tokio::task::spawn_blocking(move || -> Result<String> {
+                    h.update_reader(std::fs::File::open(file)?)?;
+                    Ok(h.finalize().to_hex().to_string())
+                })
+                .await??;
+                if &actual == hash {
+                    return Ok(json!({"hash":hash,"destination":dest}));
+                }
+            }
+            bail!("Hedef dosya zaten var")
+        }
         self.state.lock().unwrap().transfer = json!({"name":name,"done":0});
         let task = async {
             let mut initial = None;
@@ -331,7 +371,7 @@ impl Node {
                 let response = self
                     .trusted(
                         id,
-                        json!({"op":"get","path":path}),
+                        json!({"op":job.map_or("get",|j|j.source.as_str()),"path":path}),
                         Duration::from_secs(600),
                     )
                     .await;
@@ -342,9 +382,17 @@ impl Node {
                     *initial.get_or_insert((hash, bytes)) == (hash, bytes),
                     "Kaynak değişti"
                 );
+                if let Some(job) = job {
+                    self.queue.pin(job.id, hash, bytes)?;
+                }
+                let start = Instant::now();
+                let base = self.store.remote().local(hash).await?.local_bytes();
                 let result = files::receive(&self.store, conn.clone(), hash, bytes, |done| {
                     self.state.lock().unwrap().transfer =
-                        json!({"name":name,"done":done,"bytes":bytes});
+                        {
+                      let speed=(done.saturating_sub(base) as f64/start.elapsed().as_secs_f64().max(0.05)) as u64;
+                      json!({"name":name,"done":done,"bytes":bytes,"speed":speed,"eta":bytes.saturating_sub(done).checked_div(speed)})
+                    };
                 })
                 .await;
                 conn.close(0u32.into(), b"done");
@@ -368,6 +416,35 @@ impl Node {
         let op = field(&msg, "op")?;
         let peer = || -> Result<EndpointId> { Ok(field(&msg, "peer")?.parse()?) };
         match op {
+            "local" => self.local_file(&msg),
+            "edit" | "preview" => {
+                let (_, v) = self.trusted(peer()?, msg, WAIT).await?;
+                Ok(v)
+            }
+            "jobs" => Ok(json!(self.queue.snapshot())),
+            "enqueue" => {
+                let id = peer()?;
+                self.lease(id)?;
+                let path = field(&msg, "path")?;
+                let name = msg["name"]
+                    .as_str()
+                    .unwrap_or_else(|| path.rsplit('/').next().unwrap_or_default());
+                Ok(json!(self.queue.add(
+                    id,
+                    path,
+                    if msg["cloud"] == true {
+                        "cloudGet"
+                    } else {
+                        "get"
+                    },
+                    name
+                )?))
+            }
+            "pause" | "resume" | "cancel" => {
+                self.queue
+                    .control(msg["id"].as_u64().context("İş kimliği")?, op)?;
+                Ok(Value::Null)
+            }
             "state" => {
                 let available = fs2::available_space(&self.home).ok();
                 let mut s = self.state.lock().unwrap();
@@ -377,7 +454,7 @@ impl Node {
                 {
                     s.pending = None;
                 }
-                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some()})).collect();
+                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit})).collect();
                 let nearby: Vec<_> = s
                     .hints
                     .iter()
@@ -452,7 +529,13 @@ impl Node {
                 let id = peer()?;
                 let mut s = self.state.lock().unwrap();
                 let access = s.access.get_mut(&id).context("Eş yok")?;
-                let root = if let Some(path) = msg["path"].as_str() {
+                let edit = msg["workspace"] == true && msg["confirm"] == true;
+                let root = if edit {
+                    Some(Arc::new(files::Share {
+                        dir: self.area("workspace")?,
+                        only: None,
+                    }))
+                } else if let Some(path) = msg["path"].as_str() {
                     let path = std::fs::canonicalize(path)?;
                     ensure!(
                         !self.home.starts_with(&path) && !path.starts_with(&self.home),
@@ -477,6 +560,7 @@ impl Node {
                 access.lease.cancel();
                 access.lease = CancellationToken::new();
                 access.root = root;
+                access.edit = edit;
                 Ok(Value::Null)
             }
             "list" => {

@@ -1,4 +1,9 @@
-# Devam noktası · 0.3.0-dev · 2026-12-11
+# Devam noktası · 0.4.0-dev · 2026-12-11
+## 0.4 kaynak geliştirmesi
+
+Son aşamalar aşağıda. 0.3 notları tarihsel. Kullanıcı evine dönene kadar tam uygulama ve paket derlemesi, çapraz derleme, Actions ve release yok.
+
+## 0.3 başlangıç noktası
 
 GitHub dalı feature/bootstrap. main korunuyor. Rust + Flutter. Java ve Swing referansına özellik ekleme. Kullanıcı evine dönene ve talimatı değiştirene kadar yalnız kaynak geliştirme ve küçük kontroller. APK, EXE, MSI, JAR, kurulum paketi, çapraz derleme, tam build, Actions ve release yok. Ücretli servis kullanma. Önceki araştırmaları veya tam bağımlılık taramalarını tekrarlama.
 
@@ -24,3 +29,5 @@ Aşama 0 ön incelemesi ve aşama 1'in yerel doğrulama dilimi yapıldı. DEPEND
 **0.1 sonundaki hedef (tarihsel):** Ağ açmadan kalıcı cihaz kimliği. Önce cihaz açık anahtarı kimliği, sürümlü yetenek modeli ve anahtar sağlayıcı arayüzü. Android Keystore ve Windows kullanıcıya bağlı CNG sağlayıcısının kullanılabilirliğini kontrol et. Düz metin yedek anahtara düşme. Aynı cihaz yeniden başlatıldığında kimlik korunmalı, iki kurulum farklı olmalı, yanlış anahtar reddedilmeli, anahtar kaybında sessiz güven devri olmamalı. JVM sözleşme testleri ve platform testlerini ayır. Ardından iki uçlu LAN eşleşme deneyi.
 
 Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap. Referans cihazlar Galaxy S23 ve Windows 11 Ryzen 5 5500, RTX 3060 Ti, 16 GB, 1440p. Donanımı veya disk kapasitesini sabit varsayma. Gizlilik, ücretsiz kullanım, tek paket ve format güvenliği öncelikli.
+
+0.4.1 Kaydedilen işler, düzenlenebilir çalışma alanı ve önizleme komutları Rust içinde. Normal disk paylaşımları salt okunur kalır. UI ve ağ katmanları sırada.

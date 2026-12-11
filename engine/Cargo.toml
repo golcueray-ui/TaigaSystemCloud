@@ -1,14 +1,15 @@
 [package]
 name = "taiga-lan"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 publish = false
 
 [features]
 default = []
-app = ["dep:iroh-blobs","dep:cap-std","dep:fs2","dep:serde_json","dep:futures-util","dep:tokio-util","dep:blake3","dep:socket2","dep:if-addrs","dep:jni","dep:windows-sys"]
+app = ["dep:serde","dep:iroh-blobs","dep:cap-std","dep:fs2","dep:serde_json","dep:futures-util","dep:tokio-util","dep:blake3","dep:socket2","dep:if-addrs","dep:jni","dep:windows-sys"]
 
 [dependencies]
+serde = {version="1", features=["derive"], optional=true}
 iroh-blobs = { version = "=0.105.0", default-features = false, features = ["fs-store"], optional = true }
 cap-std = { version = "4", optional = true }
 fs2 = { version = "0.4", optional = true }

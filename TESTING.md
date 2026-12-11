@@ -25,3 +25,7 @@ Galaxy S23 ve tablet üzerinde açık/koyu tema, döndürme, sistem çubukları,
 - MSVC araçları ve GNU libgcc bu makinede yoktu. LLVM-MinGW gnullvm ile otomatik simge dışa aktarımını kısıtlayıp libunwind statik bağlandı. Windows PE32+ x64 konsol çıktısı ve Android API 26 ARM64 ELF oluşturuldu. İkili biçimler ve dinamik bağımlılıklar incelendi. İki hedefte de çalıştırma yapılmadı.
 - Java 10/10, JAR yeniden derleme ve headless çizim geçti. Mevcut APK SHA-256 doğrulandı. Java kaynakları ve APK değiştirilmedi.
 - Sırada iki fiziksel uç, kesinti sırasında eş kayıt tutarlılığı, eşzamanlı iptal, güven deposu geri alma, donanım destekli koruma ve Flutter köprü testleri var.
+
+## 0.4 hedefli kontroller
+
+Rust jobs::durable_pause_and_pin ve library::edit_scope geçti. Kuyruk yeniden açılma, özet değişikliği, iptal, üzerine yazma reddi, üst dizine kaçış reddi, taşıma ve çöp kutusundan geri alma sınandı.

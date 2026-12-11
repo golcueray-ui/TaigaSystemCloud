@@ -1,0 +1,272 @@
+//! Crash-safe, single writer transfer journal. No credentials or absolute target paths.
+use super::*;
+use serde::{Deserialize, Serialize};
+use std::{fs, io::Write};
+
+pub(super) fn now() -> u64 {
+    std::time::UNIX_EPOCH
+        .elapsed()
+        .unwrap_or_default()
+        .as_secs()
+}
+pub(super) fn save(path: &std::path::Path, data: &impl Serialize) -> Result<()> {
+    let dir = path.parent().context("Kayıt dizini yok")?;
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    serde_json::to_writer(&mut tmp, data)?;
+    tmp.flush()?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(path)?;
+    #[cfg(unix)]
+    fs::File::open(dir)?.sync_all()?;
+    Ok(())
+}
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Status {
+    Waiting,
+    Running,
+    Paused,
+    Cancelled,
+    Done,
+    Failed,
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Job {
+    pub id: u64,
+    pub peer: String,
+    pub path: String,
+    pub source: String,
+    pub name: String,
+    pub status: Status,
+    pub hash: Option<String>,
+    pub bytes: Option<u64>,
+    pub updated: u64,
+    pub error: Option<String>,
+}
+#[derive(Serialize, Deserialize, Clone)]
+struct Journal {
+    version: u8,
+    seq: u64,
+    jobs: Vec<Job>,
+}
+pub(super) struct Queue {
+    file: PathBuf,
+    data: Mutex<Journal>,
+    pub wake: tokio::sync::Notify,
+}
+impl Queue {
+    pub fn open(home: &std::path::Path) -> Result<Self> {
+        let file = home.join("jobs.json");
+        let mut data: Journal = if file.try_exists()? {
+            serde_json::from_reader(fs::File::open(&file)?)?
+        } else {
+            Journal {
+                version: 1,
+                seq: 0,
+                jobs: vec![],
+            }
+        };
+        ensure!(data.version == 1, "Kuyruk sürümü desteklenmiyor");
+        for job in &mut data.jobs {
+            files::filename(&job.name)?;
+            job.peer.parse::<EndpointId>()?;
+            if job.status == Status::Running {
+                job.status = Status::Waiting;
+            }
+        }
+        Ok(Self {
+            file,
+            data: Mutex::new(data),
+            wake: Default::default(),
+        })
+    }
+    fn edit<T>(&self, op: impl FnOnce(&mut Journal) -> Result<T>) -> Result<T> {
+        let mut lock = self.data.lock().unwrap();
+        let mut next = lock.clone();
+        let result = op(&mut next)?;
+        save(&self.file, &next)?;
+        *lock = next;
+        self.wake.notify_one();
+        Ok(result)
+    }
+    pub fn add(&self, peer: EndpointId, path: &str, source: &str, name: &str) -> Result<u64> {
+        files::filename(name)?;
+        for p in path.split('/') {
+            files::filename(p)?;
+        }
+        ensure!(matches!(source, "get" | "cloudGet"), "Kaynak türü");
+        self.edit(|q| {
+            let peer = peer.to_string();
+            ensure!(
+                !q.jobs.iter().any(|j| j.peer == peer
+                    && j.name == name
+                    && !matches!(j.status, Status::Done | Status::Cancelled)),
+                "Aynı hedef kuyrukta"
+            );
+            q.seq = q.seq.checked_add(1).context("Kuyruk dolu")?;
+            q.jobs.push(Job {
+                id: q.seq,
+                peer,
+                path: path.into(),
+                source: source.into(),
+                name: name.into(),
+                status: Status::Waiting,
+                hash: None,
+                bytes: None,
+                updated: now(),
+                error: None,
+            });
+            Ok(q.seq)
+        })
+    }
+    pub fn update(&self, id: u64, change: impl FnOnce(&mut Job) -> Result<()>) -> Result<()> {
+        self.edit(|q| {
+            let j = q
+                .jobs
+                .iter_mut()
+                .find(|j| j.id == id)
+                .context("Kayıt yok")?;
+            change(j)?;
+            j.updated = now();
+            Ok(())
+        })
+    }
+    pub fn pin(&self, id: u64, hash: Hash, bytes: u64) -> Result<()> {
+        self.update(id, |j| {
+            ensure!(j.status == Status::Running, "İşlem durdu");
+            ensure!(
+                j.hash.get_or_insert(hash.to_hex()) == &hash.to_hex()
+                    && *j.bytes.get_or_insert(bytes) == bytes,
+                "Kaynak değişti"
+            );
+            Ok(())
+        })
+    }
+    pub fn snapshot(&self) -> Vec<Job> {
+        self.data.lock().unwrap().jobs.clone()
+    }
+    fn active(&self, id: u64) -> bool {
+        self.data
+            .lock()
+            .unwrap()
+            .jobs
+            .iter()
+            .any(|j| j.id == id && j.status == Status::Running)
+    }
+    pub fn control(&self, id: u64, action: &str) -> Result<()> {
+        self.update(id, |j| {
+            j.status = match (action, &j.status) {
+                ("pause", Status::Waiting | Status::Running) => Status::Paused,
+                ("resume", Status::Paused | Status::Failed) => Status::Waiting,
+                ("cancel", Status::Waiting | Status::Paused | Status::Running | Status::Failed) => {
+                    Status::Cancelled
+                }
+                _ => bail!("Bu durum için işlem geçersiz"),
+            };
+            j.error = None;
+            Ok(())
+        })
+    }
+}
+impl Node {
+    pub(super) async fn worker(self: Arc<Self>) {
+        loop {
+            let next = self.queue.snapshot().into_iter().find(|j| {
+                if j.status != Status::Waiting {
+                    return false;
+                }
+                let Ok(peer) = j.peer.parse::<EndpointId>() else {
+                    return false;
+                };
+                self.state
+                    .lock()
+                    .unwrap()
+                    .access
+                    .get(&peer)
+                    .is_some_and(was_seen)
+            });
+            if let Some(job) = next
+                && let Ok(peer) = job.peer.parse()
+                && self
+                    .queue
+                    .update(job.id, |j| {
+                        ensure!(j.status == Status::Waiting, "Durum değişti");
+                        j.status = Status::Running;
+                        Ok(())
+                    })
+                    .is_ok()
+            {
+                let id = job.id;
+                let stop = async {
+                    while self.queue.active(id) {
+                        self.queue.wake.notified().await;
+                    }
+                };
+                let result = tokio::select! {biased;
+                    _=stop=>{self.state.lock().unwrap().transfer=Value::Null;continue},
+                    result=self.fetch_job(peer,&job.path,Some(&job))=>result
+                };
+                let online = self
+                    .state
+                    .lock()
+                    .unwrap()
+                    .access
+                    .get(&peer)
+                    .is_some_and(was_seen);
+                if self
+                    .queue
+                    .update(id, |j| {
+                        if j.status == Status::Running {
+                            match result {
+                                Ok(_) => j.status = Status::Done,
+                                Err(e) => {
+                                    j.status = if online {
+                                        Status::Failed
+                                    } else {
+                                        Status::Waiting
+                                    };
+                                    j.error = Some(e.to_string());
+                                }
+                            }
+                        }
+                        Ok(())
+                    })
+                    .is_err()
+                {
+                    return;
+                }
+                continue;
+            }
+            tokio::select! {_=self.queue.wake.notified()=>{},_=sleep(Duration::from_secs(5))=>{}}
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn durable_pause_and_pin() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let q = Queue::open(tmp.path())?;
+        let id = q.add(iroh::SecretKey::generate().public(), "x/a", "get", "a")?;
+        q.update(id, |j| {
+            j.status = Status::Running;
+            Ok(())
+        })?;
+        q.pin(id, Hash::new("abc"), 3)?;
+        let q = Queue::open(tmp.path())?;
+        assert_eq!(q.snapshot()[0].status, Status::Waiting);
+        q.control(id, "pause")?;
+        let q = Queue::open(tmp.path())?;
+        assert_eq!(q.snapshot()[0].status, Status::Paused);
+        q.control(id, "resume")?;
+        q.update(id, |j| {
+            j.status = Status::Running;
+            Ok(())
+        })?;
+        assert!(q.pin(id, Hash::new("xyz"), 3).is_err());
+        q.control(id, "cancel")?;
+        assert!(q.control(id, "resume").is_err());
+        Ok(())
+    }
+}

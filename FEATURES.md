@@ -1,4 +1,4 @@
-# Durum · 0.3.0-dev motor ve 0.1.0-dev istemciler
+# Durum · 0.4.0-dev motor ve 0.1.0-dev istemciler
 
 Durumlar Planlandı → Geliştiriliyor → Derlendi → Otomatik test edildi → Gerçek cihazda test edildi → Tamamlandı. Platform nedeniyle kısıtlı ayrıca işaretlenir. Alt bileşen başarısı bütün özelliği onaylamaz.
 
@@ -20,3 +20,7 @@ Durumlar Planlandı → Geliştiriliyor → Derlendi → Otomatik test edildi �
 | Canlı dosya erişimi ve kişisel Cloud | Planlandı | Ayrı davranışlar |
 | Bağımsız yedek ve gerçek kurtarma | Planlandı | Format onayı yok |
 | Senkronizasyon, yönetim, otomasyon | Planlandı | ROADMAP.md |
+
+## 0.4 ekleri
+
+Kuyruk kaydı ve çalışma klasörü işlemleri otomatik test edildi. Tam süreç yeniden başlatma, Windows junction ve cihaz testleri bekliyor.
