@@ -56,6 +56,7 @@ struct Journal {
 pub(super) struct Queue {
     file: PathBuf,
     data: Mutex<Journal>,
+    pub changed: tokio::sync::Notify,
     pub wake: tokio::sync::Notify,
 }
 impl Queue {
@@ -89,6 +90,7 @@ impl Queue {
         Ok(Self {
             file,
             data: Mutex::new(data),
+            changed: Default::default(),
             wake: Default::default(),
         })
     }
@@ -98,6 +100,7 @@ impl Queue {
         let result = op(&mut next)?;
         save(&self.file, &next)?;
         *lock = next;
+        self.changed.notify_one();
         self.wake.notify_one();
         Ok(result)
     }
@@ -247,6 +250,16 @@ impl Queue {
             Ok(())
         })
     }
+    pub fn waiting(&self) -> std::collections::BTreeSet<EndpointId> {
+        self.data
+            .lock()
+            .unwrap()
+            .jobs
+            .iter()
+            .filter(|j| j.status == Status::Waiting)
+            .filter_map(|j| j.peer.parse().ok())
+            .collect()
+    }
     pub fn snapshot(&self) -> Vec<Job> {
         self.data.lock().unwrap().jobs.clone()
     }
@@ -276,6 +289,10 @@ impl Queue {
 impl Node {
     pub(super) async fn worker(self: Arc<Self>) {
         loop {
+            if self.queue.waiting().is_empty() {
+                self.queue.wake.notified().await;
+                continue;
+            }
             let next = self.queue.snapshot().into_iter().find(|j| {
                 if j.status != Status::Waiting || !self.automation.allows(j) {
                     return false;

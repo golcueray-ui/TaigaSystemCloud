@@ -91,6 +91,7 @@ struct State {
     pending: Option<Pending>,
     transfer: Value,
     discovering: bool,
+    standby: bool,
     visible: bool,
     offline: bool,
     notifications: Vec<Value>,
@@ -112,7 +113,8 @@ pub struct Node {
     edits: Mutex<()>,
     places_lock: Mutex<()>,
     backups: Semaphore,
-    schedule: Mutex<recovery::Schedule>,
+    incoming: Arc<Semaphore>,
+    uploads: Semaphore,
     cloud_write: Semaphore,
     replication: Semaphore,
     queue: Arc<jobs::Queue>,
@@ -140,7 +142,7 @@ impl Node {
         .await?;
         tokio::spawn(node.clone().monitor());
         tokio::spawn(node.clone().automate());
-        tokio::spawn(node.clone().run_schedule());
+
         Ok(node)
     }
     #[cfg(test)]
@@ -180,7 +182,8 @@ impl Node {
             edits: Mutex::new(()),
             places_lock: Mutex::default(),
             backups: Semaphore::new(1),
-            schedule: Mutex::default(),
+            incoming: Arc::new(Semaphore::new(8)),
+            uploads: Semaphore::new(1),
             cloud_write: Semaphore::new(1),
             replication: Semaphore::new(1),
             queue,
@@ -194,6 +197,7 @@ impl Node {
                 pending: None,
                 transfer: Value::Null,
                 discovering: false,
+                standby: false,
                 visible: true,
                 offline: false,
                 notifications: vec![],
@@ -255,7 +259,7 @@ impl Node {
         Ok(())
     }
     async fn accept(self: Arc<Self>, endpoint: Endpoint) {
-        let slots = Arc::new(Semaphore::new(8));
+        let slots = self.incoming.clone();
         while let Some(incoming) = endpoint.accept().await {
             let source = match incoming.remote_addr() {
                 IncomingAddr::Ip(SocketAddr::V4(addr)) if crate::local(*addr.ip()) => Some(addr),
@@ -368,7 +372,7 @@ impl Node {
                 json!(true)
             } else if op == "ping" {
                 let state = self.state.lock().unwrap();
-                json!({"ring":cfg!(target_os="android")&&state.visible&&state.access.get(&id).is_some_and(|a|a.ring)})
+                json!({"version":concat!(env!("CARGO_PKG_VERSION"),"-dev"),"ring":cfg!(target_os="android")&&state.visible&&state.access.get(&id).is_some_and(|a|a.ring)})
             } else {
                 let (root, epoch) = self
                     .state
@@ -458,12 +462,20 @@ impl Node {
 
     async fn reconnect(self: Arc<Self>) {
         loop {
+            let waiting = self.queue.waiting();
+            if waiting.is_empty() {
+                self.queue.changed.notified().await;
+                continue;
+            }
             let ids: Vec<_> = {
                 let s = self.state.lock().unwrap();
                 s.access
                     .keys()
                     .filter(|id| {
                         !s.offline
+                            && s.visible
+                            && waiting.contains(*id)
+                            && !was_seen(&s.access[*id])
                             && s.access[*id].retry.ready(Instant::now())
                             && (self.relay.is_some() || s.hints.contains_key(*id))
                     })
@@ -481,6 +493,7 @@ impl Node {
                             if let Some(a) = node.state.lock().unwrap().access.get_mut(&id) {
                                 a.can_ring = caps["ring"] == true;
                             }
+                            node.queue.wake.notify_one();
                             conn.close(0u32.into(), b"ok");
                         } else {
                             let mut s = node.state.lock().unwrap();
@@ -496,6 +509,7 @@ impl Node {
                 .await;
             tokio::select! {
                 _=sleep(Duration::from_secs(15))=>{},
+                _=self.queue.changed.notified()=>{},
                 _=self.probe.notified()=> {
                     for a in self.state.lock().unwrap().access.values_mut() {
                         a.retry = Default::default();
@@ -659,6 +673,7 @@ impl Node {
                         s.gate = Gate::default();
                         s.pending = None;
                         s.hints.clear();
+                        s.standby = false;
                         s.discovering = false;
                     }
                 }
@@ -685,6 +700,13 @@ impl Node {
                     endpoint.network_change().await;
                     self.probe.notify_one();
                 }
+                Ok(Value::Null)
+            }
+            "diagnose" => self.diagnose(peer()?).await,
+            "standby" => {
+                let mut s = self.state.lock().unwrap();
+                ensure!(s.visible && !s.offline, "Ön planda etkinleştirin");
+                s.standby = msg["enabled"] == true && msg["confirm"] == true;
                 Ok(Value::Null)
             }
             "visibility" => {
@@ -774,14 +796,6 @@ impl Node {
             #[cfg(windows)]
             "inventory" => recovery::inventory(&self.home, &msg),
             "recovery" => self.recovery(msg).await,
-            "unschedule" => {
-                let _slot = self
-                    .backups
-                    .try_acquire()
-                    .context("Yedek sürüyor, tamamlanınca durdurun")?;
-                *self.schedule.lock().unwrap() = Default::default();
-                Ok(Value::Null)
-            }
             "suggested" => Ok(recovery::suggested()),
             "tree" => {
                 let id = peer()?;
@@ -873,7 +887,7 @@ impl Node {
                     .map(|(id, _)| id.to_string())
                     .collect();
                 Ok(
-                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"schedule":self.schedule.lock().unwrap().state(),"offline":s.offline,"viewer":self.viewer(),"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
+                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"standby":s.standby,"version":concat!(env!("CARGO_PKG_VERSION"),"-dev"),"offline":s.offline,"viewer":self.viewer(),"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
                     "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"ring":s.ringing.as_ref().filter(|r|s.visible&&!r.answer.is_closed()&&s.access.get(&r.id).is_some_and(|a|a.ring)).map(|r|r.id.to_string()),"restic":recovery::available(),"relay":self.relay.is_some(),"notes":s.notifications}),
                 )
             }

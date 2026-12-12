@@ -196,6 +196,7 @@ impl Node {
         name: &str,
         expected: Option<Hash>,
     ) -> Result<Value> {
+        let _slot = self.uploads.try_acquire().context("Yükleme sürüyor")?;
         let lease = if id == self.id {
             CancellationToken::new()
         } else {

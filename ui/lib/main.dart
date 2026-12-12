@@ -85,6 +85,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   final relay = TextEditingController();
   bool loading = false, polling = false, foreground = true;
   int page = 0;
+  DateTime lastPower = DateTime.fromMillisecondsSinceEpoch(0);
   int? networkId;
   Timer? timer;
   final invite = ValueNotifier<String?>(null);
@@ -101,7 +102,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState value) {
     foreground = value == AppLifecycleState.resumed;
-    if (state != null && Platform.isAndroid) {
+    if (state != null && value != AppLifecycleState.inactive) {
       command('visibility', {
         'visible': foreground,
       }).catchError((Object _) => null);
@@ -152,7 +153,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     if (polling) return;
     polling = true;
     try {
-      if (Platform.isAndroid) {
+      if (Platform.isAndroid &&
+          DateTime.now().difference(lastPower).inSeconds >= 15) {
+        lastPower = DateTime.now();
         final power = await const MethodChannel(
           'taiga/platform',
         ).invokeMapMethod<String, dynamic>('power');
@@ -489,6 +492,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         trailing: PopupMenuButton<String>(
           onSelected: (v) => peerAction(id, v),
           itemBuilder: (_) => [
+            const PopupMenuItem(
+              value: 'diagnose',
+              child: Text('Bağlantıyı teşhis et'),
+            ),
             PopupMenuItem(
               value: device['support'] == true ? 'standard' : 'support',
               child: Text(
@@ -581,9 +588,27 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             ),
           ],
         ),
-        if (s['schedule']?['failed'] == true)
-          const Text(
-            'Zamanlanmış yedek alınamadı. Yedek ve kurtarma bölümünü kontrol edin.',
+        if (!s['offline'])
+          SwitchListTile(
+            title: const Text('Bu oturumda erişime hazır bekle'),
+            subtitle: const Text(
+              'Uygulama arka plandayken bağlantıyı açık tutar. Kapatılan uygulamaya erişilemez.',
+            ),
+            value: s['standby'] == true,
+            onChanged: (v) async {
+              if (v &&
+                  !await confirm(
+                    'Erişime hazır bekle?',
+                    'Mevcut izinler ve bağlantılar arka planda da açık kalabilir. Pil tüketimi artabilir.',
+                  ))
+                return;
+              try {
+                await command('standby', {'enabled': v, 'confirm': v});
+                await refresh();
+              } catch (e) {
+                notify(e);
+              }
+            },
           ),
         if (s['backup'] != null)
           ListTile(

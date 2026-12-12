@@ -68,9 +68,27 @@ impl Node {
         let mut listener: Option<tokio::task::JoinHandle<()>> = None;
         loop {
             let slot = self.rebind.lock().await;
-            if self.state.lock().unwrap().offline {
+            let (offline, suspend) = {
+                let s = self.state.lock().unwrap();
+                (
+                    s.offline,
+                    !s.visible && !s.standby && s.pending.is_none() && s.transfer.is_null(),
+                )
+            };
+            let idle = suspend
+                && self.incoming.available_permits() == 8
+                && self.viewer().is_none()
+                && self.uploads.available_permits() > 0
+                && self.downloads.available_permits() > 0
+                && self.cloud_write.available_permits() > 0
+                && self.replication.available_permits() > 0;
+            if offline || idle {
                 if let Some(task) = listener.take() {
                     task.abort();
+                }
+                if idle && !offline {
+                    self.state.lock().unwrap().discovering = false;
+                    self.endpoint().close().await;
                 }
                 drop(slot);
                 self.network_changed.notified().await;
@@ -133,6 +151,52 @@ impl Node {
         }
     }
 
+    pub(super) async fn diagnose(&self, id: EndpointId) -> Result<Value> {
+        self.lease(id)?;
+        let mut replies = 0;
+        let mut version = None;
+        for _ in 0..3 {
+            if let Ok(Ok((conn, caps))) = timeout(
+                Duration::from_secs(4),
+                self.trusted(id, json!({"op":"ping"}), WAIT),
+            )
+            .await
+            {
+                replies += 1;
+                version = caps["version"]
+                    .as_str()
+                    .filter(|v| {
+                        v.len() < 40
+                            && v.bytes()
+                                .all(|b| b.is_ascii_alphanumeric() || b".-+".contains(&b))
+                    })
+                    .map(str::to_owned);
+                if let Some(a) = self.state.lock().unwrap().access.get_mut(&id) {
+                    a.can_ring = caps["ring"] == true;
+                }
+                conn.close(0u32.into(), b"ok");
+            }
+        }
+        let s = self.state.lock().unwrap();
+        let a = s.access.get(&id).context("İzin iptal edildi")?;
+        let summary = if replies == 0 {
+            "3 isteğe yanıt yok. Karşı cihazın açık olduğunu, yerel keşfi ve güvenlik duvarını kontrol edin. Farklı ağlarda ortak relay gerekebilir. NAT türü belirlenemedi.".to_owned()
+        } else {
+            format!(
+                "{replies}/3 yanıt · {} · RTT {} ms · Sürüm {}\nİstek kaybı fiziksel paket kaybı ölçümü değildir.",
+                match a.route {
+                    Some("direct") => "Doğrudan",
+                    Some("relay") => "Relay",
+                    _ => "QUIC",
+                },
+                a.latency
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "—".into()),
+                version.as_deref().unwrap_or("bilinmiyor")
+            )
+        };
+        Ok(json!({"summary":summary,"replies":replies}))
+    }
     pub(super) async fn dial(
         &self,
         id: EndpointId,
@@ -212,6 +276,7 @@ async fn observe_path() -> Result<()> {
     a.remember(b.id)?;
     b.remember(a.id)?;
     a.hint(b.id, b.address());
+    assert_eq!(a.diagnose(b.id).await?["replies"], 3);
     for _ in 0..2 {
         let (conn, _) = a.trusted(b.id, json!({"op":"ping"}), WAIT).await?;
         let status = a.command(json!({"op":"state"})).await?;
@@ -254,4 +319,32 @@ fn bounded_backoff() {
         assert!(!retry.ready(now - Duration::from_millis(1)));
     }
     assert!(retry.ready(now));
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn hidden_idle_endpoint() -> Result<()> {
+    let t = tempfile::tempdir()?;
+    let node = super::tests::device(t.path().join("a")).await?;
+    node.command(json!({"op":"visibility","visible":false}))
+        .await?;
+    let handle = tokio::spawn(node.clone().monitor());
+    timeout(Duration::from_secs(3), async {
+        while !node.endpoint().is_closed() {
+            sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await?;
+    node.command(json!({"op":"visibility","visible":true}))
+        .await?;
+    timeout(Duration::from_secs(4), async {
+        while node.endpoint().is_closed() {
+            sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await?;
+    node.command(json!({"op":"network","offline":true})).await?;
+    handle.abort();
+    node.store.shutdown().await?;
+    Ok(())
 }

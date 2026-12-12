@@ -1,5 +1,5 @@
 # TaigaLabs · Derleme
-## 0.5.0-dev · ileride platform doğrulaması
+## 0.6.0-dev · ileride platform doğrulaması
 
 Bu oturumda derleme ve dağıtım kapalı. Evde izin geldikten sonra aşağıdaki sırayı kullan. Alt bölümlerdeki Java araçları yalnız eski prototip içindir.
 

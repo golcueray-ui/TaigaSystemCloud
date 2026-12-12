@@ -116,12 +116,26 @@ impl Repository<'_> {
                 child.env_remove(key);
             }
         }
+        child.env("GOMAXPROCS", "2").env("GOMEMLIMIT", "256MiB");
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            child
+                .creation_flags(windows_sys::Win32::System::Threading::BELOW_NORMAL_PRIORITY_CLASS);
+        }
         let out = child
             .arg("--repo")
             .arg(&self.target)
             .arg("--password-file")
             .arg(&self.key)
-            .args(["--no-cache", "--json"])
+            .args([
+                "--no-cache",
+                "--json",
+                "--limit-upload",
+                "4096",
+                "--limit-download",
+                "8192",
+            ])
             .args(args)
             .stdin(Stdio::null())
             .output()?;
@@ -300,6 +314,8 @@ fn execute(bin: &Path, home: &Path, msg: &Value) -> Result<Value> {
             ensure!(free != Some(0), "Yedek deposunda boş alan yok");
             let output = repo.run(&[
                 "backup",
+                "--read-concurrency",
+                "1",
                 "--compression",
                 "auto",
                 "--exclude",
@@ -385,10 +401,7 @@ impl Node {
     }
     async fn run_backup_command(&self, msg: Value) -> Result<Value> {
         let home = self.home.clone();
-        let mut planned = Schedule::default();
-        if msg.get("hours").is_some() {
-            planned.set(&msg)?;
-        }
+        ensure!(msg.get("hours").is_none(), "Yalnız elle yedekleme");
         let output = tokio::task::spawn_blocking(move || {
             let result = execute(&local_engine()?, &home, &msg)?;
             if msg["action"] == "backup" {
@@ -400,9 +413,6 @@ impl Node {
             Ok::<_, anyhow::Error>(result)
         })
         .await??;
-        if planned.next.is_some() {
-            *self.schedule.lock().unwrap() = planned;
-        }
         Ok(output)
     }
 }
@@ -480,67 +490,6 @@ fn restore_real_file() -> Result<()> {
     Ok(())
 }
 
-// A schedule can only repeat an explicitly successful local action. Never save
-// credentials, destinations or recovery material in a background command file.
-#[derive(Default)]
-pub(super) struct Schedule {
-    next: Option<(Instant, Value)>,
-    failed: bool,
-}
-impl Schedule {
-    pub fn state(&self) -> Value {
-        json!({"next":self.next.as_ref().map(|(at,_)|jobs::now()+at.saturating_duration_since(Instant::now()).as_secs()),"failed":self.failed})
-    }
-    fn set(&mut self, options: &Value) -> Result<()> {
-        ensure!(
-            options["action"] == "backup" && options["confirm"] == true,
-            "Açık onay gerekli"
-        );
-        let hours = options["hours"].as_u64().context("Zaman aralığı eksik")?;
-        ensure!(matches!(hours, 1 | 6 | 24), "Geçersiz yedekleme aralığı");
-        let repeat = json!({"repository":field(options,"repository")?,"keys":field(options,"keys")?,
-            "source":field(options,"source")?,"action":"backup","hours":hours,"confirm":true});
-        self.failed = false;
-        self.next = Some((Instant::now() + Duration::from_secs(hours * 3600), repeat));
-        Ok(())
-    }
-    fn take_due(&mut self, now: Instant) -> Option<Value> {
-        if self.next.as_ref().is_some_and(|(at, _)| *at <= now) {
-            self.next.take().map(|(_, v)| v)
-        } else {
-            None
-        }
-    }
-}
-impl Node {
-    pub(super) async fn run_schedule(self: Arc<Self>) {
-        loop {
-            sleep(Duration::from_secs(30)).await;
-            let Ok(_slot) = self.backups.try_acquire() else {
-                continue;
-            };
-            let msg = self.schedule.lock().unwrap().take_due(Instant::now());
-            if let Some(msg) = msg
-                && self.run_backup_command(msg).await.is_err()
-            {
-                self.schedule.lock().unwrap().failed = true;
-            }
-        }
-    }
-}
-#[test]
-fn backup_timer() -> Result<()> {
-    let mut s = Schedule::default();
-    let mut v = json!({"action":"restore","hours":1,"confirm":true,"source":"A","repository":"B","keys":"C","other":"unused"});
-    assert!(s.set(&v).is_err());
-    v["action"] = json!("backup");
-    s.set(&v)?;
-    assert!(s.take_due(Instant::now()).is_none());
-    let later = Instant::now() + Duration::from_secs(3601);
-    assert!(s.take_due(later).unwrap().get("other").is_none());
-    assert!(s.take_due(later).is_none());
-    Ok(())
-}
 // Registry inventory only. Do not evaluate uninstall strings, open URLs, or use
 // Win32_Product, which may trigger package repair.
 #[cfg(windows)]

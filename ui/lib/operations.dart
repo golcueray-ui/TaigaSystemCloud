@@ -24,7 +24,7 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
   if (i == 2) return Explorer(peers, peer);
   if (i == 3) return Transfers(transfer);
   if (i == 4) return Cloud(peers);
-  if (i == 5 && state['restic'] == true) return Recovery(state['schedule']);
+  if (i == 5 && state['restic'] == true) return const Recovery();
   return ListView(
     padding: const EdgeInsets.all(20),
     children: [
@@ -130,7 +130,7 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: SelectableText(
-              'TaigaSystemCloud\nDeveloped by TaigaLabs\nPersonal Device Ecosystem\n\n0.5.0-dev',
+              'TaigaSystemCloud\nDeveloped by TaigaLabs\nPersonal Device Ecosystem\n\n0.6.0-dev',
             ),
           ),
         ),
@@ -417,15 +417,14 @@ class _CloudState extends State<Cloud> with Operations<Cloud> {
 }
 
 class Recovery extends StatefulWidget {
-  final Map schedule;
-  const Recovery(this.schedule, {super.key});
+  const Recovery({super.key});
   @override
   State<Recovery> createState() => _RecoveryState();
 }
 
 class _RecoveryState extends State<Recovery> with Operations<Recovery> {
   final fields = <String, String>{};
-  int hours = 0;
+
   String? selectedVersion;
   List versions = [], suggested = [];
   String result = '';
@@ -548,17 +547,6 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
         return;
     }
     if (!mounted) return;
-    if (op == 'backup' &&
-        hours > 0 &&
-        !await details(
-          context,
-          'Otomatik yedekleme',
-          Text(
-            "Bu oturum boyunca her $hours saatte aynı kaynağı yedekle. Anahtar klasörünün erişilebilir olması gerekir. Ayrı bir çevrimdışı kopya saklayın.\n${fields['source']} → ${fields['repository']}",
-          ),
-          accept: 'Şimdi başlat',
-        ))
-      return;
     if (op == 'init' &&
         !await details(
           context,
@@ -584,8 +572,7 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
       ...fields,
       'action': op,
       'snapshot': id,
-      'confirm': op == 'init' || (op == 'backup' && hours > 0),
-      if (op == 'backup' && hours > 0) 'hours': hours,
+      'confirm': op == 'init',
     });
     switch (op) {
       case 'init':
@@ -684,34 +671,6 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
               onPressed: busy
                   ? null
                   : () => setState(() => fields['source'] = s),
-            ),
-        ],
-      ),
-      if (widget.schedule['failed'] == true)
-        const Text(
-          'Son otomatik yedek başarısız oldu. Anahtarı ve hedefi kontrol edin.',
-        ),
-      if (widget.schedule['next'] != null)
-        ListTile(
-          title: Text("Sonraki yedek · ${stamp(widget.schedule['next'])}"),
-          trailing: TextButton(
-            onPressed: () => run(() async {
-              await command('unschedule');
-              hours = 0;
-            }),
-            child: const Text('Durdur'),
-          ),
-        ),
-      DropdownButton<int>(
-        isExpanded: true,
-        value: hours,
-        onChanged: busy ? null : (v) => setState(() => hours = v!),
-        items: [
-          const DropdownMenuItem(value: 0, child: Text('Bir kez')),
-          for (final h in [1, 6, 24])
-            DropdownMenuItem(
-              value: h,
-              child: Text('Her $h saatte · bu oturumda'),
             ),
         ],
       ),

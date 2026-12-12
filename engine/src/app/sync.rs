@@ -300,14 +300,7 @@ impl Node {
                 let Ok(id) = peer.parse::<EndpointId>() else {
                     continue;
                 };
-                if self
-                    .state
-                    .lock()
-                    .unwrap()
-                    .access
-                    .get(&id)
-                    .is_some_and(was_seen)
-                {
+                if self.state.lock().unwrap().visible {
                     let _ = timeout(Duration::from_secs(90), self.scan(id)).await;
                 }
             }
