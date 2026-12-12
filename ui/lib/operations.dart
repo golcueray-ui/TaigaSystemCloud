@@ -43,7 +43,7 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
   if (i == 10 || i == 11) return Rules(peers, i == 11);
   if (i == 2) return Explorer(peers, peer);
   if (i == 3) return Transfers(transfer);
-  if (i == 4) return Cloud(peers);
+  if (i == 4) return Cloud(peers.where((p) => p['support'] != true).toList());
   if (i == 5 && state['restic'] == true) return const Recovery();
   return ListView(
     padding: const EdgeInsets.all(20),
@@ -323,9 +323,24 @@ class _CloudState extends State<Cloud> with Operations<Cloud> {
     run(load);
   }
 
+  String mode = 'all', applied = '';
   Future<void> load() async {
     data = null;
-    data = await command('cloudList', {if (peer.isNotEmpty) 'peer': peer});
+    applied = query.trim();
+    await page(0);
+  }
+
+  Future<void> page(int offset) async {
+    final result = await command('cloudList', {
+      if (peer.isNotEmpty) 'peer': peer,
+      'offset': offset,
+      'mode': mode,
+      'query': applied,
+      if (data?['snapshot'] != null) 'snapshot': data!['snapshot'],
+    });
+    if (mode != 'all' && result['analysis'] == null)
+      throw StateError('Bu filtre için hedef uygulamayı güncelleyin.');
+    data = result;
   }
 
   void upload() => run(() async {
@@ -395,10 +410,8 @@ class _CloudState extends State<Cloud> with Operations<Cloud> {
   @override
   Widget build(BuildContext context) {
     final List items = data?['items'] ?? [];
-    final counts = <String, int>{};
-    for (final r in items) {
-      counts.update(r['hash'], (v) => v + 1, ifAbsent: () => 1);
-    }
+    final Map? summary = data?['analysis'];
+    final int offset = data?['offset'] ?? 0, limit = data?['limit'] ?? 100;
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
@@ -435,16 +448,103 @@ class _CloudState extends State<Cloud> with Operations<Cloud> {
         ),
         status,
         TextField(
-          decoration: const InputDecoration(labelText: 'Ad veya kategori ara'),
-          onChanged: (v) => setState(() => query = v.toLowerCase()),
+          enabled: !busy,
+          maxLength: 200,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            labelText: 'Ad veya kategori ara',
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: 'Ara',
+              onPressed: busy ? null : () => run(load),
+            ),
+          ),
+          onChanged: (v) => query = v,
+          onSubmitted: (_) => run(load),
         ),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final entry in const {
+              'all': 'Tüm sürümler',
+              'current': 'Güncel',
+              'largest': 'En büyükler',
+              'duplicates': 'Aynı içerikler',
+            }.entries)
+              ChoiceChip(
+                label: Text(entry.value),
+                selected: mode == entry.key,
+                onSelected: busy
+                    ? null
+                    : (_) => run(() async {
+                        mode = entry.key;
+                        await load();
+                      }),
+              ),
+          ],
+        ),
+        if (summary != null) ...[
+          Card(
+            child: ExpansionTile(
+              title: Text(
+                "${summary['files']} güncel dosya · ${size(summary['logical'])}",
+              ),
+              subtitle: Text(
+                "Tekil içerik ${size(summary['unique'])} · Tasarruf ${size(summary['saved'])}",
+              ),
+              children: [
+                ListTile(
+                  title: const Text('Yalnız eski sürümlere ait'),
+                  trailing: Text(size(summary['historic'])),
+                ),
+                for (final e in (summary['categories'] as Map).entries)
+                  ListTile(title: Text(e.key), trailing: Text(size(e.value))),
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'Özet tüm Cloud dizinini kapsar. Kategoriler güncel adlara göredir. İçerik boyutları disk üzerindeki fiziksel alanla farklılık gösterebilir.',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Önceki sayfa',
+                icon: const Icon(Icons.chevron_left),
+                onPressed: busy || offset == 0
+                    ? null
+                    : () => run(() => page(offset - limit)),
+              ),
+              Expanded(
+                child: Text(
+                  items.isEmpty
+                      ? 'Eşleşme yok'
+                      : "${offset + 1}–${offset + items.length} / ${data!['matches']} sonuç",
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Sonraki sayfa',
+                icon: const Icon(Icons.chevron_right),
+                onPressed: busy || offset + items.length >= data!['matches']
+                    ? null
+                    : () => run(() => page(offset + limit)),
+              ),
+            ],
+          ),
+        ],
         for (final r in items)
-          if ("${r['name']} ${r['category']}".toLowerCase().contains(query))
+          if (summary != null ||
+              "${r['name']} ${r['category']}".toLowerCase().contains(
+                applied.toLowerCase(),
+              ))
             Card(
               child: ListTile(
                 title: Text("${r['name']} · v${r['version']}"),
                 subtitle: Text(
-                  "${r['category']} · ${size(r['bytes'])} · ${stamp(r['at'])}${counts[r['hash']]! > 1 ? ' · Tekilleştirildi' : ''}",
+                  "${r['category']} · ${size(r['bytes'])} · ${stamp(r['at'])}${(r['copies'] ?? 0) > 1 && r['current'] == true ? ' · Aynı içerik ×${r['copies']}' : ''}",
                 ),
                 trailing: PopupMenuButton<String>(
                   onSelected: (op) => op == 'save' ? download(r) : replicate(r),

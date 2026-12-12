@@ -24,3 +24,5 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 - [ ] Windows kişisel kasa için büyük deneme dosyası, hatalı parola, bozuk son blok, aynı ad ve özgün dosyanın korunması. Güncellemede yalnız test anahtarıyla bozuk imza, yanlış platform ve içerik reddi. Kurulum başlatma.
 - [ ] İzinli HTTPS deneme kaynağıyla Range, kesinti, kota, süre aşımı, farklı özet, düşük alan ve iptal. Hedefte yerel onay öncesinde ağ isteği olmamalı.
 - [ ] Paneli telefon, yatay tablet ve Windows penceresinde düzenle. Yeniden açmada düzen, görünmeyen kartın ölçüm yapmaması ve Android medya sesi tuşlarını doğrula.
+
+- [ ] Aynı depoyu Windows ve Android üzerinden aç. 100 üstü kayıtta arama, ileri/geri, eşzamanlı yükleme, filtre, iptal, boş alan ve Cloud yetkisini geri almayı doğrula.

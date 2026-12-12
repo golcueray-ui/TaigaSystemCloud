@@ -387,7 +387,7 @@ impl Node {
                 self.can_store(id)?;
                 match op {
                     "cloudCopy" => self.replicate(id, &req).await?,
-                    "cloudList" => self.cloud_list()?,
+                    "cloudList" => self.cloud_list(&req)?,
                     "cloudPut" => self.cloud_receive(id, conn.clone(), &req).await?,
                     _ => return self.cloud_serve(conn.clone(), &req, tx).await,
                 }
@@ -984,7 +984,7 @@ impl Node {
                 .trusted(peer()?, msg, Duration::from_secs(1800))
                 .await?
                 .1),
-            "cloudList" if msg["peer"].is_null() => self.cloud_list(),
+            "cloudList" if msg["peer"].is_null() => self.cloud_list(&msg),
             "screenStop" => {
                 self.stop_screen();
                 Ok(Value::Null)

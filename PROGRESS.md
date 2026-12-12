@@ -145,3 +145,5 @@ Ortak pano · NectarLink OTP modülü, cihaz anahtarıyla şifrelenen yerel geç
 PhoneBox · Windows oturum karıştırıcısı, Android medya denetimi, 12 adımlı yerel koşullu profil ve hedefte tek kullanımlık medya onayı eklendi. macro_flow, one_time_media, admin_isolation, Clippy, geçici Kotlin ve Dart kontrolleri geçti. Fiziksel sonuç bekleniyor.
 
 Görüntülü kontrol · Ayrı onaylı video bileti, Android dokunma ve Windows seçili pencere tıklaması, standart alana Türkçe metin aktarım yolu eklendi. video_input_scope ve gerçek kodek taşıması geçti. Mobil ve Windows girişinin fiziksel uygulaması sınanmadı.
+
+Cloud · Hedefte arama, sabit dizin sınırı, güncel ve büyük dosyalar, tekrarlar, kategori ve geçmiş alanı Flutter ekranına bağlandı. Üç Rust testi geçti. Arayüz cihaz bekliyor.

@@ -32,6 +32,75 @@ fn verify_object(dir: &Dir, hash: Hash, bytes: u64) -> Result<()> {
     );
     Ok(())
 }
+// This index is append-only. Freeze its length while paging so a new version
+// cannot shift results between pages. Never enumerate the backing disk.
+fn page(index: &[Value], req: &Value) -> Result<Value> {
+    use std::collections::{BTreeMap, HashMap, HashSet};
+    const LIMIT: usize = 100;
+    let snapshot = usize::try_from(req["snapshot"].as_u64().unwrap_or(index.len() as u64))?;
+    ensure!(snapshot <= index.len(), "Dizin değişti, yenileyin");
+    let query = req["query"].as_str().unwrap_or("").trim().to_lowercase();
+    ensure!(query.len() <= 1024, "Arama uzun");
+    let mode = req["mode"].as_str().unwrap_or("all");
+    ensure!(
+        matches!(mode, "all" | "current" | "duplicates" | "largest"),
+        "Filtre geçersiz"
+    );
+    let offset = usize::try_from(req["offset"].as_u64().unwrap_or(0))?;
+    let mut names = HashSet::new();
+    let mut counts = HashMap::new();
+    let mut categories = BTreeMap::<&str, u64>::new();
+    let (mut logical, mut unique, mut historic) = (0u64, 0u64, 0u64);
+    let mut rows = Vec::new();
+    for row in index[..snapshot].iter().rev() {
+        let name = field(row, "name")?;
+        let hash = field(row, "hash")?;
+        let category = field(row, "category")?;
+        let bytes = row["bytes"].as_u64().context("Boyut eksik")?;
+        let current = names.insert(name);
+        let count = counts.entry(hash).or_insert((bytes, 0usize));
+        ensure!(count.0 == bytes, "Dizin tutarsız");
+        if current {
+            count.1 += 1;
+            logical = logical.checked_add(bytes).context("Boyut sınırı")?;
+            *categories.entry(category).or_default() += bytes;
+        }
+        if (mode == "all" || current)
+            && (query.is_empty()
+                || name.to_lowercase().contains(&query)
+                || category.to_lowercase().contains(&query))
+        {
+            rows.push((row, hash, bytes, current));
+        }
+    }
+    for &(bytes, refs) in counts.values() {
+        unique = unique.checked_add(bytes).context("Boyut sınırı")?;
+        if refs == 0 {
+            historic += bytes;
+        }
+    }
+    if mode == "duplicates" {
+        rows.retain(|r| counts[r.1].1 > 1);
+    }
+    if mode == "largest" {
+        rows.sort_by_key(|r| std::cmp::Reverse(r.2));
+    }
+    ensure!(offset <= rows.len(), "Sayfa değişti, yenileyin");
+    let mut items = Vec::new();
+    for &(row, hash, _, current) in rows.iter().skip(offset).take(LIMIT) {
+        let mut item = row.clone();
+        item.as_object_mut().context("Kayıt")?.remove("owner");
+        item["copies"] = json!(counts[hash].1);
+        item["current"] = json!(current);
+        items.push(item);
+    }
+    Ok(
+        json!({"snapshot":snapshot,"offset":offset,"limit":LIMIT,"matches":rows.len(),"items":items,
+        "analysis":{"files":names.len(),"logical":logical,"unique":unique,"historic":historic,"categories":categories,
+        "saved":logical-(unique-historic)}}),
+    )
+}
+
 impl Node {
     fn versions(&self) -> Result<Vec<Value>> {
         let path = self.home.join("cloud.json");
@@ -40,12 +109,11 @@ impl Node {
         }
         Ok(serde_json::from_reader(fs::File::open(path)?)?)
     }
-    pub(super) fn cloud_list(&self) -> Result<Value> {
-        let mut items = self.versions()?;
-        items.reverse();
-        Ok(
-            json!({"items":items,"total":fs2::total_space(&self.home)?,"free":fs2::available_space(&self.home)?}),
-        )
+    pub(super) fn cloud_list(&self, req: &Value) -> Result<Value> {
+        let mut result = page(&self.versions()?, req)?;
+        result["total"] = json!(fs2::total_space(&self.home)?);
+        result["free"] = json!(fs2::available_space(&self.home)?);
+        Ok(result)
     }
     pub(super) fn can_store(&self, id: EndpointId) -> Result<()> {
         ensure!(
@@ -266,6 +334,36 @@ impl Node {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cloud_analysis() -> Result<()> {
+        let mut index = vec![];
+        for i in 0..205 {
+            index.push(json!({"name":format!("k{i}"),"hash":if i==0 {"old"}else{"same"},"category":"Belge","bytes":10,"owner":"secret"}));
+        }
+        index.push(json!({"name":"k0","hash":"new","category":"Video","bytes":70}));
+        let r = page(&index, &json!({"mode":"largest"}))?;
+        assert_eq!(
+            r["analysis"],
+            json!({"files":205,"logical":2110,"unique":90,"historic":10,"categories":{"Video":70,"Belge":2040},"saved":2030})
+        );
+        assert_eq!(r["items"][0]["bytes"], 70);
+        assert_eq!(r["items"].as_array().unwrap().len(), 100);
+        assert!(r["items"][0].get("owner").is_none());
+        let last = page(
+            &index,
+            &json!({"mode":"duplicates","offset":200,"query":"BELGE"}),
+        )?;
+        assert_eq!(last["matches"], 204);
+        assert_eq!(last["items"].as_array().unwrap().len(), 4);
+        assert_eq!(
+            page(&index, &json!({"snapshot":205,"query":"k0"}))?["items"][0]["hash"],
+            "old"
+        );
+        assert!(page(&index, &json!({"snapshot":207})).is_err());
+        index[1]["bytes"] = json!(1);
+        assert!(page(&index, &json!({})).is_err());
+        Ok(())
+    }
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn versions_and_dedup() -> Result<()> {
         let temp = tempfile::tempdir()?;
@@ -286,11 +384,17 @@ mod tests {
         assert!(send().await?.is_err());
         b.command(json!({"op":"permission","kind":"cloud","peer":a.id.to_string(),"enabled":true}))
             .await?;
+        let list = json!({"op":"cloudList","peer":b.id.to_string(),"query":"TEST"});
         let one = send().await??;
         assert_eq!(send().await??, one);
         fs::write(&path, "iki")?;
         assert_eq!(send().await??["version"], 2);
         assert_eq!(b.versions()?.len(), 2);
+        let remote = a.command(list.clone()).await?;
+        assert_eq!(remote["matches"], 2);
+        assert_eq!(remote["analysis"]["historic"], 3);
+        assert_eq!(remote["analysis"]["logical"], 3);
+        assert!(remote["items"][0].get("owner").is_none());
         let hash = one["hash"].as_str().unwrap();
         let job_id = a.queue.add(b.id, hash, "cloudGet", "old.txt")?;
         a.queue.wake.notify_one();
@@ -309,6 +413,11 @@ mod tests {
             fs::read_to_string(a.home.join("inbox").join(b.id.to_string()).join("old.txt"))?,
             "bir"
         );
+        b.command(
+            json!({"op":"permission","kind":"cloud","peer":a.id.to_string(),"enabled":false}),
+        )
+        .await?;
+        assert!(a.command(list).await.is_err());
         for n in [a, b] {
             n.endpoint().close().await;
             n.store.shutdown().await?;

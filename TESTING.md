@@ -90,3 +90,7 @@ Linux üzerinde one_time_catalog testi iki Iroh ucu arasında izinsiz listeleme,
 `python3 scripts/test-codec.py` Linux üzerinde izole C++ paylaşımlı test kitaplığı ile 320×240 boyutunda sekiz farklı gri kareyi kodlar. Geliştirme başlıkları ve libavcodec, libavutil, libswscale gerektirir. Bu ortamda TAIGA_TEST_AV_FLAGS ile Debian 7.1.5 başlıkları ve mevcut 61/59/8 sistem kitaplıkları kullanıldı. codec_over_iroh bir yönde AVC, ters yönde HEVC örneğini gönderdi. Her yönde başlık ve sekiz erişim birimi bayt bayt aynıydı. Alıcı iki kodekte de 8/8 karede boyut ve örnek piksel toleransını doğruladı. Bu kontrollü teslim gerçek zamanlı performans ölçümü değildir. video_scope, bounded_video_feedback, viewer_scope, windows_input_layout ve geçici runner testi geçti. Windows SDK, gerçek WGC, Android MediaCodec ve dış ağ test edilmedi.
 
 video_input_scope iki yerel Iroh ucunda görüntülü oturum içinde Türkçe metni, biletin yeniden kullanım reddini ve akış kesilince son biletin geçersiz olduğunu doğruladı. Dört video ve ekran testi, Clippy ve gerçek FFmpeg taşıma testi tekrar geçti. İlk Kotlin kontrolündeki eksik View içe aktarımı düzeltildi. API 35 ve geçici Flutter imzalarıyla Kotlin kaynak kontrolü geçti.
+
+## Cloud · 7e03266 sonrası
+
+`cargo test --offline --locked --features app --lib -- app::cloud` ile 3 test geçti. 206 sürüm, 100 satır sınırı, eski dizin sınırı, eş içerik, tarihsel alan ve tutarsız boyut denendi. İki Iroh ucunda arama ve izin iptali, üç uçta kopya ve bozuk nesne reddi geçti. Dart biçimleyicisi operations.dart sözdizimini kabul etti.
