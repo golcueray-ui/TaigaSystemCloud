@@ -1,4 +1,4 @@
-# Devam noktası · 0.4.0-dev · 2026-12-11
+# Devam noktası · 0.4.0-dev · 2026-12-12
 ## 0.4 kaynak geliştirmesi
 
 Son aşamalar aşağıda. 0.3 notları tarihsel. Kullanıcı evine dönene kadar tam uygulama ve paket derlemesi, çapraz derleme, Actions ve release yok.
@@ -49,3 +49,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.9 Tek oturum için tekrarlı yedek, Rest Server adresi, Android sağlık verileri ve elle pano kopyalama. Zamanlayıcı testi ve gerçek Restic geri yükleme geçti. Zamanlayıcı cihazda bekliyor.
 
 0.4.10 scripts/prepare-ui.py ile yeni geçici runner hazırlığı ve açılış widget testleri yazıldı. Betiğin dosya dönüşümü örnek şablonda kontrol edildi. Flutter create, pub, test ve platform çıktıları çalıştırılmadı.
+
+0.4.11 Kesintiden kalan dört dosya incelendi. Ağ durdurma, açık yetkileri ve daveti sıfırlama, tekrar başlatmada güveni koruma kaydedildi. offline_resets_access geçti.

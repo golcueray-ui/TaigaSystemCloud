@@ -60,11 +60,24 @@ impl Node {
     pub(super) fn endpoint(&self) -> Endpoint {
         self.link.read().unwrap().endpoint.clone()
     }
+    pub(crate) fn announcing(&self) -> bool {
+        let s = self.state.lock().unwrap();
+        s.visible && !s.offline
+    }
     pub(super) async fn monitor(self: Arc<Self>) {
-        let mut listener = None;
+        let mut listener: Option<tokio::task::JoinHandle<()>> = None;
         loop {
+            let slot = self.rebind.lock().await;
+            if self.state.lock().unwrap().offline {
+                if let Some(task) = listener.take() {
+                    task.abort();
+                }
+                drop(slot);
+                self.network_changed.notified().await;
+                continue;
+            }
             let ip = discovery::address().unwrap_or(Ipv4Addr::LOCALHOST);
-            if ip != *self.address().ip() {
+            if ip != *self.address().ip() || self.endpoint().is_closed() {
                 let key = self.state.lock().unwrap().session.key().clone();
                 if let Ok(link) = Link::open(key, ip, self.relay.clone()).await {
                     let old = std::mem::replace(&mut *self.link.write().unwrap(), link);
@@ -85,7 +98,7 @@ impl Node {
                     old.endpoint.close().await;
                 }
             }
-            let visible = self.state.lock().unwrap().visible && ip.is_private();
+            let visible = self.announcing() && ip.is_private() && !self.endpoint().is_closed();
             if !visible {
                 if let Some(handle) = listener.take() {
                     handle.abort();
@@ -99,7 +112,8 @@ impl Node {
                     node.state.lock().unwrap().discovering = false;
                 }));
             }
-            sleep(Duration::from_secs(5)).await;
+            drop(slot);
+            tokio::select! {_=sleep(Duration::from_secs(5))=>{},_=self.network_changed.notified()=>{}}
         }
     }
 
@@ -150,4 +164,25 @@ fn opt_in() {
     ] {
         assert!(relay(url).is_err());
     }
+}
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn offline_resets_access() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let a = super::tests::device(tmp.path().join("a")).await?;
+    let peer = iroh::SecretKey::generate().public();
+    a.remember(peer)?;
+    let token = a.lease(peer)?;
+    a.command(json!({"op":"permission","peer":peer.to_string(),"kind":"info","enabled":true}))
+        .await?;
+    a.command(json!({"op":"network","offline":true})).await?;
+    assert!(a.endpoint().is_closed() && token.is_cancelled());
+    assert!(a.lease(peer).is_err());
+    assert!(a.command(json!({"op":"invite"})).await.is_err());
+    assert!(!a.announcing());
+    a.command(json!({"op":"network","offline":false})).await?;
+    assert!(a.lease(peer).is_ok());
+    assert!(!a.state.lock().unwrap().access[&peer].info);
+    a.store.shutdown().await?;
+    Ok(())
 }

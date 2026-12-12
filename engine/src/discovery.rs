@@ -71,7 +71,7 @@ pub async fn run(node: Arc<Node>) -> Result<()> {
     let mut buf = [0; 256];
     loop {
         tokio::select! {
-            _=tick.tick()=>{socket.send_to(node.beacon().as_bytes(),SocketAddrV4::new(GROUP,PORT)).await?;}
+            _=tick.tick()=>{if !node.announcing(){return Ok(());}socket.send_to(node.beacon().as_bytes(),SocketAddrV4::new(GROUP,PORT)).await?;}
             received=socket.recv_from(&mut buf)=>{
                 let (n,source)=received?;
                 let SocketAddr::V4(source)=source else {continue};

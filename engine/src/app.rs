@@ -76,11 +76,14 @@ struct State {
     transfer: Value,
     discovering: bool,
     visible: bool,
+    offline: bool,
     notifications: Vec<Value>,
 }
 pub struct Node {
     pub id: EndpointId,
     link: std::sync::RwLock<network::Link>,
+    rebind: tokio::sync::Mutex<()>,
+    network_changed: tokio::sync::Notify,
     relay: Option<iroh::RelayUrl>,
     state: Mutex<State>,
     home: PathBuf,
@@ -139,6 +142,8 @@ impl Node {
         let node = Arc::new(Self {
             id: session.id(),
             link: std::sync::RwLock::new(link),
+            rebind: Default::default(),
+            network_changed: Default::default(),
             relay,
             home: home.clone(),
             store,
@@ -159,6 +164,7 @@ impl Node {
                 transfer: Value::Null,
                 discovering: false,
                 visible: true,
+                offline: false,
                 notifications: vec![],
             }),
         });
@@ -179,6 +185,7 @@ impl Node {
     }
     fn lease(&self, id: EndpointId) -> Result<CancellationToken> {
         let s = self.state.lock().unwrap();
+        ensure!(!s.offline, "Ağ durduruldu");
         s.session.require(id)?;
         Ok(s.access.get(&id).context("Yetki yok")?.lease.clone())
     }
@@ -190,6 +197,7 @@ impl Node {
     }
     fn remember(&self, id: EndpointId) -> Result<()> {
         let mut s = self.state.lock().unwrap();
+        ensure!(!s.offline, "Ağ durduruldu");
         s.session.remember(id)?;
         s.access.entry(id).or_default().last_seen = Some(Instant::now());
         Ok(())
@@ -514,6 +522,33 @@ impl Node {
         let op = field(&msg, "op")?;
         let peer = || -> Result<EndpointId> { Ok(field(&msg, "peer")?.parse()?) };
         match op {
+            "network" => {
+                let _slot = self.rebind.lock().await;
+                let offline = msg["offline"].as_bool().context("Ağ seçimi gerekli")?;
+                {
+                    let mut s = self.state.lock().unwrap();
+                    s.offline = offline;
+                    if offline {
+                        for a in s.access.values_mut() {
+                            a.lease.cancel();
+                            *a = Access {
+                                last_time: a.last_time,
+                                ..Default::default()
+                            };
+                        }
+                        s.gate = Gate::default();
+                        s.pending = None;
+                        s.hints.clear();
+                        s.discovering = false;
+                    }
+                }
+                if offline {
+                    self.stop_screen();
+                    self.endpoint().close().await;
+                }
+                self.network_changed.notify_one();
+                Ok(Value::Null)
+            }
             "rule" => self.rule(peer()?, &msg),
             "rules" => Ok(self.automation.report()),
             "power" => {
@@ -524,10 +559,12 @@ impl Node {
             "scan" => self.scan(peer()?).await,
             "visibility" => {
                 self.state.lock().unwrap().visible = msg["visible"] == true;
+                self.network_changed.notify_one();
                 Ok(Value::Null)
             }
             "permission" => {
                 let mut s = self.state.lock().unwrap();
+                ensure!(!s.offline, "Ağ durduruldu");
                 let a = s.access.get_mut(&peer()?).context("Eş yok")?;
                 match field(&msg, "kind")? {
                     "info" => a.info = msg["enabled"] == true,
@@ -639,12 +676,13 @@ impl Node {
                     .map(|(id, _)| id.to_string())
                     .collect();
                 Ok(
-                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"schedule":self.schedule.lock().unwrap().state(),"viewer":self.viewer(),"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
+                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"schedule":self.schedule.lock().unwrap().state(),"offline":s.offline,"viewer":self.viewer(),"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
                     "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"restic":recovery::available(),"relay":self.relay.is_some(),"notes":s.notifications}),
                 )
             }
             "invite" => {
                 let mut s = self.state.lock().unwrap();
+                ensure!(!s.offline, "Ağ durduruldu");
                 ensure!(
                     !self.address().ip().is_loopback() || cfg!(test),
                     "Yerel ağ yok"
@@ -712,6 +750,7 @@ impl Node {
             "share" => {
                 let id = peer()?;
                 let mut s = self.state.lock().unwrap();
+                ensure!(!s.offline, "Ağ durduruldu");
                 let access = s.access.get_mut(&id).context("Eş yok")?;
                 let edit = msg["workspace"] == true && msg["confirm"] == true;
                 let root = if edit {

@@ -112,6 +112,26 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  Future<void> toggleNetwork() async {
+    final offline = state?['offline'] != true;
+    if (offline &&
+        !await confirm(
+          'Ağı durdur?',
+          'Aktif bağlantılar, davet ve paylaşım izinleri kapatılır. Güvenilir cihazlar korunur. Yerel yedekleme devam edebilir.',
+        ))
+      return;
+    try {
+      await command('network', {'offline': offline});
+      if (offline && Platform.isAndroid)
+        await const MethodChannel(
+          'taiga/platform',
+        ).invokeMethod<void>('stopProjection');
+      await refresh();
+    } catch (e) {
+      notify(e);
+    }
+  }
+
   void notify(Object e) {
     if (mounted)
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -497,23 +517,32 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             child: SelectableText("Bu cihazın kimliği\n${s['id']}"),
           ),
         ),
-      Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          FilledButton.icon(
-            onPressed: showInvite,
-            icon: const Icon(Icons.qr_code),
-            label: const Text('QR göster'),
+      if (s['offline'])
+        ListTile(
+          title: const Text('Ağ durduruldu'),
+          trailing: FilledButton(
+            onPressed: toggleNetwork,
+            child: const Text('Bağlan'),
           ),
-          if (Platform.isAndroid)
-            OutlinedButton.icon(
-              onPressed: scan,
-              icon: const Icon(Icons.qr_code_scanner),
-              label: const Text('QR tara'),
+        )
+      else
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            FilledButton.icon(
+              onPressed: showInvite,
+              icon: const Icon(Icons.qr_code),
+              label: const Text('QR göster'),
             ),
-        ],
-      ),
+            if (Platform.isAndroid)
+              OutlinedButton.icon(
+                onPressed: scan,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('QR tara'),
+              ),
+          ],
+        ),
       const SizedBox(height: 24),
       Text('Güvenilir cihazlar', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
@@ -581,6 +610,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           appBar: AppBar(
             title: const Text('TaigaSystemCloud'),
             actions: [
+              if (state != null)
+                IconButton(
+                  tooltip: state!['offline'] ? 'Ağı başlat' : 'Ağı durdur',
+                  onPressed: toggleNetwork,
+                  icon: Icon(state!['offline'] ? Icons.wifi_off : Icons.wifi),
+                ),
               IconButton(
                 tooltip: 'Tema değiştir',
                 onPressed: widget.onTheme,

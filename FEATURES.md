@@ -10,16 +10,16 @@ Durumlar Planlandı → Geliştiriliyor → Derlendi → Otomatik test edildi �
 | Windows uygulama paketi | Geliştiriliyor | JAR var, EXE bekliyor |
 | Şifreli kimlik, yeniden başlatmada kalıcılık, güven iptali ve yabancı kimliği reddetme | Otomatik test edildi | CLI, işletim sistemi deposu bekliyor |
 | Karşılıklı tam kimlik eşleştirmesi ve iki yönlü LAN ping | Otomatik test edildi | Linux üzerinde iki süreç, fiziksel ağ ve grafik arayüz bekliyor |
-| İnternet, P2P ve relay | Planlandı | Ağ koşullarına bağlı |
+| İnternet, P2P ve relay | Geliştiriliyor | Ağ koşullarına bağlı |
 | QR davet metni, onay, yeniden kullanım reddi | Otomatik test edildi | Kamera ve ekran doğrulanmadı |
 | İmzalı keşif, yeniden bağlanma | Geliştiriliyor | İmza ve adres testi geçti, multicast ve zamanlayıcı saha testi yok |
 | Dosya aktarımı, doğrulama, kopmada devam | Otomatik test edildi | Linux loopback, 8 MiB, işlem içinde yeniden istek |
 | Salt okunur klasör listeleme, izin ve iptal | Otomatik test edildi | Linux, Windows reparse ve Android belge sağlayıcıları bekliyor |
 | Flutter, FFI, Android Keystore, Windows DPAPI | Geliştiriliyor | Kaynak var, platform doğrulaması yok |
-| Canlı ekran ve kontrol | Planlandı | Android'de onaysız yakalama platform nedeniyle kısıtlı |
-| Canlı dosya erişimi ve kişisel Cloud | Planlandı | Ayrı davranışlar |
-| Bağımsız yedek ve gerçek kurtarma | Planlandı | Format onayı yok |
-| Senkronizasyon, yönetim, otomasyon | Planlandı | ROADMAP.md |
+| Canlı ekran ve kontrol | Geliştiriliyor | Android'de onaysız yakalama platform nedeniyle kısıtlı |
+| Canlı dosya erişimi ve kişisel Cloud | Geliştiriliyor | Ayrı davranışlar |
+| Bağımsız yedek ve gerçek kurtarma | Otomatik test edildi (Linux) | Format onayı yok |
+| Senkronizasyon, yönetim, otomasyon | Geliştiriliyor | ROADMAP.md |
 
 ## 0.4 ekleri
 
@@ -42,3 +42,5 @@ Dosyalar · Alt klasör kuyruğu, paylaşımlarda arama, Windows dışa aktarma 
 Otomatik yedek · 1, 6 veya 24 saatte tekrar, yalnızca ilk başarılı işlem sonrası. Hata tekrarı durdurur. Kalıcı sistem zamanlayıcısı ve uzak sunucu testi yok.
 
 Platformlar · Runner hazırlama betiği ve iki genişlik için Flutter testi kaynakta. Gerçek Flutter şablonu ve native yerleşim denenmedi.
+
+Ağ durdurma · Linux testi geçti. Flutter düğmesi ve gerçek Wi-Fi geçişi doğrulanmadı.

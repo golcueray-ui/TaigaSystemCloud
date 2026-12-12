@@ -1,5 +1,9 @@
 # Değişiklikler
 
+## 0.4.0-dev · yayımlanmadı
+
+Kalıcı kuyruk, çalışma alanı, izinli Cloud, Restic kurtarma, tek yönlü eşitleme, özel relay seçeneği ve çevrimdışı mod. Android ekran paylaşımı ve Flutter panelleri platform testi bekliyor.
+
 ## 0.3.0-dev · yayımlanmadı
 
 - Ortak güven deposu, imzalı QR daveti, yerel keşif, yeniden bağlantı ve izin iptali.
