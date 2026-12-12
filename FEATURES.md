@@ -106,3 +106,5 @@ Telefon · Android kullanıcı onaylı SMS taslağı ve çevirici, elle seçilen
 Canlı dosyalar · Paylaşım kimliği arama ve kuyrukta korunuyor. Kök değişince eski iş yeni konumu okuyamıyor. Kimliksiz ve özetsiz eski canlı işler yeniden seçim gerektiriyor. 13 aktarım, eşitleme ve Cloud testi geçti.
 
 Android klasörleri · 128 satırlık gezinme, kimlik denetimi, tek geçici kopya, kesinti temizliği ve çakışmasız yayın eklendi. İki Rust testi geçti. Gerçek sağlayıcı bekleniyor.
+
+Taşıma · Flutter kaynak ve alt klasör seçimi, alan kontrolü, ikinci inceleme, kalıcı kuyruk ve son 20 grubun doğrulanma durumu bağlandı. 12 motor testi geçti. Android telefon izni elle teşhiste de yenilenir.

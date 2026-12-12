@@ -20,11 +20,14 @@ final tabs = [
   ('Taiga Apps', Icons.apps),
   ('Ortak pano', Icons.content_paste),
   ('Medya kontrolü', Icons.tune_rounded),
+  ('Yeni cihaza taşı', Icons.drive_file_move_outline),
 ];
 Widget tools(int i, Map state, String? peer, VoidCallback theme) {
   final List peers = state['peers'];
   final List notes = state['notes'];
   final transfer = state['transfer'];
+  if (i == 19)
+    return MigrationRoom(peers.where((p) => p['support'] != true).toList());
   if (i == 18) return MediaDeck(state);
   if (i == 17)
     return ClipRoom(peers.where((p) => p["support"] != true).toList());

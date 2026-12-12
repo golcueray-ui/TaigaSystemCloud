@@ -45,3 +45,5 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 - [ ] Bir dosyayı ve klasörünü sıraya al. Hedefte paylaşımı kapatıp aynı adlı başka bir kökü aç. Eski iş başarısız olmalı. Yeniden seçilen iş doğru içerikle tamamlanmalı. İstemciyi yeniden başlatarak tekrarla.
 
 - [ ] 4096 üstü SAF dizininde ilk ve son sayfa, geriye dönüş, silinen belge, değişen sağlayıcı sırası, çalışma alanı uyarısı ve kesinti sonrası yeniden açılışta geçici dosya temizliği.
+
+- [ ] Yeni cihazda izinli alt klasörü seç, içeriği değiştir ve inceleme reddini dene. Boş alan, kullanıcı iptali, ağ kesintisi, yeniden başlatma, uzun Türkçe ad, fiziksel boyut ve özgün dosya karşılaştırması. Aktarim-N içinde sonuçlar tamamlanmadan kaynağı silme.

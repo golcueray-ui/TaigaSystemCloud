@@ -19,6 +19,7 @@ part 'dashboard.dart';
 part 'clipboard.dart';
 part 'deck.dart';
 part 'phone.dart';
+part 'migration.dart';
 
 void main() => runApp(const TaigaApp());
 

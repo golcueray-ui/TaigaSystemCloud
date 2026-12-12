@@ -8,6 +8,7 @@ mod devices;
 mod jobs;
 mod library;
 mod media;
+mod migration;
 mod network;
 mod otp;
 mod personal;
@@ -682,12 +683,15 @@ impl Node {
         if job.is_some_and(|j| j.tree) {
             let mut dir = self.area("inbox")?;
             inbox = self.home.join("inbox");
-            for part in std::iter::once(id.to_string()).chain(
-                path.rsplit_once('/')
-                    .into_iter()
-                    .flat_map(|(p, _)| p.split('/'))
-                    .map(str::to_owned),
-            ) {
+            for part in std::iter::once(id.to_string())
+                .chain(job.and_then(|j| j.batch).map(|n| format!("Aktarim-{n}")))
+                .chain(
+                    path.rsplit_once('/')
+                        .into_iter()
+                        .flat_map(|(p, _)| p.split('/'))
+                        .map(str::to_owned),
+                )
+            {
                 files::filename(&part)?;
                 if let Err(e) = dir.create_dir(&part)
                     && e.kind() != std::io::ErrorKind::AlreadyExists
@@ -757,6 +761,12 @@ impl Node {
                     ensure!(
                         job.source != "cloudGet" || hash.to_hex() == path,
                         "Yanlış Cloud sürümü"
+                    );
+                    ensure!(
+                        job.modified
+                            .as_ref()
+                            .is_none_or(|stamp| meta["modified"] == stamp.as_str()),
+                        "Kaynak dosya incelemeden sonra değişti"
                     );
                     self.queue.pin(job.id, hash, bytes)?;
                 }
@@ -1109,17 +1119,9 @@ impl Node {
                     "Paylaşım değişti"
                 );
                 self.lease(id)?;
-                Ok(json!(
-                    self.queue.tree(
-                        id,
-                        paths
-                            .iter()
-                            .map(|p| p["path"].as_str().unwrap().to_string())
-                            .collect(),
-                        &epoch
-                    )?
-                ))
+                Ok(json!(self.queue.tree(id, &paths, &epoch, false)?.0))
             }
+            "migration" => self.migrate(peer()?, &msg).await,
             "search" => {
                 let term = field(&msg, "term")?.trim().to_lowercase();
                 ensure!(!term.is_empty(), "Arama metni gerekli");
@@ -1152,6 +1154,7 @@ impl Node {
                 )?;
                 Ok(Value::Null)
             }
+            "migrationStatus" => Ok(self.queue.migrations()),
             "jobs" => Ok(json!(self.queue.snapshot())),
             "enqueue" => {
                 let id = peer()?;
@@ -1472,6 +1475,7 @@ async fn admin_isolation() -> Result<()> {
         "localPackage",
         "phoneDraft",
         "phoneDecision",
+        "migration",
         "alertCounts",
         "profiles",
         "history",

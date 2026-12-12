@@ -110,3 +110,5 @@ Telefon · İlk testte destek rolüne geçirilecek test cihazının sahibi kurul
 Aktarım · app::jobs, app::cache, folder_and_export, media_addresses, app::sync ve app::cloud ile 13 test geçti. stale_share içinde kuyruk yeniden açıldı, paylaşım aynı adlı başka bir dosyaya yönlendirildi, yeni kökten hiçbir dosya yayımlanmadı. legacy_queue_scope eski işlerin özet ve kaynak ayrımını doğruladı. Clippy geçti.
 
 SAF · saf_publication ve edit_scope geçti. Tanıtıcıdan çok bloklu kopya, dizin aşımı, yanlış boyut, eski geçici dosya temizliği ve çakışmada koruma Linux üzerinde denendi. Clippy, Kotlin API 35 imza kontrolü, Dart sözdizimi ve JNI belge/ses eklerinin Linux üzerinde ikame Node ile tür kontrolü geçti.
+
+Taşıma · verified_migration, app::jobs, folder_and_export, admin_isolation, app::sync, app::cloud birlikte 12 test geçti. İçerik listesi değişirse onay kabul edilmez. Gelenler altındaki ayrı grup ve iki gerçek kopya kontrol edildi. Önceki filtrelerle kesişir, test sayıları toplanmamalıdır.

@@ -298,7 +298,7 @@ impl Node {
                     pending.push(file);
                 } else if name.to_lowercase().contains(needle) {
                     ensure!(results.len() < limit, "Çok fazla sonuç. Aramayı daraltın.");
-                    results.push(json!({"path":file,"bytes":item["bytes"],"epoch":epoch}));
+                    results.push(json!({"path":file,"bytes":item["bytes"],"epoch":epoch,"modified":item["modified"]}));
                 }
             }
         }

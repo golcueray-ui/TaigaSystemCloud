@@ -185,6 +185,7 @@ impl Node {
                         )
                     });
                 if let Some(a) = self.state.lock().unwrap().access.get_mut(&id) {
+                    a.can_phone = caps["phone"] == true;
                     a.can_ring = caps["ring"] == true;
                 }
                 conn.close(0u32.into(), b"ok");

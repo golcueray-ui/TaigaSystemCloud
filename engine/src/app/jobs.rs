@@ -44,6 +44,10 @@ pub(super) struct Job {
     pub stamp: Option<String>,
     #[serde(default)]
     pub tree: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub batch: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified: Option<String>,
     pub updated: u64,
     pub error: Option<String>,
 }
@@ -83,6 +87,10 @@ impl Queue {
                 "Geçersiz kaynak"
             );
             ensure!(!job.tree || job.source == "get", "Geçersiz ağaç");
+            ensure!(
+                job.batch.is_none() || job.tree && job.stamp.is_some() && job.bytes.is_some(),
+                "Eksik taşıma kaydı"
+            );
             if job.source == "get"
                 && job.stamp.is_none()
                 && job.hash.is_none()
@@ -152,26 +160,46 @@ impl Queue {
                 bytes: None,
                 stamp: epoch.map(str::to_owned),
                 tree: false,
+                batch: None,
+                modified: None,
                 updated: now(),
                 error: None,
             });
             Ok(q.seq)
         })
     }
-    pub fn tree(&self, id: EndpointId, paths: Vec<String>, epoch: &str) -> Result<usize> {
+    pub fn tree(
+        &self,
+        id: EndpointId,
+        rows: &[Value],
+        epoch: &str,
+        migration: bool,
+    ) -> Result<(usize, Option<u64>)> {
         let peer = id.to_string();
         self.edit(|q| {
+            let batch = if migration {
+                Some(q.seq.checked_add(1).context("Kuyruk dolu")?)
+            } else {
+                None
+            };
             let mut count = 0;
-            for path in paths {
+            let mut active: std::collections::HashSet<String> = q
+                .jobs
+                .iter()
+                .filter(|j| {
+                    j.peer == peer
+                        && j.tree
+                        && !matches!(j.status, Status::Done | Status::Cancelled)
+                })
+                .map(|j| j.path.clone())
+                .collect();
+            for row in rows {
+                let path = field(row, "path")?;
                 for part in path.split('/') {
                     files::filename(part)?;
                 }
-                if q.jobs.iter().any(|j| {
-                    j.peer == peer
-                        && j.tree
-                        && j.path == path
-                        && !matches!(j.status, Status::Done | Status::Cancelled)
-                }) {
+                if !active.insert(path.to_owned()) {
+                    ensure!(!migration, "Bu klasörde bekleyen aktarım var");
                     continue;
                 }
                 let name = path.rsplit('/').next().context("Dosya adı")?.to_owned();
@@ -179,20 +207,30 @@ impl Queue {
                 q.jobs.push(Job {
                     id: q.seq,
                     peer: peer.clone(),
-                    path,
+                    path: path.into(),
                     name,
                     stamp: Some(epoch.into()),
                     tree: true,
+                    batch,
+                    modified: if migration {
+                        row["modified"].as_str().map(str::to_owned)
+                    } else {
+                        None
+                    },
                     source: "get".into(),
                     status: Status::Waiting,
                     hash: None,
-                    bytes: None,
+                    bytes: if migration {
+                        Some(row["bytes"].as_u64().context("Boyut yok")?)
+                    } else {
+                        None
+                    },
                     error: None,
                     updated: now(),
                 });
                 count += 1;
             }
-            Ok(count)
+            Ok((count, batch))
         })
     }
     pub fn revoke(&self, id: EndpointId) -> Result<()> {
@@ -235,6 +273,8 @@ impl Queue {
                     name,
                     stamp: Some(stamp),
                     tree: false,
+                    batch: None,
+                    modified: None,
                     source: "mirrorGet".into(),
                     status: Status::Waiting,
                     hash: None,
@@ -279,6 +319,27 @@ impl Queue {
             .filter(|j| j.status == Status::Waiting)
             .filter_map(|j| j.peer.parse().ok())
             .collect()
+    }
+    pub fn migrations(&self) -> Value {
+        let data = self.data.lock().unwrap();
+        let mut stats = BTreeMap::new();
+        for j in data.jobs.iter().rev() {
+            let Some(batch) = j.batch else { continue };
+            if stats.len() == 20 && !stats.contains_key(&batch) {
+                break;
+            }
+            let entry = stats
+                .entry(batch)
+                .or_insert((&j.peer, 0usize, 0usize, 0usize, 0usize));
+            entry.1 += 1;
+            match j.status {
+                Status::Done => entry.2 += 1,
+                Status::Failed => entry.3 += 1,
+                Status::Cancelled => entry.4 += 1,
+                _ => {}
+            }
+        }
+        Value::Array(stats.into_iter().rev().map(|(id,(peer,total,done,failed,cancelled))|json!({"id":id,"peer":peer,"total":total,"done":done,"failed":failed,"cancelled":cancelled})).collect())
     }
     pub fn snapshot(&self) -> Vec<Job> {
         self.data.lock().unwrap().jobs.clone()

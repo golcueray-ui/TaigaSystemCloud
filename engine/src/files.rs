@@ -131,7 +131,12 @@ pub async fn provide(
         before.len() == after.len() && before.modified()? == after.modified()?,
         "Kaynak değişti"
     );
-    let meta = json!({"hash":tag.hash.to_hex(),"bytes":before.len()});
+    let modified = before
+        .modified()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .map(|t| t.as_nanos().to_string());
+    let meta = json!({"hash":tag.hash.to_hex(),"bytes":before.len(),"modified":modified});
     tx.write_all(&serde_json::to_vec(&meta)?).await?;
     tx.finish()?;
     let protocol = BlobsProtocol::new(&store, None);
