@@ -83,3 +83,5 @@ Aşama 0 ön incelemesi ve aşama 1'in yerel doğrulama dilimi yapıldı. DEPEND
 Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap. Referans cihazlar Galaxy S23 ve Windows 11 Ryzen 5 5500, RTX 3060 Ti, 16 GB, 1440p. Donanımı veya disk kapasitesini sabit varsayma. Gizlilik, ücretsiz kullanım, tek paket ve format güvenliği öncelikli.
 
 0.5 · İki özel IP arasında 256 KiB sınırlı aralık okuma testi geçti. Android yerel ve uzak fotoğraf, PDF ve medya oynatma kaynağı eklendi. Codec ve JNI doğrulanmadı.
+
+0.5 · Restic tek dosya seçimi, ayrılmış anahtar adlarının reddi ve boş alan uyarısı. Linux restore_real_file gerçek depoda geçti (tek dosya yedeği dahil), Dart sözdizimi geçti. Klasör alan tahmini ve Windows cihaz testi bekliyor.

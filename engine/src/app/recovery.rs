@@ -241,17 +241,32 @@ fn execute(bin: &Path, home: &Path, msg: &Value) -> Result<Value> {
             Ok(json!(rows))
         }
         "inspect" | "backup" => {
-            let src = folder(field(msg, "source")?)?;
+            let src = fs::canonicalize(field(msg, "source")?)?;
+            let meta = fs::metadata(&src)?;
+            ensure!(meta.is_dir() || meta.is_file(), "Dosya veya klasör seçin");
+            if meta.is_file() {
+                let name = src
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .context("Dosya adı")?;
+                ensure!(
+                    !name.eq_ignore_ascii_case(KEY)
+                        && !name.eq_ignore_ascii_case("TaigaLabs-Recovery.txt"),
+                    "Kurtarma bilgilerini ayrı saklayın"
+                );
+            }
             apart(&src, home)?;
             apart(&src, &keys)?;
             if let Some(dest) = &local {
                 apart(&src, dest)?;
             }
             let same = local.as_ref().and_then(|d| topology(&src, d));
+            let free = local.as_ref().map(fs2::available_space).transpose()?;
             if action == "inspect" {
                 return Ok(json!({"sameDisk":same,"sameKeyDisk":topology(&src,&keys),
-                "free":local.as_ref().and_then(|p|fs2::available_space(p).ok())}));
+                "free":free,"fileBytes":meta.is_file().then_some(meta.len())}));
             }
+            ensure!(free != Some(0), "Yedek deposunda boş alan yok");
             let output = repo.run(&[
                 "backup",
                 "--compression",
@@ -415,6 +430,13 @@ fn restore_real_file() -> Result<()> {
     let restored = path("single").join(path("source").strip_prefix("/")?);
     assert_eq!(fs::read_to_string(restored.join("a.txt"))?, "önce");
     assert!(!restored.join("other.txt").exists());
+    later["source"] = json!(restored.join("a.txt"));
+    later["action"] = json!("inspect");
+    assert_eq!(clean(&later)?["fileBytes"], "önce".len());
+    later["action"] = json!("backup");
+    assert_eq!(clean(&later)?["files"], 1);
+    later["source"] = json!(path("offline").join(KEY));
+    assert!(clean(&later).is_err());
     Ok(())
 }
 

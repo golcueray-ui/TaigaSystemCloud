@@ -526,6 +526,12 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
         'action': 'inspect',
       });
       if (!mounted) return;
+      final bytes = assessment['fileBytes'] as int?;
+      final free = assessment['free'] as int?;
+      final space = bytes == null ? '' : '\nDosya · ${size(bytes)}';
+      final risk = free != null && bytes != null && bytes > free
+          ? '\nBoş alan dosyadan küçük. Sıkıştırma ve tekilleştirme yeterli olmayabilir.'
+          : '';
       final warning = assessment['sameDisk'] == true
           ? 'Kaynak ile depo aynı fiziksel diskte. Disk kaybı halinde ikisi birlikte kaybolabilir.'
           : assessment['sameDisk'] == null
@@ -535,7 +541,7 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
         context,
         'Yedekleme ön kontrolü',
         Text(
-          "$warning\nAnahtar · ${assessment['sameKeyDisk'] == true ? 'Kaynakla aynı diskte!' : 'Ayrı çevrimdışı kopyayı kontrol edin.'}\nDepoda boş alan · ${size(assessment['free'])}",
+          "$warning\nAnahtar · ${assessment['sameKeyDisk'] == true ? 'Kaynakla aynı diskte!' : 'Ayrı çevrimdışı kopyayı kontrol edin.'}\nDepoda boş alan · ${size(free)}$space$risk",
         ),
         accept: 'Yedek al',
       ))
@@ -548,7 +554,7 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
           context,
           'Otomatik yedekleme',
           Text(
-            "Bu oturum boyunca her $hours saatte aynı klasörü yedekle. Anahtar klasörünün erişilebilir olması gerekir. Ayrı bir çevrimdışı kopya saklayın.\n${fields['source']} → ${fields['repository']}",
+            "Bu oturum boyunca her $hours saatte aynı kaynağı yedekle. Anahtar klasörünün erişilebilir olması gerekir. Ayrı bir çevrimdışı kopya saklayın.\n${fields['source']} → ${fields['repository']}",
           ),
           accept: 'Şimdi başlat',
         ))
@@ -657,6 +663,19 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
         ],
       ),
       folder('source', '3 · Kaynak'),
+      TextButton.icon(
+        icon: const Icon(Icons.insert_drive_file_outlined),
+        label: const Text('Tek dosya seç'),
+        onPressed: busy
+            ? null
+            : () => run(() async {
+                final files = await FilePicker.pickFiles();
+                if (files.isEmpty || !mounted) return;
+                final path = files.single.path;
+                if (path == null) throw StateError('Dosya okunamıyor');
+                setState(() => fields['source'] = path);
+              }),
+      ),
       Wrap(
         children: [
           for (final s in suggested)
