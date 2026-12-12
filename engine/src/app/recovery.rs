@@ -22,6 +22,37 @@ fn apart(a: &Path, b: &Path) -> Result<()> {
     );
     Ok(())
 }
+fn planned_bytes(output: &[u8]) -> Result<u64> {
+    for line in output
+        .split(|b| *b == b'\n')
+        .rev()
+        .filter(|line| !line.is_empty())
+    {
+        let row: Value = serde_json::from_slice(line)?;
+        if row["message_type"] == "summary" {
+            return row["total_bytes"].as_u64().context("Kurtarma boyutu yok");
+        }
+    }
+    bail!("Kurtarma ön kontrolü eksik")
+}
+
+fn check_space(bytes: u64, free: u64) -> Result<()> {
+    ensure!(
+        free > 0 && bytes <= free,
+        "Kurtarma için yetersiz alan. Gerekli en az {bytes} bayt, boş {free} bayt"
+    );
+    Ok(())
+}
+
+#[test]
+fn restore_space() {
+    assert!(planned_bytes(br#"{"message_type":"summary"}"#).is_err());
+    assert!(planned_bytes(br#"{"message_type":"status","total_bytes":4}"#).is_err());
+    assert!(check_space(10, 9).is_err());
+    assert!(check_space(0, 0).is_err());
+    assert!(check_space(10, 11).is_ok());
+}
+
 fn issue(dir: &Path) -> Result<()> {
     let mut random = Zeroizing::new([0; 32]);
     OsRng
@@ -318,6 +349,15 @@ fn execute(bin: &Path, home: &Path, msg: &Value) -> Result<Value> {
                 node_path(path)?;
                 args.extend(["--include", path]);
             }
+            let mut plan = args.clone();
+            plan[2] = "--dry-run";
+            let output = repo.run(&plan)?;
+            let bytes = planned_bytes(&output)?;
+            check_space(bytes, fs2::available_space(&dest)?)?;
+            ensure!(
+                fs::read_dir(&dest)?.next().is_none(),
+                "Hedef ön kontrolden sonra değişti"
+            );
             repo.run(&args)?;
             if let Some(path) = msg["include"].as_str() {
                 let mut current = dest.clone();

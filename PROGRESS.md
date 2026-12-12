@@ -93,3 +93,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.5 · Otomasyon sayfasında elle onaylı Wake-on-LAN, özel IPv4 ağı ve 10 saniye sınırı. Paket ve hatalı adres testi geçti. Yayın gönderilmedi, fiziksel uyanma doğrulanmadı. Uzaktan güç komutu açılmadı.
 
 0.5 · Kare boyutuna göre JPEG kalitesi, gecikmeye bağlı izleme aralığı, geniş görünüm ve hata halinde giriş sıfırlama kaynakta. viewer_scope Türkçe metin ve giriş iptali dahil geçti. Kotlin API 35 izole kontrolü ve Dart sözdizimi geçti. Windows C++ ve gerçek paylaşım bekliyor. Üst sınır 2 kare/sn.
+
+0.5 · Restic restore --dry-run ile seçili veri boyutunu hedefin boş alanıyla karşılaştırır. Eksik özette durur ve yazmadan önce hedefi yeniden denetler. restore_space ve gerçek restore_real_file geçti. Depolama yarışı ve dosya sistemi ek yükü nedeniyle garanti vermez.
