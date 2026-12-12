@@ -88,3 +88,5 @@ Windows video · WGC pencere ve monitör seçimi, FFmpeg SDK koşullu kodlama ve
 codec_over_iroh ve scripts/test-codec.py geçti. İki yönde başlık ve sekizer kare aynı baytlarla ulaştı, çözülen test görüntülerinin piksel ve boyut kontrolü geçti. Gerçek zamanlı performans ölçülmedi.
 
 Ortak pano · NectarLink OTP modülü, cihaz anahtarıyla şifrelenen yerel geçmiş, tek kullanımlık 60 saniyelik paylaşım ve Flutter sayfası eklendi. 11 hedefli Rust testi, Clippy ve Dart sözdizimi geçti. Sistem panosu cihaz bekliyor.
+
+PhoneBox · Windows oturum karıştırıcısı, Android medya denetimi, 12 adımlı yerel koşullu profil ve hedefte tek kullanımlık medya onayı eklendi. macro_flow, one_time_media, admin_isolation, Clippy, geçici Kotlin ve Dart kontrolleri geçti. Fiziksel sonuç bekleniyor.

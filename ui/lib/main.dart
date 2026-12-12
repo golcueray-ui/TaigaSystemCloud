@@ -17,6 +17,7 @@ part 'screen.dart';
 part 'phase.dart';
 part 'dashboard.dart';
 part 'clipboard.dart';
+part 'deck.dart';
 
 void main() => runApp(const TaigaApp());
 
@@ -90,6 +91,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   int page = 0;
   DateTime lastPower = DateTime.fromMillisecondsSinceEpoch(0);
   int? networkId;
+  String? lastMedia;
   Timer? timer;
   final invite = ValueNotifier<String?>(null);
 
@@ -206,6 +208,24 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           error = null;
         });
         if (timer == null && foreground) configurePolling();
+        final request = next['media'];
+        if (foreground &&
+            request != null &&
+            request['nonce'] != lastMedia &&
+            page != 18) {
+          lastMedia = request['nonce'];
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Medya isteği · ${short(request["peer"])}'),
+              action: SnackBarAction(
+                label: 'İncele',
+                onPressed: () {
+                  if (mounted) setState(() => page = 18);
+                },
+              ),
+            ),
+          );
+        }
         if (next['pending'] != null) invite.value = next['pending'];
       }
     } catch (e) {
@@ -464,6 +484,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     "web": "Onay bekleyen HTTPS indirme isteği gönderme",
     'mirror': 'Çalışma alanından eşitleme',
     'notes': 'İleti alımı',
+    'media': 'Onay gerektiren medya istekleri',
     'ring': 'Uygulama öndeyken 12 saniyeye kadar çaldırma',
     'info': 'Sistem ve disk bilgisi paylaşımı',
     'cloud': 'Tüm Cloud sürümlerini okuma ve yükleme',

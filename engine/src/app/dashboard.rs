@@ -5,8 +5,19 @@ use super::*;
 use std::collections::BTreeSet;
 
 const CARDS: &[&str] = &[
-    "peers", "space", "memory", "cpu", "battery", "wifi", "transfer", "files", "apps", "backup",
-    "video", "audio",
+    "peers",
+    "space",
+    "memory",
+    "cpu",
+    "battery",
+    "wifi",
+    "transfer",
+    "files",
+    "apps",
+    "backup",
+    "video",
+    "audio",
+    "clipboard",
 ];
 
 fn columns(w: f64, h: f64) -> usize {
@@ -24,7 +35,7 @@ fn pack(keys: &[String], cols: usize) -> Value {
     for key in keys {
         let width = match key.as_str() {
             "transfer" => 12,
-            "files" | "apps" | "backup" | "video" | "audio" => 3,
+            "files" | "apps" | "backup" | "video" | "audio" | "clipboard" => 3,
             _ => 6,
         };
         let w = width.min(cols);

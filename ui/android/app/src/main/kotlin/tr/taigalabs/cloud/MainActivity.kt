@@ -207,6 +207,26 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
                 return@setMethodCallHandler
             }
+            if (call.method == "mediaKey" || call.method == "mediaMuted") {
+                val audio = getSystemService(android.media.AudioManager::class.java)
+                if (!hasWindowFocus() || !started || audio == null) {
+                    result.error("media", "Ses denetimi kullanılamıyor", null)
+                } else if (call.method == "mediaMuted") {
+                    result.success(audio.isStreamMute(android.media.AudioManager.STREAM_MUSIC))
+                } else result.success(runCatching {
+                    val key = when (call.argument<String>("action")) {
+                        "play" -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY
+                        "pause" -> android.view.KeyEvent.KEYCODE_MEDIA_PAUSE
+                        "next" -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
+                        "previous" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                        else -> error("Geçersiz medya tuşu")
+                    }
+                    for (op in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+                        audio.dispatchMediaKeyEvent(android.view.KeyEvent(op,key))
+                    }
+                }.isSuccess)
+                return@setMethodCallHandler
+            }
             if (call.method == "mediaVolume") {
                 result.success(runCatching {
                     check(hasWindowFocus() && started)

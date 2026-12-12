@@ -3,6 +3,7 @@ mod catalog;
 mod clipboard;
 mod cloud;
 mod dashboard;
+mod deck;
 mod devices;
 mod jobs;
 mod library;
@@ -67,6 +68,7 @@ struct Access {
     web: bool,
     clip: Option<(Instant, zeroize::Zeroizing<String>)>,
     catalog: Option<(Instant, Value)>,
+    media: bool,
     notes: bool,
     ring: bool,
     can_ring: bool,
@@ -91,6 +93,7 @@ impl Default for Access {
             web: false,
             clip: None,
             catalog: None,
+            media: false,
             notes: false,
             ring: false,
             can_ring: false,
@@ -111,6 +114,7 @@ struct State {
     standby: bool,
     visible: bool,
     offline: bool,
+    media_pending: Option<deck::Request>,
     notifications: Vec<Value>,
     ringing: Option<devices::Ring>,
     last_wake: Option<Instant>,
@@ -238,6 +242,7 @@ impl Node {
                 standby: false,
                 visible: true,
                 offline: false,
+                media_pending: None,
                 notifications: vec![],
                 ringing: None,
                 last_wake: None,
@@ -331,7 +336,7 @@ impl Node {
         let class = match op {
             "ping" | "info" => Some(Read),
             "note" => Some(Write),
-            "clip" | "apps" | "webOffer" | "ring" => Some(Sensitive),
+            "mediaRequest" | "clip" | "apps" | "webOffer" | "ring" => Some(Sensitive),
             _ => None,
         };
         if let Some(bucket) = class {
@@ -421,6 +426,8 @@ impl Node {
                 self.metrics()
             } else if op == "ring" {
                 self.ring(id).await?
+            } else if op == "mediaRequest" {
+                self.request_media(id, &req)?
             } else if op == "clip" {
                 self.take_clip(id)?
             } else if op == "apps" {
@@ -784,6 +791,9 @@ impl Node {
                     tokio::task::spawn_blocking(recovery::programs).await??
                 ))
             }
+            "profiles" => self.profiles(&msg),
+            "decideMedia" => self.decide_media(&msg),
+            "mediaRequest" => Ok(self.trusted(peer()?, msg, WAIT).await?.1),
             "offerClip" => self.offer_clip(peer()?, &msg),
             "clip" => self.request_clip(peer()?).await,
             "history" => self.history(&msg),
@@ -855,6 +865,7 @@ impl Node {
                 if !s.visible {
                     s.pending = None;
                     s.gate = Gate::default();
+                    s.media_pending = None;
                     s.ringing = None;
                     for access in s.access.values_mut() {
                         access.catalog = None;
@@ -932,13 +943,18 @@ impl Node {
                             a.lease = CancellationToken::new();
                         }
                     }
+                    "media" => a.media = enabled,
                     "notes" => a.notes = msg["enabled"] == true,
                     _ => bail!("Yetki tanımsız"),
                 }
                 if kind == "ring" && !enabled {
                     s.ringing.take_if(|r| r.id == id);
                 }
+                if kind == "media" && !enabled {
+                    s.media_pending.take_if(|r| r.id == id);
+                }
                 let label = match kind {
+                    "media" => "Medya",
                     "cloud" => "Cloud",
                     "delegate" => "Kopya gönderme",
                     "web" => "İndirme",
@@ -1088,7 +1104,8 @@ impl Node {
                     a.catalog
                         .take_if(|(at, _)| at.elapsed() >= Duration::from_secs(90));
                 }
-                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"support":s.session.support(*id),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"route":a.route,"last":a.last_time,"info":a.info,"mirror":a.mirror,"ring":a.ring,"canRing":a.can_ring,"web":a.web,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
+                let media = s.media_prompt();
+                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"support":s.session.support(*id),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"route":a.route,"last":a.last_time,"info":a.info,"mirror":a.mirror,"ring":a.ring,"canRing":a.can_ring,"web":a.web,"media":a.media,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
                 let nearby: Vec<_> = s
                     .hints
                     .iter()
@@ -1097,7 +1114,7 @@ impl Node {
                     .collect();
                 Ok(
                     json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"updateKey":update::configured(),"standby":s.standby,"version":concat!(env!("CARGO_PKG_VERSION"),"-dev"),"offline":s.offline,"viewer":self.viewer(),"needsPower":need_power,"transfer":s.transfer,
-                    "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"ring":s.ringing.as_ref().filter(|r|s.visible&&!r.answer.is_closed()&&s.access.get(&r.id).is_some_and(|a|a.ring)).map(|r|r.id.to_string()),"restic":self.restic_present,"relay":self.relay.is_some(),"notes":s.notifications}),
+                    "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"ring":s.ringing.as_ref().filter(|r|s.visible&&!r.answer.is_closed()&&s.access.get(&r.id).is_some_and(|a|a.ring)).map(|r|r.id.to_string()),"restic":self.restic_present,"relay":self.relay.is_some(),"media":media,"notes":s.notifications}),
                 )
             }
             "invite" => {
@@ -1356,6 +1373,8 @@ async fn admin_isolation() -> Result<()> {
         "input",
         "apps",
         "clip",
+        "mediaRequest",
+        "profiles",
         "history",
         "download",
         "vault",

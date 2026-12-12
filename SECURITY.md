@@ -93,3 +93,7 @@ Monitör paylaşımı tüm masaüstünü ve bildirimleri gösterebilir. Tek penc
 Pano kendiliğinden okunmaz. İzin bir eş için, en çok 1024 bayt düz metin ve tek alımla 60 saniye geçerlidir. Bekleyen izin gizlenince veya erişim kaldırılınca temizlenir. Gönderenin önizleme ve alıcının sistem panosuna yazma onayı ayrıdır. OTP filtresi olasılıksaldır. Parola veya kişisel veri göndermeyin. İşletim sistemi panosu uygulama dışındadır.
 
 Yalnız elle kaydedilen geçmiş yerel clips-v1.enc içindedir. Cihazın korunan anahtarından BLAKE3 derive_key ile ayrı bağlamda anahtar elde edilir. RustCrypto XChaCha20-Poly1305 her atomik kayıt için rastgele 24 bayt nonce kullanır. Cihaz anahtarını kaybederseniz geçmiş açılamaz. Eski geçerli dosyayı geri koymaya karşı koruma yoktur. Yedi gün saklama, sabitlenenler hariç ilk sonraki erişimde uygulanır. Toplam 50 kayıt sınırı vardır. Silme fiziksel diskte güvenli yok etme garantisi sağlamaz.
+
+### Medya
+
+Uzak eylem yalnız altı medya isteğinden biri olabilir. Hedefte önce medya izni, sonra 30 saniye içinde yerel kullanıcı onayı gerekir. Rastgele onay kimliği yalnız hedefe verilir ve bir kez tüketilir. Gizlenme, rol değişikliği ve yetki kaldırma bekleyen onayı iptal eder. Uzak isteğin alındığı bilgisi yürütme sonucu değildir. Pano, mikrofon, karıştırıcı, profil düzenleme ve çalıştırma uzaktan çağrılamaz. Mikrofon düğmesi Windows varsayılan kayıt aygıtının sessiz durumunu yerel onayla değiştirir, ses yakalamaz.

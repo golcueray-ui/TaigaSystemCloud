@@ -17,6 +17,7 @@ using std::max;
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
+#include "taiga_audio.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -399,7 +400,26 @@ void RegisterTaigaCapture(flutter::BinaryMessenger* messenger, HWND owner) {
                                       &flutter::StandardMethodCodec::GetInstance());
   channel.SetMethodCallHandler([owner](const auto& call, auto result) {
     try {
-      if (call.method_name() == "videoAvailable") {
+      if (call.method_name()=="audioMixer" || call.method_name()=="audioSet" ||
+          call.method_name()=="mediaVolume" || call.method_name()=="mediaMuted" ||
+          call.method_name()=="mediaKey") {
+        if (GetForegroundWindow()!=owner) {result->Error("focus","Pencere önde olmalı");return;}
+        if (call.method_name()=="audioMixer") { result->Success(taiga_audio::mixer());return; }
+        if (call.method_name()=="mediaMuted") {
+          BOOL muted{};
+          check_hresult(taiga_audio::master()->GetMute(&muted));
+          result->Success(Value(bool(muted)));return;
+        }
+        if (!call.arguments()) {result->Error("media","Eksik işlem");return;}
+        const auto& args=std::get<flutter::EncodableMap>(*call.arguments());
+        if (call.method_name()=="audioSet") result->Success(taiga_audio::mixer(&args));
+        else if (call.method_name()=="mediaVolume")
+          result->Success(Value(taiga_audio::step(std::get<int32_t>(args.at(Value("direction"))))));
+        else {
+          auto action=std::get<std::string>(args.at(Value("action")));
+          taiga_audio::media(action,std::move(result));
+        }
+      } else if (call.method_name() == "videoAvailable") {
 #ifdef TAIGA_FFMPEG
         result->Success(Value(true));
 #else
@@ -418,6 +438,6 @@ void RegisterTaigaCapture(flutter::BinaryMessenger* messenger, HWND owner) {
         result->Success(Value(start(owner, std::get<std::string>(args.at(Value("peer"))),
                                     std::get<bool>(args.at(Value("pointer"))),args)));
       } else result->NotImplemented();
-    } catch (...) { result->Error("capture", "Pencere paylaşılamadı"); }
+    } catch (...) { if (result) result->Error("native", "Windows işlemi gerçekleştirilemedi"); }
   });
 }

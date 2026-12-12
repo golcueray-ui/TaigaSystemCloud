@@ -17,6 +17,8 @@ class _HomeGridState extends State<HomeGrid> with Operations<HomeGrid> {
     'backup': 5,
     'video': 12,
     'apps': 16,
+    'audio': 18,
+    'clipboard': 17,
   };
   final labels = {
     'peers': 'Cihazlar',
@@ -30,7 +32,8 @@ class _HomeGridState extends State<HomeGrid> with Operations<HomeGrid> {
     'apps': 'Uygulamalar',
     'backup': 'Yedek',
     'video': 'Ekran',
-    if (Platform.isAndroid) 'audio': 'Medya sesi',
+    'audio': 'Medya',
+    'clipboard': 'Ortak pano',
   };
   static const icons = {
     'peers': Icons.devices,
@@ -45,6 +48,7 @@ class _HomeGridState extends State<HomeGrid> with Operations<HomeGrid> {
     'backup': Icons.restore,
     'video': Icons.screen_share_outlined,
     'audio': Icons.volume_up,
+    'clipboard': Icons.content_paste,
   };
   Map grid = {};
   Size? viewport;
@@ -109,6 +113,19 @@ class _HomeGridState extends State<HomeGrid> with Operations<HomeGrid> {
                           'apps',
                           'backup',
                           'video',
+                        ],
+                      ),
+                    ),
+                    ActionChip(
+                      label: const Text('Medya'),
+                      onPressed: () => update(
+                        () => keys = [
+                          'audio',
+                          'video',
+                          'clipboard',
+                          'files',
+                          'peers',
+                          'transfer',
                         ],
                       ),
                     ),
