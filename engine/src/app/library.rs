@@ -264,6 +264,7 @@ impl Node {
         let mut results = Vec::new();
         let mut visited = 0;
         let local = self.area("workspace")?;
+        let mut epoch = Value::Null;
         while let Some(folder) = pending.pop() {
             visited += 1;
             ensure!(
@@ -271,9 +272,16 @@ impl Node {
                 "Tarama çok geniş. Alt klasör seçin."
             );
             let rows = if let Some(id) = id {
-                self.trusted(id, json!({"op":"list","path":folder}), WAIT)
-                    .await?
-                    .1
+                let (_, mut page) = self
+                    .trusted(id, json!({"op":"browse","path":folder,"epoch":epoch}), WAIT)
+                    .await?;
+                ensure!(
+                    field(&page, "epoch")?.len() == 32
+                        && (epoch.is_null() || page["epoch"] == epoch),
+                    "Paylaşım değişti"
+                );
+                epoch = page["epoch"].take();
+                page["rows"].take()
             } else {
                 files::list(&local, &folder)?
             };
@@ -290,7 +298,7 @@ impl Node {
                     pending.push(file);
                 } else if name.to_lowercase().contains(needle) {
                     ensure!(results.len() < limit, "Çok fazla sonuç. Aramayı daraltın.");
-                    results.push(json!({"path":file,"bytes":item["bytes"]}));
+                    results.push(json!({"path":file,"bytes":item["bytes"],"epoch":epoch}));
                 }
             }
         }

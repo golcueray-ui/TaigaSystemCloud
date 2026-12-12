@@ -106,3 +106,5 @@ video_input_scope iki yerel Iroh ucunda görüntülü oturum içinde Türkçe me
 Taiga Apps · app::catalog ve admin_isolation, beş test geçti. Kimlik ve argüman sınırları, uzak ve sahte yönetici, parola, onay ve yeniden kullanım denendi. WinGet veya kurulum çalıştırılmadı.
 
 Telefon · İlk testte destek rolüne geçirilecek test cihazının sahibi kurulmamıştı. Test verisine sahip kurulumu eklenince phone_control ve admin_isolation geçti. İki Iroh ucu, varsayılan ret, seçili sayacın başlıksız teslimi, sahte kimlik, iptal, tekrar, arka plan ve destek ayrımı sınandı. Clippy, API 35 Kotlin imza kontrolü ve Dart sözdizimi geçti. Gerçek Android izni, arama ve mesaj gönderimi denenmedi.
+
+Aktarım · app::jobs, app::cache, folder_and_export, media_addresses, app::sync ve app::cloud ile 13 test geçti. stale_share içinde kuyruk yeniden açıldı, paylaşım aynı adlı başka bir dosyaya yönlendirildi, yeni kökten hiçbir dosya yayımlanmadı. legacy_queue_scope eski işlerin özet ve kaynak ayrımını doğruladı. Clippy geçti.

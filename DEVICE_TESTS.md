@@ -41,3 +41,5 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 
 - [ ] Telefon taslağında geçersiz, kısa ve çoklu alıcı, süre, ekran kilidi, destek, yetki iptali, paylaşım sırasında engel ve Android seçim ekranı. Testte arama başlatma veya SMS gönderme.
 - [ ] Bildirim erişimi reddi/iptali, iş profili, kilit, gizli içerik, SMS, banka, filtreler ve kullanıcı seçimlerini doğrula. Android dinleyicisi tek okuma sonrası ayrılmalı. Boşta bağlantı ve metin aktarımı olmamalı.
+
+- [ ] Bir dosyayı ve klasörünü sıraya al. Hedefte paylaşımı kapatıp aynı adlı başka bir kökü aç. Eski iş başarısız olmalı. Yeniden seçilen iş doğru içerikle tamamlanmalı. İstemciyi yeniden başlatarak tekrarla.

@@ -488,8 +488,13 @@ impl Node {
                     .and_then(|a| a.root.clone().map(|r| (r, a.share_epoch.clone())))
                     .context("Paylaşım izni yok")?;
                 let path = field(&req, "path")?;
+                if !req["epoch"].is_null() && op != "getBound" {
+                    ensure!(req["epoch"] == epoch, "Paylaşım değişti, listeyi yenileyin");
+                }
                 match op {
                     "list" => root.list(path)?,
+                    "epoch" => json!(epoch),
+                    "getBound" if req["epoch"] != epoch => json!({"changed":true}),
                     "browse" => {
                         let can_edit = self
                             .state
@@ -498,7 +503,7 @@ impl Node {
                             .access
                             .get(&id)
                             .is_some_and(|a| a.edit);
-                        json!({"rows":root.list(path)?,"editable":can_edit})
+                        json!({"rows":root.list(path)?,"editable":can_edit,"epoch":epoch})
                     }
                     "edit" => self.remote_edit(id, &req)?,
                     "range" => {
@@ -509,7 +514,7 @@ impl Node {
                         root.check(path)?;
                         library::preview(&root.dir, path)?
                     }
-                    "get" => {
+                    "get" | "getBound" => {
                         root.check(path)?;
                         return files::provide(&root.dir, path, &self.home, conn.clone(), tx).await;
                     }
@@ -631,6 +636,24 @@ impl Node {
         }
     }
 
+    async fn share_id(&self, id: EndpointId, req: &Value) -> Result<String> {
+        let value = if let Some(epoch) = req["epoch"].as_str() {
+            epoch.to_owned()
+        } else {
+            let (_, result) = self
+                .trusted(id, json!({"op":"epoch","path":""}), WAIT)
+                .await?;
+            result
+                .as_str()
+                .context("Paylaşan uygulamayı güncelleyin")?
+                .to_owned()
+        };
+        ensure!(
+            value.len() == 32 && value.bytes().all(|b| b.is_ascii_hexdigit()),
+            "Paylaşım kimliği geçersiz"
+        );
+        Ok(value)
+    }
     async fn download(&self, id: EndpointId, path: &str) -> Result<Value> {
         self.fetch_job(id, path, None).await
     }
@@ -710,11 +733,20 @@ impl Node {
                 let response = self
                     .trusted(
                         id,
-                        json!({"op":job.map_or("get",|j|j.source.as_str()),"path":path}),
+                        match job {
+                            Some(j) if j.source == "get" && j.stamp.is_some() => {
+                                json!({"op":"getBound","path":path,"epoch":j.stamp})
+                            }
+                            _ => json!({"op":job.map_or("get",|j|j.source.as_str()),"path":path}),
+                        },
                         Duration::from_secs(600),
                     )
                     .await;
                 let Ok((conn, meta)) = response else { continue };
+                ensure!(
+                    meta["changed"] != true,
+                    "Paylaşım değişti. İşi iptal edip dosyayı yeniden seçin."
+                );
                 let hash: Hash = field(&meta, "hash")?.parse()?;
                 let bytes = meta["bytes"].as_u64().context("Boyut yok")?;
                 ensure!(
@@ -1002,6 +1034,8 @@ impl Node {
                     s.media_pending.take_if(|r| r.id == id);
                 }
                 let label = match kind {
+                    "phone" => "Telefon taslağı",
+                    "alerts" => "Bildirim özeti",
                     "media" => "Medya",
                     "cloud" => "Cloud",
                     "delegate" => "Kopya gönderme",
@@ -1068,7 +1102,12 @@ impl Node {
             "suggested" => Ok(recovery::suggested()),
             "tree" => {
                 let id = peer()?;
+                let epoch = self.share_id(id, &msg).await?;
                 let paths = self.walk(Some(id), field(&msg, "path")?, "", 4096).await?;
+                ensure!(
+                    paths.iter().all(|p| p["epoch"] == epoch),
+                    "Paylaşım değişti"
+                );
                 self.lease(id)?;
                 Ok(json!(
                     self.queue.tree(
@@ -1076,7 +1115,8 @@ impl Node {
                         paths
                             .iter()
                             .map(|p| p["path"].as_str().unwrap().to_string())
-                            .collect()
+                            .collect(),
+                        &epoch
                     )?
                 ))
             }
@@ -1120,6 +1160,11 @@ impl Node {
                 let name = msg["name"]
                     .as_str()
                     .unwrap_or_else(|| path.rsplit('/').next().unwrap_or_default());
+                let epoch = if msg["cloud"] == true {
+                    None
+                } else {
+                    Some(self.share_id(id, &msg).await?)
+                };
                 Ok(json!(self.queue.add(
                     id,
                     path,
@@ -1128,7 +1173,8 @@ impl Node {
                     } else {
                         "get"
                     },
-                    name
+                    name,
+                    epoch.as_deref()
                 )?))
             }
             "pause" | "resume" | "cancel" => {

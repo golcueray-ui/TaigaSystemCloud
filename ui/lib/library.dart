@@ -136,11 +136,15 @@ class _ExplorerState extends State<Explorer> {
   Widget build(BuildContext context) {
     final id = widget.peers.any((p) => p['id'] == peer) ? peer : null;
     final panels = [
-      DragTarget<(String, String)>(
+      DragTarget<(String, String, String)>(
         onAcceptWithDetails: (d) async {
           final messenger = ScaffoldMessenger.of(context);
           try {
-            await command('enqueue', {'peer': d.data.$1, 'path': d.data.$2});
+            await command('enqueue', {
+              'peer': d.data.$1,
+              'path': d.data.$2,
+              'epoch': d.data.$3,
+            });
             messenger.showSnackBar(
               const SnackBar(content: Text('Gelenler için kuyruğa eklendi')),
             );
@@ -217,6 +221,7 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
   List rows = [];
   final marked = <String>{};
   bool editable = false;
+  String? epoch;
   bool get remote => widget.peer != null;
   String join(String n) => path.isEmpty ? n : '$path/$n';
   @override
@@ -238,6 +243,7 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
     {
       'area': area == 'trash' ? 'workspace' : area,
       'action': action,
+      if (remote && action != 'browse') 'epoch': epoch,
       'path': file,
       'peer': widget.peer,
       ...extra,
@@ -316,13 +322,15 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
     marked.clear();
     rows = [];
     editable = false;
+    epoch = null;
     if (remote) {
       try {
         final result = await request('browse', path);
         if (mounted)
           setState(() {
             rows = result['rows'];
-            editable = result['editable'] == true;
+            epoch = result['epoch'] as String?;
+            editable = epoch != null && result['editable'] == true;
           });
         return;
       } catch (_) {
@@ -345,7 +353,12 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
     await load();
   });
   Future<void> queue(String file, [String? name]) async {
-    await command('enqueue', {'peer': widget.peer, 'path': file, 'name': name});
+    await command('enqueue', {
+      'peer': widget.peer,
+      'path': file,
+      'name': name,
+      'epoch': epoch,
+    });
   }
 
   Stream<Uint8List> chunks(String path) async* {
@@ -466,7 +479,11 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
         accept: 'Kuyruğa ekle',
       ))
         return;
-      final n = await command('tree', {'peer': widget.peer, 'path': file});
+      final n = await command('tree', {
+        'peer': widget.peer,
+        'path': file,
+        'epoch': epoch,
+      });
       message('$n dosya eklendi');
       return;
     }
@@ -511,6 +528,7 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
           'peer': widget.peer,
           'area': area,
           'action': 'range',
+          if (remote) 'epoch': epoch,
           'offset': 0,
           'count': 0,
         };
@@ -780,9 +798,9 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                             ],
                           ),
                   );
-                  if (remote && !folder && Platform.isWindows)
-                    return Draggable<(String, String)>(
-                      data: (widget.peer!, file),
+                  if (remote && !folder && Platform.isWindows && epoch != null)
+                    return Draggable<(String, String, String)>(
+                      data: (widget.peer!, file, epoch!),
                       feedback: Material(child: Chip(label: Text(name))),
                       child: tile,
                     );
@@ -842,6 +860,7 @@ class _FindState extends State<FindFiles> with Operations<FindFiles> {
         await command('enqueue', {
           'peer': row['peer'],
           'path': row['path'],
+          'epoch': row['epoch'],
           'name': name,
         });
         message('Kuyruğa eklendi');

@@ -44,7 +44,7 @@ async fn cache_retains_resumable_jobs() -> Result<()> {
     let queue = Arc::new(jobs::Queue::open(tmp.path())?);
     let store = open(path.clone(), queue.clone(), Duration::from_secs(3600)).await?;
     let peer = iroh::SecretKey::generate().public();
-    let job = queue.add(peer, "keep", "get", "keep")?;
+    let job = queue.add(peer, "keep", "get", "keep", Some("epoch"))?;
     queue.update(job, |j| {
         j.status = jobs::Status::Running;
         Ok(())
@@ -97,7 +97,7 @@ async fn reopen_partial_blob() -> Result<()> {
     let hash = field(&meta, "hash")?.parse::<Hash>()?;
     let size = bytes.len() as u64;
     let queue = Arc::new(jobs::Queue::open(dir)?);
-    let job = queue.add(a.id, "video", "get", "video")?;
+    let job = queue.add(a.id, "video", "get", "video", Some("epoch"))?;
     queue.update(job, |j| {
         j.status = jobs::Status::Running;
         Ok(())

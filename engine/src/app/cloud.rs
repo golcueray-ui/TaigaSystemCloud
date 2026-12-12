@@ -396,7 +396,7 @@ mod tests {
         assert_eq!(remote["analysis"]["logical"], 3);
         assert!(remote["items"][0].get("owner").is_none());
         let hash = one["hash"].as_str().unwrap();
-        let job_id = a.queue.add(b.id, hash, "cloudGet", "old.txt")?;
+        let job_id = a.queue.add(b.id, hash, "cloudGet", "old.txt", None)?;
         a.queue.wake.notify_one();
         timeout(Duration::from_secs(8), async {
             while !a

@@ -83,6 +83,15 @@ impl Queue {
                 "Geçersiz kaynak"
             );
             ensure!(!job.tree || job.source == "get", "Geçersiz ağaç");
+            if job.source == "get"
+                && job.stamp.is_none()
+                && job.hash.is_none()
+                && !matches!(job.status, Status::Done | Status::Cancelled)
+            {
+                // Legacy metadata cannot prove which root the user selected.
+                job.status = Status::Cancelled;
+                job.error = Some("Eski paylaşım doğrulanamıyor. Dosyayı yeniden seçin.".into());
+            }
             if job.status == Status::Running {
                 job.status = Status::Waiting;
             }
@@ -104,12 +113,23 @@ impl Queue {
         self.wake.notify_one();
         Ok(result)
     }
-    pub fn add(&self, peer: EndpointId, path: &str, source: &str, name: &str) -> Result<u64> {
+    pub fn add(
+        &self,
+        peer: EndpointId,
+        path: &str,
+        source: &str,
+        name: &str,
+        epoch: Option<&str>,
+    ) -> Result<u64> {
         files::filename(name)?;
         for p in path.split('/') {
             files::filename(p)?;
         }
         ensure!(matches!(source, "get" | "cloudGet"), "Kaynak türü");
+        ensure!(
+            (source == "get") == epoch.is_some(),
+            "Paylaşım kimliği gerekli"
+        );
         self.edit(|q| {
             let peer = peer.to_string();
             ensure!(
@@ -130,7 +150,7 @@ impl Queue {
                 status: Status::Waiting,
                 hash: None,
                 bytes: None,
-                stamp: None,
+                stamp: epoch.map(str::to_owned),
                 tree: false,
                 updated: now(),
                 error: None,
@@ -138,7 +158,7 @@ impl Queue {
             Ok(q.seq)
         })
     }
-    pub fn tree(&self, id: EndpointId, paths: Vec<String>) -> Result<usize> {
+    pub fn tree(&self, id: EndpointId, paths: Vec<String>, epoch: &str) -> Result<usize> {
         let peer = id.to_string();
         self.edit(|q| {
             let mut count = 0;
@@ -161,7 +181,7 @@ impl Queue {
                     peer: peer.clone(),
                     path,
                     name,
-                    stamp: None,
+                    stamp: Some(epoch.into()),
                     tree: true,
                     source: "get".into(),
                     status: Status::Waiting,
@@ -398,7 +418,13 @@ mod tests {
     fn durable_pause_and_pin() -> Result<()> {
         let tmp = tempfile::tempdir()?;
         let q = Queue::open(tmp.path())?;
-        let id = q.add(iroh::SecretKey::generate().public(), "x/a", "get", "a")?;
+        let id = q.add(
+            iroh::SecretKey::generate().public(),
+            "x/a",
+            "get",
+            "a",
+            Some("epoch"),
+        )?;
         q.update(id, |j| {
             j.status = Status::Running;
             Ok(())
@@ -436,8 +462,9 @@ async fn foreground_queue_boundary() -> Result<()> {
     }
     b.command(json!({"op":"share","peer":a.id.to_string(),"path":root}))
         .await?;
+    let epoch = b.state.lock().unwrap().access[&a.id].share_epoch.clone();
     // No path initially. Hold the first transfer in the fetch/retry phase.
-    a.queue.add(b.id, "first", "get", "first")?;
+    a.queue.add(b.id, "first", "get", "first", Some(&epoch))?;
     timeout(Duration::from_secs(3), async {
         while a.state.lock().unwrap().transfer.is_null() {
             sleep(Duration::from_millis(10)).await;
@@ -446,7 +473,7 @@ async fn foreground_queue_boundary() -> Result<()> {
     .await?;
     a.command(json!({"op":"visibility","visible":false}))
         .await?;
-    a.queue.add(b.id, "second", "get", "second")?;
+    a.queue.add(b.id, "second", "get", "second", Some(&epoch))?;
     a.hint(b.id, b.address());
     for i in 0..2 {
         timeout(Duration::from_secs(8), async {
@@ -470,5 +497,81 @@ async fn foreground_queue_boundary() -> Result<()> {
         n.endpoint().close().await;
         n.store.shutdown().await?;
     }
+    Ok(())
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stale_share() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let a = super::tests::device(dir.path().join("client")).await?;
+    let b = super::tests::device(dir.path().join("host")).await?;
+    a.remember(b.id)?;
+    b.remember(a.id)?;
+    a.hint(b.id, b.address());
+    let share = |name: &str| {
+        b.command(json!({"op":"share","peer":a.id.to_string(),"path":dir.path().join(name)}))
+    };
+    for name in ["first", "second"] {
+        fs::create_dir(dir.path().join(name))?;
+        fs::write(dir.path().join(name).join("same.txt"), name)?;
+    }
+    share("first").await?;
+    let old = a
+        .command(json!({"op":"browse","peer":b.id.to_string(),"path":""}))
+        .await?;
+    a.command(json!({"op":"visibility","visible":false}))
+        .await?;
+    a.command(
+        json!({"op":"enqueue","peer":b.id.to_string(),"path":"same.txt","epoch":old["epoch"]}),
+    )
+    .await?;
+    let job = Queue::open(&a.home)?.snapshot().remove(0);
+    assert_eq!(job.stamp, old["epoch"].as_str().map(str::to_owned));
+    share("second").await?;
+    let error = a.fetch_job(b.id, &job.path, Some(&job)).await.unwrap_err();
+    assert!(error.to_string().contains("Paylaşım değişti"));
+    assert!(
+        !a.home
+            .join("inbox")
+            .join(b.id.to_string())
+            .join("same.txt")
+            .exists()
+    );
+    assert!(
+        a.command(json!({"op":"tree","peer":b.id.to_string(),"path":"","epoch":old["epoch"]}))
+            .await
+            .is_err()
+    );
+    for n in [a, b] {
+        n.endpoint().close().await;
+        n.store.shutdown().await?;
+    }
+    Ok(())
+}
+
+#[test]
+fn legacy_queue_scope() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let queue = Queue::open(dir.path())?;
+    let peer = iroh::SecretKey::generate().public();
+    let first = queue.add(peer, "a", "get", "a", Some("old"))?;
+    let pinned = queue.add(peer, "b", "get", "b", Some("old"))?;
+    queue.add(peer, "c", "cloudGet", "c", None)?;
+    queue.update(first, |j| {
+        j.stamp = None;
+        Ok(())
+    })?;
+    queue.update(pinned, |j| {
+        j.stamp = None;
+        j.hash = Some(Hash::new("b").to_hex());
+        j.bytes = Some(1);
+        Ok(())
+    })?;
+    let queue = Queue::open(dir.path())?;
+    let rows = queue.snapshot();
+    assert_eq!(rows[0].status, Status::Cancelled);
+    assert_eq!(rows[1].status, Status::Waiting);
+    assert_eq!(rows[2].status, Status::Waiting);
     Ok(())
 }
