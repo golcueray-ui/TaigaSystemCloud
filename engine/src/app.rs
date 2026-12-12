@@ -47,6 +47,7 @@ struct Access {
     lease: CancellationToken,
     root: Option<Arc<files::Share>>,
     edit: bool,
+    retry: network::Retry,
     last_seen: Option<Instant>,
     last_time: Option<u64>,
     latency: Option<u64>,
@@ -65,6 +66,7 @@ impl Default for Access {
             lease: CancellationToken::new(),
             root: None,
             edit: false,
+            retry: Default::default(),
             last_seen: None,
             last_time: None,
             latency: None,
@@ -97,6 +99,7 @@ pub struct Node {
     pub id: EndpointId,
     link: std::sync::RwLock<network::Link>,
     rebind: tokio::sync::Mutex<()>,
+    probe: tokio::sync::Notify,
     network_changed: tokio::sync::Notify,
     relay: Option<iroh::RelayUrl>,
     state: Mutex<State>,
@@ -165,6 +168,7 @@ impl Node {
             id: session.id(),
             link: std::sync::RwLock::new(link),
             rebind: Default::default(),
+            probe: Default::default(),
             network_changed: Default::default(),
             relay,
             home: home.clone(),
@@ -232,6 +236,7 @@ impl Node {
         if !state.offline
             && let Some(a) = state.access.get_mut(&id)
         {
+            a.retry = Default::default();
             a.last_seen = Some(Instant::now());
             a.last_time = Some(jobs::now());
             a.route = sample.map(|v| v.0);
@@ -442,7 +447,11 @@ impl Node {
                 let s = self.state.lock().unwrap();
                 s.access
                     .keys()
-                    .filter(|id| self.relay.is_some() || s.hints.contains_key(*id))
+                    .filter(|id| {
+                        !s.offline
+                            && s.access[*id].retry.ready(Instant::now())
+                            && (self.relay.is_some() || s.hints.contains_key(*id))
+                    })
                     .copied()
                     .collect()
             };
@@ -451,17 +460,33 @@ impl Node {
                 .for_each_concurrent(4, |id| {
                     let node = self.clone();
                     async move {
+                        let start = Instant::now();
                         if let Ok((conn, caps)) = node.trusted(id, json!({"op":"ping"}), WAIT).await
                         {
                             if let Some(a) = node.state.lock().unwrap().access.get_mut(&id) {
                                 a.can_ring = caps["ring"] == true;
                             }
                             conn.close(0u32.into(), b"ok");
+                        } else {
+                            let mut s = node.state.lock().unwrap();
+                            if !s.offline
+                                && let Some(a) = s.access.get_mut(&id)
+                                && a.last_seen.is_none_or(|t| t < start)
+                            {
+                                a.retry.failed(Instant::now());
+                            }
                         }
                     }
                 })
                 .await;
-            sleep(Duration::from_secs(15)).await;
+            tokio::select! {
+                _=sleep(Duration::from_secs(15))=>{},
+                _=self.probe.notified()=> {
+                    for a in self.state.lock().unwrap().access.values_mut() {
+                        a.retry = Default::default();
+                    }
+                }
+            }
         }
     }
 
@@ -634,6 +659,7 @@ impl Node {
                 let endpoint = self.endpoint();
                 if !endpoint.is_closed() {
                     endpoint.network_change().await;
+                    self.probe.notify_one();
                 }
                 Ok(Value::Null)
             }

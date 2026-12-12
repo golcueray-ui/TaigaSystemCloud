@@ -91,6 +91,7 @@ impl Node {
                     s.hints.clear();
                 }
                 self.endpoint().network_change().await;
+                self.probe.notify_one();
             } else if ip != *self.address().ip() || self.endpoint().is_closed() {
                 let key = self.state.lock().unwrap().session.key().clone();
                 if let Ok(link) = Link::open(key, ip, self.relay.clone()).await {
@@ -109,6 +110,7 @@ impl Node {
                         }
                     }
                     tokio::spawn(self.clone().accept(self.endpoint()));
+                    self.probe.notify_one();
                     old.endpoint.close().await;
                 }
             }
@@ -223,4 +225,33 @@ async fn observe_path() -> Result<()> {
         node.store.shutdown().await?;
     }
     Ok(())
+}
+
+// Applies only to automatic probes. Never replay a mutating request on timeout.
+#[derive(Default)]
+pub(super) struct Retry {
+    failures: u8,
+    until: Option<Instant>,
+}
+impl Retry {
+    pub(super) fn ready(&self, now: Instant) -> bool {
+        self.until.is_none_or(|t| now >= t)
+    }
+    pub(super) fn failed(&mut self, now: Instant) {
+        self.until = Some(now + Duration::from_secs(15 << self.failures));
+        self.failures = (self.failures + 1).min(3);
+    }
+}
+
+#[test]
+fn bounded_backoff() {
+    let mut retry = Retry::default();
+    let mut now = Instant::now();
+    for seconds in [15, 30, 60, 120, 120] {
+        assert!(retry.ready(now));
+        retry.failed(now);
+        now += Duration::from_secs(seconds);
+        assert!(!retry.ready(now - Duration::from_millis(1)));
+    }
+    assert!(retry.ready(now));
 }
