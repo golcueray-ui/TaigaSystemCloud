@@ -14,6 +14,7 @@ class _ScreenRoomState extends State<ScreenRoom>
   String? peer, watching;
   int fps = 30, resolution = 720;
   bool hevc = false, monitor = false;
+  bool sound = false, listen = false;
   bool videoAvailable = Platform.isAndroid;
 
   Future<void> checkVideo() async {
@@ -268,7 +269,24 @@ class _ScreenRoomState extends State<ScreenRoom>
           accept: 'Sistem onayına git',
         ))
       return;
+    final withSound = video && sound;
+    if (withSound &&
+        (!mounted ||
+            !await details(
+              context,
+              'Sistem sesi de paylaşılsın mı?',
+              Text(
+                Platform.isWindows
+                    ? 'Varsayılan çıkıştaki tüm uygulamalar ve özel konuşmalar duyulabilir. Seçili pencereyle sınırlanmaz. Mikrofon açılmaz.'
+                    : 'Android 10+ üzerinde kayıt izni ve ekran onayı gerekir. Diğer uygulamaların izin verdiği medya sesleri de duyulabilir. Mikrofon açılmaz.',
+              ),
+              accept: 'Ses paylaşımına izin ver',
+            )))
+      return;
+    if (!mounted) return;
+    setState(() => sound = false);
     final ok = await channel.invokeMethod<bool>('project', {
+      'sound': withSound,
       'peer': target,
       'pointer': pointer,
       'fps': video ? fps : 0,
@@ -407,12 +425,38 @@ class _ScreenRoomState extends State<ScreenRoom>
                           ),
                         ],
                       ),
+                      SwitchListTile(
+                        title: const Text('Paylaşırken sistem sesini ekle'),
+                        subtitle: const Text(
+                          'Yalnız bu paylaşım için · Mono PCM yaklaşık 768 kbit/sn ek veri',
+                        ),
+                        value: sound,
+                        onChanged: busy
+                            ? null
+                            : (v) => setState(() => sound = v),
+                      ),
+                      SwitchListTile(
+                        title: const Text(
+                          'İzlerken karşı cihazın sesini oynat',
+                        ),
+                        subtitle: const Text(
+                          'Karşı tarafta ayrı ses onayı gerekir. Yankı için kulaklık kullanın.',
+                        ),
+                        value: listen,
+                        onChanged: busy
+                            ? null
+                            : (v) => setState(() => listen = v),
+                      ),
                       Wrap(
                         spacing: 12,
                         children: [
                           FilledButton(
                             onPressed: busy ? null : () => share(false, true),
-                            child: const Text('Yalnız video paylaş'),
+                            child: Text(
+                              sound
+                                  ? 'Video ve ses paylaş'
+                                  : 'Yalnız video paylaş',
+                            ),
                           ),
                           if (!monitor)
                             OutlinedButton(
@@ -429,7 +473,7 @@ class _ScreenRoomState extends State<ScreenRoom>
                                 : () => run(() async {
                                     if (await channel.invokeMethod<bool>(
                                           'viewVideo',
-                                          {'peer': peer},
+                                          {'peer': peer, 'listen': listen},
                                         ) !=
                                         true)
                                       throw StateError('İzleyici açılamadı');

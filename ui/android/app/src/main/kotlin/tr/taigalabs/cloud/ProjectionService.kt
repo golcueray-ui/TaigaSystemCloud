@@ -24,6 +24,10 @@ class ProjectionService : Service() {
     private var lastViewer = 0L
     private var lastFeedback = 0L
     private var encoder: VideoEncoder? = null
+    private external fun soundBegin(peer: String): Long
+    private external fun soundPcm(serial: Long, bytes: ByteArray?): Boolean
+    private var serial = 0L
+    private var playback: PlaybackSound? = null
     private external fun end()
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
@@ -50,6 +54,24 @@ class ProjectionService : Service() {
                     getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false) {
                     finishSharing()
                     return
+                }
+                if (Build.VERSION.SDK_INT >= 29 && serial != 0L) {
+                    if (status > 0 && soundPcm(serial, null)) {
+                        if (playback?.active() != true) {
+                            val key = serial
+                            playback = PlaybackSound(requireNotNull(projection), { bytes -> soundPcm(key, bytes) }, {
+                                main.post {
+                                    if (granted && key == serial) {
+                                        android.widget.Toast.makeText(this@ProjectionService,"Medya sesi açılamadı",android.widget.Toast.LENGTH_LONG).show()
+                                        finishSharing()
+                                    }
+                                }
+                            }).also { capture -> capture.start() }
+                        }
+                    } else {
+                        playback?.close()
+                        playback = null
+                    }
                 }
                 it.update(status)
             }
@@ -87,6 +109,9 @@ class ProjectionService : Service() {
         }
         if (projection != null) return START_NOT_STICKY
         runCatching {
+            val sound = intent.getBooleanExtra("sound", false)
+            if (sound) check(Build.VERSION.SDK_INT >= 29 && intent.getIntExtra("fps",0) != 0 &&
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
             pointer = intent.getBooleanExtra("pointer", false)
             val peer = requireNotNull(intent.getStringExtra("peer"))
             @Suppress("DEPRECATION")
@@ -104,7 +129,7 @@ class ProjectionService : Service() {
             @Suppress("DEPRECATION")
             val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channel) else Notification.Builder(this)
             val notification = builder.setContentTitle(if (pointer) "TaigaSystemCloud · Dokunma izni açık" else "TaigaSystemCloud · Ekran paylaşılıyor")
-                .setContentText("İzleyen " + peer.take(12) + "… · En fazla 5 dakika")
+                .setContentText("İzleyen " + peer.take(12) + "… · En fazla 5 dakika" + if (sound) " · Medya sesi açık" else "")
                 .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true)
                 .addAction(Notification.Action.Builder(null, "Durdur", stop).build()).build()
             if (Build.VERSION.SDK_INT >= 29) {
@@ -116,6 +141,10 @@ class ProjectionService : Service() {
             token.registerCallback(callback, main)
             check(begin(peer, pointer))
             granted = true
+            if (sound) {
+                serial = soundBegin(peer)
+                check(serial != 0L)
+            }
             val metrics = android.util.DisplayMetrics()
             @Suppress("DEPRECATION")
             getSystemService(android.view.WindowManager::class.java)!!.defaultDisplay.getRealMetrics(metrics)
@@ -197,6 +226,10 @@ class ProjectionService : Service() {
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
         if (granted) end()
+        granted = false
+        serial = 0L
+        playback?.close()
+        playback = null
         projection?.unregisterCallback(callback)
         display?.release()
         encoder?.close()

@@ -11,6 +11,8 @@ struct Cast {
     ticket: Option<(Instant, String)>,
     pending: Option<(Instant, Value)>,
     video: Option<video::Feed>,
+    sound: Option<u64>,
+    audio: Option<tokio::sync::mpsc::Sender<Vec<u8>>>,
     stream: std::sync::Weak<()>,
     frame: Option<(Instant, Vec<u8>)>,
 }
@@ -24,6 +26,7 @@ impl Screen {
         &self,
         id: EndpointId,
         stream: &Arc<()>,
+        audio: Option<tokio::sync::mpsc::Sender<Vec<u8>>>,
     ) -> Result<video::Subscription> {
         let mut lock = self.0.lock().unwrap();
         let c = lock
@@ -34,6 +37,7 @@ impl Screen {
         c.ticket = None;
         c.pending = None;
         c.stream = Arc::downgrade(stream);
+        c.audio = audio.filter(|_| c.sound.is_some());
         Ok((header, rx, c.stop.clone(), c.until))
     }
 }
@@ -110,6 +114,8 @@ impl Node {
             ticket: None,
             pending: None,
             video: None,
+            sound: None,
+            audio: None,
             stream: Default::default(),
             frame: None,
         });
@@ -142,6 +148,43 @@ impl Node {
             .as_ref()
             .filter(|c| c.live())
             .map(|s| s.id.to_string())
+    }
+    // Local only. A late OS callback must not enter a different cast.
+    #[cfg(any(test, windows, target_os = "android"))]
+    pub(crate) fn allow_audio(&self, id: EndpointId) -> Result<u64> {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let mut state = self.screen.0.lock().unwrap();
+        let c = state
+            .as_mut()
+            .filter(|c| c.live() && c.id == id && c.frame.is_none() && c.video.is_none())
+            .context("Ses oturumu yok")?;
+        let serial = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        c.sound = Some(serial);
+        Ok(serial)
+    }
+    #[cfg(any(test, windows, target_os = "android"))]
+    pub(crate) fn system_audio(&self, serial: u64, pcm: &[u8]) -> bool {
+        let state = self.screen.0.lock().unwrap();
+        let Some(c) = state
+            .as_ref()
+            .filter(|c| c.live() && c.sound == Some(serial))
+        else {
+            return false;
+        };
+        let Some(tx) = c.audio.as_ref().filter(|tx| !tx.is_closed()) else {
+            return false;
+        };
+        if pcm.is_empty() {
+            return true;
+        }
+        if pcm.len() != video::SAMPLES {
+            return false;
+        }
+        // Real-time callbacks never block on the network.
+        if tx.capacity() > 0 {
+            let _ = tx.try_send(pcm.to_vec());
+        }
+        true
     }
     // Only the local capture adapter can opt in. A peer cannot upgrade a view.
     #[cfg(any(target_os = "android", windows, test))]

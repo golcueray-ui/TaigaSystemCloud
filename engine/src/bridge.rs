@@ -337,6 +337,75 @@ mod desktop_capture {
         .is_ok_and(|v| v.is_some()) as u8
     }
     /// # Safety
+    /// The locally approved id is exactly 64 readable bytes.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn taiga_sound_begin(peer: *const u8) -> u64 {
+        std::panic::catch_unwind(|| -> Option<u64> {
+            if peer.is_null() {
+                return None;
+            }
+            let id = std::str::from_utf8(unsafe { std::slice::from_raw_parts(peer, 64) })
+                .ok()?
+                .parse()
+                .ok()?;
+            NODE.get()?.allow_audio(id).ok()
+        })
+        .ok()
+        .flatten()
+        .unwrap_or(0)
+    }
+    /// # Safety
+    /// Null probes for a subscriber. Otherwise pcm points to 960 bytes.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn taiga_sound_pcm(serial: u64, pcm: *const u8) -> u8 {
+        std::panic::catch_unwind(|| {
+            let data = if pcm.is_null() {
+                &[][..]
+            } else {
+                unsafe { std::slice::from_raw_parts(pcm, 960) }
+            };
+            NODE.get().is_some_and(|n| n.system_audio(serial, data))
+        })
+        .unwrap_or(false) as u8
+    }
+    thread_local! {
+        static CONVERTER:std::cell::RefCell<Option<(u64,crate::app::sound_mix::Converter)>>=const{std::cell::RefCell::new(None)};
+    }
+    /// # Safety
+    /// A null buffer starts a converter on this capture thread. Otherwise
+    /// bytes points to len readable bytes in the negotiated device format.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn taiga_sound_mix(
+        serial: u64,
+        kind: u32,
+        channels: u32,
+        hz: u32,
+        bytes: *const u8,
+        len: usize,
+    ) -> u8 {
+        std::panic::catch_unwind(|| {
+            CONVERTER.with(|slot| {
+                let mut context = slot.borrow_mut();
+                if bytes.is_null() {
+                    *context = crate::app::sound_mix::Converter::new(kind, channels as usize, hz)
+                        .map(|c| (serial, c));
+                    return context.is_some();
+                }
+                if len > 1_536_000 {
+                    return false;
+                }
+                let Some((current, mix)) = context.as_mut() else {
+                    return false;
+                };
+                *current == serial
+                    && mix.feed(unsafe { std::slice::from_raw_parts(bytes, len) }, |p| {
+                        NODE.get().is_some_and(|n| n.system_audio(serial, p))
+                    })
+            })
+        })
+        .unwrap_or(false) as u8
+    }
+    /// # Safety
     /// The local capture worker owns the complete packet for this call.
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn taiga_video_packet(data: *const u8, len: usize) -> u8 {
@@ -362,8 +431,9 @@ mod desktop_capture {
     /// thread only, cannot retain the packet, and must remain valid until return.
     /// A null packet checks whether the local viewing window is still open.
     #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn taiga_video_receive(
+    pub unsafe extern "C" fn taiga_av_receive(
         peer: *const u8,
+        audio: u8,
         render: extern "C" fn(*const u8, usize) -> u8,
     ) -> u8 {
         std::panic::catch_unwind(|| -> Result<()> {
@@ -372,7 +442,7 @@ mod desktop_capture {
                 std::str::from_utf8(unsafe { std::slice::from_raw_parts(peer, 64) })?.parse()?;
             let node = NODE.get().context("Oturum yok")?;
             RUNTIME.get().context("Motor yok")?.block_on(async {
-                let video = node.receive_video(id, |packet| {
+                let video = node.receive_video(id, audio != 0, |packet| {
                     ensure!(render(packet.as_ptr(), packet.len()) == 1, "İzleme durdu");
                     Ok(())
                 });
@@ -490,6 +560,7 @@ pub extern "system" fn Java_tr_taigalabs_cloud_VideoViewer_receive(
     mut env: jni::JNIEnv,
     viewer: jni::objects::JObject,
     peer: jni::objects::JString,
+    audio: jni::sys::jboolean,
 ) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
         let id = String::from(env.get_string(&peer)?).parse()?;
@@ -497,7 +568,7 @@ pub extern "system" fn Java_tr_taigalabs_cloud_VideoViewer_receive(
         RUNTIME
             .get()
             .context("Motor yok")?
-            .block_on(node.receive_video(id, |packet| {
+            .block_on(node.receive_video(id, audio != 0, |packet| {
                 let array = env.auto_local(jni::objects::JObject::from(
                     env.byte_array_from_slice(packet)?,
                 ));
@@ -592,4 +663,38 @@ mod documents {
         }))
         .is_ok_and(|r| r.is_ok()) as u8
     }
+}
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_soundBegin(
+    mut env: jni::JNIEnv,
+    _: jni::objects::JObject,
+    peer: jni::objects::JString,
+) -> jni::sys::jlong {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<u64> {
+        let id = String::from(env.get_string(&peer)?).parse()?;
+        NODE.get().context("Kapalı")?.allow_audio(id)
+    }))
+    .ok()
+    .and_then(Result::ok)
+    .unwrap_or(0) as i64
+}
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_soundPcm(
+    env: jni::JNIEnv,
+    _: jni::objects::JObject,
+    serial: jni::sys::jlong,
+    pcm: jni::objects::JByteArray,
+) -> jni::sys::jboolean {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<bool> {
+        let node = NODE.get().context("Kapalı")?;
+        if pcm.is_null() {
+            return Ok(node.system_audio(serial as u64, &[]));
+        }
+        ensure!(env.get_array_length(&pcm)? == 960, "Ses boyutu");
+        Ok(node.system_audio(serial as u64, &env.convert_byte_array(pcm)?))
+    }))
+    .is_ok_and(|r| matches!(r, Ok(true))) as u8
 }

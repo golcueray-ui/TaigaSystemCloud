@@ -98,3 +98,7 @@ video_input_scope iki yerel Iroh ucunda görüntülü oturum içinde Türkçe me
 ## Kasa belge köprüsü
 
 `app::personal` altındaki vault_stream ve vault_documents Linux üzerinde geçti. Türkçe ad, blok sınırı, kısmi blok, yanlış parola, kesik son blok, dolu hedef, farklı bilet, tekrar, iptal, süre ve bire bir geri okuma denendi. Clippy (app, lib ve tests, -D warnings) geçti. JNI belge modülü Linux üzerinde jni 0.21.1 ve eş imzalı geçici Node ile tür kontrolünden geçti. Kotlin kaynakları Android API 35 ve Flutter metot imzası ikameleriyle kontrol edildi. Dart biçimleyicisi phase ve operations kaynaklarını kabul etti. Gerçek Flutter, JNI bağlantısı ve SAF doğrulanmadı.
+
+## Canlı oturum · sistem sesi
+
+`cargo test --offline --locked --features app --lib -- app::sound_mix app::video app::playback` 25 geçti. Tether tampon politikası, kanal dönüşümü, örnekleme ve sınırlar, iki uçlu Iroh ses izni, eski üretici numarasının reddi, video ve tek kullanımlık giriş sınandı. Filtrede atlanan codec_over_iroh ayrıca scripts/test-codec.py üzerinden geçti. Linux FFmpeg yazılım yolunda AVC 8/8 ve HEVC 8/8. Flutter runner kopyalama testi, Clippy, screen.dart sözdizimi ve API 35 Kotlin tür kontrolü geçti. Kotlin denetiminde Flutter sınıflarının metot imzaları taklit edildi. Windows C++, Android bağlama, donanımsal kodlama ve ses çıkışı doğrulanmadı.

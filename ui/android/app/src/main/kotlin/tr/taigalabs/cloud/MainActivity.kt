@@ -40,6 +40,7 @@ class MainActivity : FlutterActivity() {
     private var fps = 0
     private var limit = 720
     private var hevc = false
+    private var sound = false
     private var pointer = false
     private var pendingViewer: String? = null
     private var pendingResult: MethodChannel.Result? = null
@@ -62,7 +63,7 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, names, results)
         if (code == 4651 && pendingViewer != null) {
-            if (results.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) consent()
+            if (results.isNotEmpty() && results.all { it == android.content.pm.PackageManager.PERMISSION_GRANTED }) consent()
             else finishConsent(false)
         }
     }
@@ -83,7 +84,7 @@ class MainActivity : FlutterActivity() {
         if (status != RESULT_OK || data == null) { finishConsent(false); return }
         val intent = Intent(this, ProjectionService::class.java)
             .putExtra("fps", fps).putExtra("limit", limit).putExtra("hevc", hevc)
-            .putExtra("pointer", pointer).putExtra("peer", pendingViewer).putExtra("consent", data)
+            .putExtra("sound", sound).putExtra("pointer", pointer).putExtra("peer", pendingViewer).putExtra("consent", data)
         finishConsent(runCatching {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
         }.isSuccess)
@@ -188,7 +189,7 @@ class MainActivity : FlutterActivity() {
                     check(started && hasWindowFocus() && !isDestroyed)
                     viewer?.close()
                     val input = MethodChannel(engine.dartExecutor.binaryMessenger, "taiga/video-input")
-                    viewer = VideoViewer(this, requireNotNull(call.argument<String>("peer"))) { event ->
+                    viewer = VideoViewer(this, requireNotNull(call.argument<String>("peer")), call.argument<Boolean>("listen") == true) { event ->
                         input.invokeMethod("input",event)
                     }
                     viewer!!.show()
@@ -210,9 +211,17 @@ class MainActivity : FlutterActivity() {
                 }
                 pendingViewer = call.argument<String>("peer")
                 pendingResult = result
-                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4651)
+                sound = fps != 0 && call.argument<Boolean>("sound") == true
+                if (sound && Build.VERSION.SDK_INT < 29) {
+                    finishConsent(false)
+                    return@setMethodCallHandler
+                }
+                val required = mutableListOf<String>()
+                if (Build.VERSION.SDK_INT >= 33) required.add(android.Manifest.permission.POST_NOTIFICATIONS)
+                if (sound) required.add(android.Manifest.permission.RECORD_AUDIO)
+                val missing = required.filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+                if (missing.isNotEmpty()) {
+                    requestPermissions(missing.toTypedArray(), 4651)
                 } else consent()
                 return@setMethodCallHandler
             }

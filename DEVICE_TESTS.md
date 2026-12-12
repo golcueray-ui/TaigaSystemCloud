@@ -28,3 +28,11 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 - [ ] Aynı depoyu Windows ve Android üzerinden aç. 100 üstü kayıtta arama, ileri/geri, eşzamanlı yükleme, filtre, iptal, boş alan ve Cloud yetkisini geri almayı doğrula.
 
 - [ ] Galaxy S23 üzerinde kasa → Windows → Android dönüşü. Boş, çok bloklu, Türkçe adlı belge, yanlış parola, bozuk son blok, boş alanın bitmesi, iki seçicinin iptali, 120 saniye, süreç kapanması ve salt akış sunan sağlayıcı. Kaynağı ve olası kısmi açık hedefi kontrol et. Kalıcı URI izni veya okunabilir uygulama önbelleği kalmamalı.
+
+### 8333fda sonrası cihaz kabulü
+
+- [ ] Windows → Android, Android → Windows, aynı platformlar. 720/1080/1440, 30/60 seçimi, H.264/H.265 ve desteklenmeyen kodek, pencere/monitör, hareketsiz masaüstü, döndürme, kilit, paylaşımı durdurma, bağlantı kaybı. Gerçek encoder/decoder adını, kare hızı, gecikme, CPU, GPU, pil ve kuyrukları ölç. TCP/QUIC relay koşullarını ayrı kaydet.
+- [ ] Sistem sesi iki uçta kapalı, tek taraflı ve karşılıklı açık. WASAPI varsayılan aygıtı, 44.1/48 kHz, kulaklık değişimi, medya yakalamayı reddeden Android uygulaması ve izin iptali. Mikrofon açılmamalı. Gecikme, kayıp, yankı, yeniden bağlanma ve kapatınca kaynakları ölç.
+- [ ] Denetim kapalıyken giriş reddi, süresi geçmiş bilet, öndeki Edit alanına Türkçe, parola alanı reddi, Android dokunma ve erişilebilirlik kapatma. Monitör yalnız görüntüleme.
+- [ ] PhoneBox oturum kimliği değişince yanlış uygulama etkilenmemeli. Mikrofon sessize alma, koşullu profil, Android oynatıcı ve uzak onayın 30 saniye içinde geri alınması.
+- [ ] İki yönde pano, OTP engeli, geçmiş kapalı varsayılan, silme, şifreli geçmişin yeniden açılması, arka planda ve destek rolünde paylaşım reddi.

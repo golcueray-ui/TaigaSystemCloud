@@ -64,3 +64,9 @@ MIT 2c455b7d5cbb70f9d54258d0053ba67972e00178 revizyonundaki [AudioControl.cs](ht
 ### Android kasa ve Cloud
 
 Yeni motor alınmadı. VaultDocuments.kt, engine/src/bridge.rs ve app/personal.rs mevcut RustCrypto Argon2id ve XChaCha20-Poly1305 STREAM biçimini sistem SAF tanıtıcılarıyla kullanıyor. Cloud sorguları app/cloud.rs içinde mevcut Iroh oturumundan geçiyor. Tekilleştirme ve kasa çıktı denetimi mevcut BLAKE3 ile yapılıyor. Üç Cloud, iki kasa testi geçti. Android çalışma zamanı doğrulanmadı.
+
+### Tether Audio · sistem sesi
+
+Tether 25415d8cb631ff7a2d19ef0443e6493428f34681, MIT. [playback/policy.rs](https://github.com/nchapman/tether/blob/25415d8cb631ff7a2d19ef0443e6493428f34681/crates/tether-audio/src/playback/policy.rs) ve altı testi engine/src/app/playback.rs içine alındı. [capture/windows.rs](https://github.com/nchapman/tether/blob/25415d8cb631ff7a2d19ef0443e6493428f34681/crates/tether-audio/src/capture/windows.rs) içindeki örnek çözme, kanal karıştırma, doğrusal örnekleme ve ilgili testler sound_mix.rs içine taşındı. Mono çıkışa çok kanallı karışım ve sabit paketleme eklendi. WASAPI döngüsü ve biçim kontrolü taiga_sound.h içinde C++ ile uyarlandı. Opus derlemesi ve cpal alınmadı. Android AudioPlaybackCapture ve AudioTrack sistem API'leri kullanılıyor. scrcpy 3d624f8 içindeki AudioPlaybackCapture.java özel AudioPolicy çağrıları ve kabuk izinleri nedeniyle kullanılmadı. NectarLink Android NotificationReader.kt, AppDial.kt ve desktop/app/src/win/audio.rs GPL-3.0-or-later olduğundan kopyalanmadı.
+
+video.rs aynı Iroh oturumunda QUIC datagramı kullanır. İki uçlu ses izni ve 21 tampon/dönüşüm testi geçti. Fiziksel kaynak, çıkış ve gerçek zamanlama doğrulanmadı.

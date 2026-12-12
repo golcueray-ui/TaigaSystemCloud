@@ -1,7 +1,7 @@
 // Included by the WGC adapter, only when an external shared FFmpeg SDK is selected.
 namespace {
 using VideoRender = uint8_t (*)(const uint8_t*,size_t);
-using ReceiveVideo = uint8_t (*)(const char*,VideoRender);
+using ReceiveVideo = uint8_t (*)(const char*,uint8_t,VideoRender);
 std::unique_ptr<flutter::MethodChannel<Value>> video_input;
 struct VideoWindow {
   HWND edit{},submit{};
@@ -34,6 +34,7 @@ struct VideoWindow {
   HWND window{};
   std::atomic<bool> closed{false}, ended{false};
   std::thread reader;
+  std::unique_ptr<Speaker> sound;
   std::mutex lock;
   std::unique_ptr<taiga::Decoder> decoder;
   taiga::Bytes pixels;
@@ -45,6 +46,12 @@ struct VideoWindow {
     if (!self || self->closed) return 0;
     if (!bytes) return 1;
     try {
+      if(bytes[0]==4) {
+        if(len!=965) return 0;
+        if(!self->sound) self->sound=std::make_unique<Speaker>();
+        self->sound->write(bytes+5);
+        return 1;
+      }
       if(bytes[0]==3) {
         if(len!=26) return 0;
         static constexpr char hex[]="0123456789abcdef";
@@ -144,19 +151,20 @@ struct VideoWindow {
     }
     return DefSubclassProc(w,msg,a,b);
   }
-  bool open(HWND owner,const std::string& peer) {
+  bool open(HWND owner,const std::string& peer,bool listen) {
     if (peer.size()!=64) return false;
     destination=peer;
-    const auto receive=entry<ReceiveVideo>("taiga_video_receive");
+    const auto receive=entry<ReceiveVideo>("taiga_av_receive");
     window=CreateWindowExW(0,L"STATIC",(L"TaigaLabs · Video · "+std::wstring(peer.begin(),peer.begin()+12)+L" · Esc ile kapat").c_str(),
         WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN|SS_NOTIFY,CW_USEDEFAULT,CW_USEDEFAULT,960,600,owner,nullptr,GetModuleHandleW(nullptr),nullptr);
     if (!window || !SetWindowSubclass(window,proc,1,reinterpret_cast<DWORD_PTR>(this)) ||
         !SetTimer(window,1,250,nullptr)) return false;
     ShowWindow(window,SW_SHOW);
     decoder=std::make_unique<taiga::Decoder>();
-    reader=std::thread([this,peer,receive]{
+    reader=std::thread([this,peer,receive,listen]{
       active=this;
-      receive(peer.data(),consume);
+      receive(peer.data(),listen?1:0,consume);
+      sound.reset();
       decoder.reset();
       { std::lock_guard<std::mutex> guard(lock); taiga::Bytes{}.swap(pixels); }
       active=nullptr;
@@ -172,11 +180,11 @@ struct VideoWindow {
 };
 thread_local VideoWindow* VideoWindow::active=nullptr;
 std::unique_ptr<VideoWindow> video_window;
-bool watch_video(HWND owner,const std::string& peer) {
+bool watch_video(HWND owner,const std::string& peer,bool listen) {
   if (video_window && !video_window->closed && !video_window->ended) return false;
   video_window.reset();
   auto next=std::make_unique<VideoWindow>();
-  if (!next->open(owner,peer)) return false;
+  if (!next->open(owner,peer,listen)) return false;
   video_window=std::move(next);
   return true;
 }

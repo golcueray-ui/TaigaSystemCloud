@@ -96,3 +96,5 @@ Görüntülü kontrol · Ayrı onaylı video bileti, Android dokunma ve Windows 
 Cloud · Hedefte arama, sabit dizin sınırı, güncel ve büyük dosyalar, tekrarlar, kategori ve geçmiş alanı Flutter ekranına bağlandı. Üç Rust testi geçti. Arayüz cihaz bekliyor.
 
 Android kasa · Sistem belge seçimi, anonim geçici çıktı, süreli tek kullanımlık yayın ve BLAKE3 geri okuma eklendi. İki Rust testi geçti. Gerçek SAF ve JNI cihaz bekliyor.
+
+Sistem sesi · Tether tamponu ve dönüşümü, Iroh datagramları, Windows WASAPI ve Android Playback Capture, Flutter çift onayı kaynakta. 25 hedefli test ve FFmpeg döngüsü geçti. Cihaz sesi, hız ve platform bağlaması doğrulanmadı.

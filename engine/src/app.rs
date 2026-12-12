@@ -12,9 +12,13 @@ mod network;
 mod otp;
 mod personal;
 mod places;
+#[cfg(any(test, windows, target_os = "android"))]
+mod playback;
 mod ratelimit;
 mod recovery;
 mod screen;
+#[cfg(any(windows, test))]
+pub(crate) mod sound_mix;
 mod sync;
 mod update;
 mod video;
@@ -385,7 +389,14 @@ impl Node {
         self.seen(id, &conn);
         let work = async {
             if op == "video1" {
-                return self.send_video(id, tx, req["tickets"] == true).await;
+                return self
+                    .send_video(
+                        id,
+                        tx,
+                        req["tickets"] == true,
+                        (req["audio"] == "pcm48-v1").then_some(&conn),
+                    )
+                    .await;
             }
             let value = if matches!(op, "cloudCopy" | "cloudList" | "cloudGet" | "cloudPut") {
                 self.can_store(id)?;

@@ -131,7 +131,7 @@ class VideoEncoder(private val send: (ByteArray) -> Boolean, private val failed:
     }
 }
 
-class VideoViewer(private val activity: Activity, private val peer: String,
+class VideoViewer(private val activity: Activity, private val peer: String, private val listen: Boolean,
                   private val input: (Map<String,Any>) -> Unit) {
     private val permit = java.util.concurrent.atomic.AtomicReference<String?>()
     private lateinit var write: Button
@@ -148,7 +148,8 @@ class VideoViewer(private val activity: Activity, private val peer: String,
         input(action + mapOf("ticket" to ticket,"peer" to peer))
     }
 
-    private external fun receive(peer: String)
+    private val speaker = VideoSpeaker()
+    private external fun receive(peer: String, listen: Boolean)
     private val dialog = Dialog(activity)
     @Volatile private var closed = false
     private var started = false
@@ -212,8 +213,9 @@ class VideoViewer(private val activity: Activity, private val peer: String,
                 started = true
                 surface = holder.surface
                 Thread({
-                    try { receive(peer) }
+                    try { receive(peer, listen) }
                     finally {
+                        runCatching { speaker.close() }
                         runCatching { decoder?.release() }
                         activity.runOnUiThread {
                             if (!closed) {
@@ -240,6 +242,11 @@ class VideoViewer(private val activity: Activity, private val peer: String,
     // Called synchronously by JNI on the decoder thread. No Dart per-frame copies.
     fun consume(bytes: ByteArray): Boolean = runCatching {
         check(!closed)
+        if (bytes[0].toInt()==4) {
+            check(listen)
+            speaker.play(bytes)
+            return@runCatching true
+        }
         if (bytes[0].toInt()==3) {
             check(bytes.size==26)
             permit.set(bytes.drop(2).joinToString("") { "%02x".format(it) })

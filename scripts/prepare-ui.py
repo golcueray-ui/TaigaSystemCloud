@@ -47,7 +47,7 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/taiga_lan.dll"
     cmake.write_text(config, encoding="utf-8")
     native = windows / "runner/taiga_capture.cpp"
     shutil.copyfile(source / "native/windows/taiga_capture.cpp", native)
-    for header in ("taiga_codec.h", "taiga_video.h", "taiga_audio.h"):
+    for header in ("taiga_codec.h", "taiga_video.h", "taiga_audio.h", "taiga_sound.h"):
         shutil.copyfile(source / "native/windows" / header, native.parent / header)
     window = windows / "runner/flutter_window.cpp"
     host = window.read_text(encoding="utf-8")
@@ -61,7 +61,7 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/taiga_lan.dll"
     with (windows / "runner/CMakeLists.txt").open("a", encoding="utf-8") as target:
         target.write("""
 target_sources(${BINARY_NAME} PRIVATE "taiga_capture.cpp")
-target_link_libraries(${BINARY_NAME} PRIVATE windowsapp d3d11 dxgi dwmapi gdiplus comctl32 ole32)
+target_link_libraries(${BINARY_NAME} PRIVATE windowsapp d3d11 dxgi dwmapi gdiplus comctl32 ole32 winmm)
 set_source_files_properties(taiga_capture.cpp PROPERTIES COMPILE_OPTIONS "/utf-8;/EHsc;/std:c++20")
 # Use a reviewed local shared SDK only. No downloads, PATH lookup or static linkage.
 if(DEFINED ENV{TAIGA_FFMPEG_ROOT})

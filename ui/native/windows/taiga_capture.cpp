@@ -52,6 +52,7 @@ template<class F> F entry(const char* name) {
 }
 }
 #ifdef TAIGA_FFMPEG
+#include "taiga_sound.h"
 #include "taiga_video.h"
 #endif
 namespace {
@@ -149,7 +150,7 @@ struct Capture {
   int fps=0;
   HMONITOR monitor{};
 #ifdef TAIGA_FFMPEG
-  std::thread worker;
+  std::thread worker,sound_worker;
   std::atomic<bool> running{false};
   int limit=720;
   bool hevc=false;
@@ -214,6 +215,7 @@ struct Capture {
     if (live) stop();
 #ifdef TAIGA_FFMPEG
     if (worker.joinable()) worker.join();
+    if (sound_worker.joinable()) sound_worker.join();
 #endif
     if (banner) DestroyWindow(banner);
     try { if (session) session.Close(); if (pool) pool.Close(); } catch (...) {}
@@ -344,6 +346,7 @@ struct Capture {
 std::unique_ptr<Capture> current;
 LRESULT CALLBACK banner_proc(HWND w, UINT msg, WPARAM a, LPARAM b, UINT_PTR, DWORD_PTR) {
   if (current && w == current->banner) {
+    if (msg == WM_APP+30) { SetWindowTextW(w,L"TaigaLabs · Ses açılamadı · DURDUR"); return 0; }
     if (msg == WM_CLOSE || msg == WM_LBUTTONDOWN) { current.reset(); return 0; }
     if (msg == WM_TIMER) {
       try { if (!current->tick()) current.reset(); } catch (...) { current.reset(); }
@@ -376,6 +379,8 @@ bool start(HWND owner, const std::string& peer, bool interactive, const flutter:
   c->setup(target);
   std::wstring title = interactive ? L"TaigaLabs · Kontrol · " : L"TaigaLabs · İzleme · ";
   title += to_hstring(peer.substr(0, 10)).c_str();
+  const bool sound=c->fps && std::get<bool>(args.at(Value("sound")));
+  if(sound) title+=L" · Sistem sesi";
   title += L" · DURDUR";
   c->banner = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
       L"BUTTON", title.c_str(), WS_POPUP | WS_VISIBLE | BS_PUSHBUTTON, 20, 20, 420, 48,
@@ -388,6 +393,11 @@ bool start(HWND owner, const std::string& peer, bool interactive, const flutter:
 #ifdef TAIGA_FFMPEG
   if (c->fps) {
     c->running=true;
+    if(sound) {
+      const auto serial=entry<uint64_t (*)(const char*)>("taiga_sound_begin")(peer.data());
+      if(!serial) return false;
+      c->sound_worker=std::thread(system_sound,serial,std::ref(c->running),c->banner);
+    }
     c->worker=std::thread(&Capture::stream,c.get());
   }
 #endif
@@ -432,7 +442,7 @@ void RegisterTaigaCapture(flutter::BinaryMessenger* messenger, HWND owner) {
 #ifdef TAIGA_FFMPEG
       } else if (call.method_name()=="viewVideo" && call.arguments()) {
         const auto& args=std::get<flutter::EncodableMap>(*call.arguments());
-        result->Success(Value(watch_video(owner,std::get<std::string>(args.at(Value("peer"))))));
+        result->Success(Value(watch_video(owner,std::get<std::string>(args.at(Value("peer"))),std::get<bool>(args.at(Value("listen"))))));
 #endif
       } else if (call.method_name() == "stopProjection") {
         current.reset();
