@@ -176,7 +176,10 @@ class MainActivity : FlutterActivity() {
                 result.success(runCatching {
                     check(started && hasWindowFocus() && !isDestroyed)
                     viewer?.close()
-                    viewer = VideoViewer(this, requireNotNull(call.argument<String>("peer")))
+                    val input = MethodChannel(engine.dartExecutor.binaryMessenger, "taiga/video-input")
+                    viewer = VideoViewer(this, requireNotNull(call.argument<String>("peer"))) { event ->
+                        input.invokeMethod("input",event)
+                    }
                     viewer!!.show()
                 }.isSuccess)
                 return@setMethodCallHandler
@@ -187,7 +190,7 @@ class MainActivity : FlutterActivity() {
                     return@setMethodCallHandler
                 }
                 pointer = call.argument<Boolean>("pointer") == true
-                fps = if (pointer) 0 else call.argument<Int>("fps") ?: 0
+                fps = call.argument<Int>("fps") ?: 0
                 limit = call.argument<Int>("resolution") ?: 720
                 hevc = call.argument<Boolean>("hevc") == true
                 if (pointer && !GestureService.available()) {

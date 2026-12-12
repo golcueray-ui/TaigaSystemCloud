@@ -11,6 +11,7 @@ struct Cast {
     ticket: Option<(Instant, String)>,
     pending: Option<(Instant, Value)>,
     video: Option<video::Feed>,
+    stream: std::sync::Weak<()>,
     frame: Option<(Instant, Vec<u8>)>,
 }
 impl Cast {
@@ -19,21 +20,60 @@ impl Cast {
     }
 }
 impl Screen {
-    pub(super) fn subscribe(&self, id: EndpointId) -> Result<video::Subscription> {
-        let lock = self.0.lock().unwrap();
+    pub(super) fn subscribe(
+        &self,
+        id: EndpointId,
+        stream: &Arc<()>,
+    ) -> Result<video::Subscription> {
+        let mut lock = self.0.lock().unwrap();
         let c = lock
-            .as_ref()
+            .as_mut()
             .filter(|c| c.id == id && c.live())
             .context("İzleme izni yok")?;
         let (header, rx) = c.video.as_ref().context("Video kapalı")?.subscribe()?;
+        c.ticket = None;
+        c.pending = None;
+        c.stream = Arc::downgrade(stream);
         Ok((header, rx, c.stop.clone(), c.until))
     }
 }
 impl Node {
+    // A ticket can only travel on the live, locally approved video stream.
+    fn current_stream(c: &Cast) -> bool {
+        c.video.is_none() || c.stream.upgrade().is_some()
+    }
+    pub(super) fn video_ticket(
+        &self,
+        id: EndpointId,
+        stream: &Arc<()>,
+    ) -> Result<Option<[u8; 26]>> {
+        use chacha20poly1305::aead::{OsRng, rand_core::RngCore};
+        let mut lock = self.screen.0.lock().unwrap();
+        let c = lock
+            .as_mut()
+            .filter(|c| c.live() && c.id == id && c.stream.ptr_eq(&Arc::downgrade(stream)))
+            .context("Akış değişti")?;
+        if !c.pointer
+            || c.pending.is_some()
+            || c.ticket
+                .as_ref()
+                .is_some_and(|(at, _)| at.elapsed() < Duration::from_millis(1200))
+        {
+            return Ok(None);
+        }
+        let mut packet = [0; 26];
+        packet[0] = 3;
+        packet[1] = u8::from(c.keyboard);
+        OsRng
+            .try_fill_bytes(&mut packet[2..])
+            .map_err(|_| anyhow::anyhow!("Rastgele değer yok"))?;
+        c.ticket = Some((Instant::now(), data_encoding::HEXLOWER.encode(&packet[2..])));
+        Ok(Some(packet))
+    }
     #[cfg(any(windows, test, target_os = "android"))]
     pub(crate) fn video_feedback(&self) -> i32 {
         let mut lock = self.screen.0.lock().unwrap();
-        let Some(c) = lock.as_mut().filter(|c| c.live() && !c.pointer) else {
+        let Some(c) = lock.as_mut().filter(|c| c.live() && c.frame.is_none()) else {
             return -1;
         };
         c.video.as_mut().map_or(0, video::Feed::feedback)
@@ -44,7 +84,7 @@ impl Node {
         let mut lock = self.screen.0.lock().unwrap();
         let c = lock
             .as_mut()
-            .filter(|c| c.live() && !c.pointer)
+            .filter(|c| c.live() && c.frame.is_none())
             .context("Video oturumu kapalı")?;
         video::Feed::push(&mut c.video, data)
     }
@@ -70,6 +110,7 @@ impl Node {
             ticket: None,
             pending: None,
             video: None,
+            stream: Default::default(),
             frame: None,
         });
         Ok(())
@@ -143,7 +184,7 @@ impl Node {
         let mut lock = self.screen.0.lock().unwrap();
         let c = lock
             .as_mut()
-            .filter(|c| c.live() && c.id == id && c.pointer)
+            .filter(|c| c.live() && c.id == id && c.pointer && Self::current_stream(c))
             .context("Giriş izni yok")?;
         let (at, ticket) = c.ticket.take().context("Yeni kare gerekli")?;
         ensure!(
@@ -179,7 +220,9 @@ impl Node {
     #[cfg(any(target_os = "android", windows, test))]
     pub(crate) fn take_input(&self) -> Option<Value> {
         let mut lock = self.screen.0.lock().unwrap();
-        let c = lock.as_mut().filter(|c| c.live() && c.pointer)?;
+        let c = lock
+            .as_mut()
+            .filter(|c| c.live() && c.pointer && Self::current_stream(c))?;
         c.pending
             .take()
             .filter(|(at, _)| at.elapsed() < Duration::from_secs(2))

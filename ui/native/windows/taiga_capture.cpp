@@ -359,10 +359,11 @@ bool start(HWND owner, const std::string& peer, bool interactive, const flutter:
   if (rate!=args.end()) c->fps=std::get<int32_t>(rate->second);
   if (c->fps) {
 #ifdef TAIGA_FFMPEG
-    if (interactive) return false;
+
     c->limit=std::get<int32_t>(args.at(Value("resolution")));
     c->hevc=std::get<bool>(args.at(Value("hevc")));
     if (std::get<bool>(args.at(Value("monitor")))) {
+      if(interactive) return false;
       c->monitor=MonitorList{}.choose(owner);
       if (!c->monitor) return false;
     }
@@ -396,6 +397,9 @@ bool start(HWND owner, const std::string& peer, bool interactive, const flutter:
 } // namespace
 
 void RegisterTaigaCapture(flutter::BinaryMessenger* messenger, HWND owner) {
+#ifdef TAIGA_FFMPEG
+  video_input=std::make_unique<flutter::MethodChannel<Value>>(messenger,"taiga/video-input",&flutter::StandardMethodCodec::GetInstance());
+#endif
   flutter::MethodChannel<Value> channel(messenger, "taiga/platform",
                                       &flutter::StandardMethodCodec::GetInstance());
   channel.SetMethodCallHandler([owner](const auto& call, auto result) {

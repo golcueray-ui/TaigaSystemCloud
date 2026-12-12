@@ -97,3 +97,9 @@ Yalnız elle kaydedilen geçmiş yerel clips-v1.enc içindedir. Cihazın korunan
 ### Medya
 
 Uzak eylem yalnız altı medya isteğinden biri olabilir. Hedefte önce medya izni, sonra 30 saniye içinde yerel kullanıcı onayı gerekir. Rastgele onay kimliği yalnız hedefe verilir ve bir kez tüketilir. Gizlenme, rol değişikliği ve yetki kaldırma bekleyen onayı iptal eder. Uzak isteğin alındığı bilgisi yürütme sonucu değildir. Pano, mikrofon, karıştırıcı, profil düzenleme ve çalıştırma uzaktan çağrılamaz. Mikrofon düğmesi Windows varsayılan kayıt aygıtının sessiz durumunu yerel onayla değiştirir, ses yakalamaz.
+
+### Video üzerinden ayrı giriş izni
+
+Yayınlayan kişi yalnız görüntü yerine açıkça denetimi seçerse, canlı akış üzerinde giriş bileti verilebilir. Android'de ayrıca erişilebilirlik servisi ve ekran boyutu onayı gerekir. Monitör paylaşımında giriş kapalıdır. Windows yalnız öndeki seçili pencerede sınırlı fare olayları ve standart, yazılabilir, parola olmayan Edit alanına kısa düz metin kabul eder. Eski JPEG akışı korunur.
+
+video1 isteğindeki tickets alanı sadece uyum göstergesidir. Sunucu yerel izni ve canlı akışı denetler. Ana kareden sonra tür 3 paketinde metin yetkisi bayrağı ve 24 rastgele bayt taşınır. Bilet ilk denemede tüketilir, iki saniyeyi geçemez. Akışın yaşam süresi nesnesi bırakılınca bekleyen bilet ve giriş de geçersiz olur. Yeni izleyici kaydı önceki değerleri sıfırlar. Kontrol verisi ayrı Iroh isteğinde gider. Gönderilen girişin işletim sistemi tarafından uygulanması garanti edilmez.

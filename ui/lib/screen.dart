@@ -167,7 +167,7 @@ class _ScreenRoomState extends State<ScreenRoom>
     });
   }
 
-  Future<void> grant() async {
+  Future<void> grant([bool video = false]) async {
     if (Platform.isAndroid &&
         await channel.invokeMethod<bool>('gestures') != true) {
       if (mounted &&
@@ -183,7 +183,7 @@ class _ScreenRoomState extends State<ScreenRoom>
       }
       return;
     }
-    if (mounted) share(true);
+    if (mounted) share(true, video);
   }
 
   void gesture(Offset end, Size surface) {
@@ -318,7 +318,7 @@ class _ScreenRoomState extends State<ScreenRoom>
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const Text(
-              'Video · Yalnız izleme. JPEG uyumluluk modu en fazla 2 kare/sn. Giriş ayrı onay gerektirir.',
+              'Video · Varsayılan yalnız izleme. JPEG uyumluluk modu en fazla 2 kare/sn. Giriş ayrı onay gerektirir.',
             ),
             if (widget.viewer != null)
               Card(
@@ -412,8 +412,17 @@ class _ScreenRoomState extends State<ScreenRoom>
                         children: [
                           FilledButton(
                             onPressed: busy ? null : () => share(false, true),
-                            child: const Text('Video paylaş'),
+                            child: const Text('Yalnız video paylaş'),
                           ),
+                          if (!monitor)
+                            OutlinedButton(
+                              onPressed: busy ? null : () => grant(true),
+                              child: Text(
+                                Platform.isWindows
+                                    ? 'Video, tıklama ve metin izni'
+                                    : 'Video ve dokunma izni',
+                              ),
+                            ),
                           OutlinedButton(
                             onPressed: busy
                                 ? null

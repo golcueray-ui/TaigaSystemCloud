@@ -22,6 +22,7 @@ class ProjectionService : Service() {
     private external fun packet(bytes: ByteArray): Boolean
     private external fun feedback(): Int
     private var lastViewer = 0L
+    private var lastFeedback = 0L
     private var encoder: VideoEncoder? = null
     private external fun end()
     private var projection: MediaProjection? = null
@@ -40,8 +41,10 @@ class ProjectionService : Service() {
         override fun run() {
             if (!granted) return
             encoder?.let {
-                val status = feedback()
                 val now = SystemClock.elapsedRealtime()
+                if (now - lastFeedback < 900) return@let
+                lastFeedback = now
+                val status = feedback()
                 if (status > 0) lastViewer = now
                 if (status < 0 || now - lastViewer >= 30_000L ||
                     getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false) {
@@ -126,7 +129,7 @@ class ProjectionService : Service() {
             thread.start()
             val fps = intent.getIntExtra("fps", 0)
             if (fps != 0) {
-                check(!pointer && (fps == 30 || fps == 60))
+                check(fps == 30 || fps == 60)
                 val limit = intent.getIntExtra("limit", 720)
                 check(limit in listOf(720, 1080, 1440))
                 val ratio = maxOf(1.0, minOf(width, height).toDouble()/limit,

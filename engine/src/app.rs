@@ -381,7 +381,7 @@ impl Node {
         self.seen(id, &conn);
         let work = async {
             if op == "video1" {
-                return self.send_video(id, tx).await;
+                return self.send_video(id, tx, req["tickets"] == true).await;
             }
             let value = if matches!(op, "cloudCopy" | "cloudList" | "cloudGet" | "cloudPut") {
                 self.can_store(id)?;

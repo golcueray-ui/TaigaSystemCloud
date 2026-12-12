@@ -143,3 +143,5 @@ codec_over_iroh ve scripts/test-codec.py geçti. İki yönde başlık ve sekizer
 Ortak pano · NectarLink OTP modülü, cihaz anahtarıyla şifrelenen yerel geçmiş, tek kullanımlık 60 saniyelik paylaşım ve Flutter sayfası eklendi. 11 hedefli Rust testi, Clippy ve Dart sözdizimi geçti. Sistem panosu cihaz bekliyor.
 
 PhoneBox · Windows oturum karıştırıcısı, Android medya denetimi, 12 adımlı yerel koşullu profil ve hedefte tek kullanımlık medya onayı eklendi. macro_flow, one_time_media, admin_isolation, Clippy, geçici Kotlin ve Dart kontrolleri geçti. Fiziksel sonuç bekleniyor.
+
+Görüntülü kontrol · Ayrı onaylı video bileti, Android dokunma ve Windows seçili pencere tıklaması, standart alana Türkçe metin aktarım yolu eklendi. video_input_scope ve gerçek kodek taşıması geçti. Mobil ve Windows girişinin fiziksel uygulaması sınanmadı.

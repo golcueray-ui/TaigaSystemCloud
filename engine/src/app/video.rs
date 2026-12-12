@@ -84,8 +84,14 @@ async fn send(tx: &mut SendStream, data: &[u8]) -> Result<()> {
     Ok(())
 }
 impl Node {
-    pub(super) async fn send_video(&self, id: EndpointId, mut tx: SendStream) -> Result<()> {
-        let (config, mut frames, stop, until) = self.screen.subscribe(id)?;
+    pub(super) async fn send_video(
+        &self,
+        id: EndpointId,
+        mut tx: SendStream,
+        tickets: bool,
+    ) -> Result<()> {
+        let stream_id = Arc::new(());
+        let (config, mut frames, stop, until) = self.screen.subscribe(id, &stream_id)?;
         let mut key = false;
         let stream = async {
             timeout(WAIT, send(&mut tx, &config)).await??;
@@ -106,6 +112,9 @@ impl Node {
                         }
                         if key {
                             timeout(Duration::from_secs(2), send(&mut tx, &packet)).await??;
+                            if tickets && let Some(permit) = self.video_ticket(id, &stream_id)? {
+                                timeout(Duration::from_secs(1), send(&mut tx, &permit)).await??;
+                            }
                         }
                     }
                 }
@@ -129,7 +138,7 @@ impl Node {
         let task = async {
             let link = self.dial(id, addr, true).await?;
             let (mut tx, mut rx) = timeout(WAIT, link.open_bi()).await??;
-            timeout(WAIT, tx.write_all(br#"{"op":"video1"}"#)).await??;
+            timeout(WAIT, tx.write_all(br#"{"op":"video1","tickets":true}"#)).await??;
             tx.finish()?;
             let mut first = true;
             loop {
@@ -139,7 +148,11 @@ impl Node {
                 ensure!((2..=MAX).contains(&len), "Kare sınırı");
                 let mut data = vec![0; len];
                 timeout(Duration::from_secs(2), rx.read_exact(&mut data)).await??;
-                validate(&data)?;
+                if data[0] == 3 {
+                    ensure!(data.len() == 26 && data[1] <= 1, "Geçersiz giriş bileti");
+                } else {
+                    validate(&data)?;
+                }
                 ensure!(
                     (data[0] == 0) == first && !token.is_cancelled(),
                     "Beklenmeyen video biçimi"
@@ -273,6 +286,62 @@ async fn codec_over_iroh() -> Result<()> {
             .open(dir.join(format!("{codec}.received")))?
             .write_all(&out)?;
     }
+    for n in [a, b] {
+        n.endpoint().close().await;
+        n.store.shutdown().await?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn video_input_scope() -> Result<()> {
+    let t = tempfile::tempdir()?;
+    let a = super::tests::device(t.path().join("a")).await?;
+    let b = super::tests::device(t.path().join("b")).await?;
+    a.remember(b.id)?;
+    b.remember(a.id)?;
+    b.hint(a.id, a.address());
+    a.start_screen(b.id)?;
+    a.allow_pointer(b.id, true)?;
+    a.video_packet(vec![0, 1, 5, 0, 2, 208, 0, 0, 0, 2, 1, 2])?;
+    let (sender, mut permits) = tokio::sync::mpsc::channel(2);
+    let viewer = tokio::spawn({
+        let a = a.clone();
+        let b = b.clone();
+        async move {
+            b.receive_video(a.id, |data| {
+                if data[0] == 0 {
+                    a.video_packet(vec![1, 2])?;
+                }
+                if data[0] == 3 {
+                    assert_eq!(data[1], 1);
+                    sender.try_send(data_encoding::HEXLOWER.encode(&data[2..]))?;
+                }
+                Ok(())
+            })
+            .await
+        }
+    });
+    let ticket = timeout(WAIT, permits.recv()).await?.context("Bilet yok")?;
+    let mut action =
+        json!({"op":"input","peer":a.id.to_string(),"kind":"text","ticket":ticket,"text":"İğüş Ç"});
+    b.command(action.clone()).await?;
+    assert_eq!(a.take_input().unwrap()["text"], "İğüş Ç");
+    assert!(b.command(action.clone()).await.is_err());
+    a.video_packet(vec![2, 3])?;
+    action["ticket"] = json!(timeout(WAIT, permits.recv()).await?.context("Bilet yok")?);
+    viewer.abort();
+    let _ = viewer.await;
+    timeout(WAIT, async {
+        while a.video_feedback() != 0 {
+            sleep(Duration::from_millis(15)).await;
+        }
+    })
+    .await?;
+    assert!(b.command(action).await.is_err());
+    assert!(a.take_input().is_none());
+    a.stop_screen();
     for n in [a, b] {
         n.endpoint().close().await;
         n.store.shutdown().await?;

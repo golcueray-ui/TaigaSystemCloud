@@ -99,6 +99,17 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    const MethodChannel('taiga/video-input').setMethodCallHandler((call) async {
+      if (call.method != 'input' || state == null || !mounted) return false;
+      final args = Map<String, dynamic>.from(call.arguments as Map);
+      try {
+        await command('input', args);
+        return true;
+      } catch (_) {
+        notify('Giriş reddedildi veya bağlantı kesildi.');
+        return false;
+      }
+    });
   }
 
   void configurePolling() {
@@ -123,6 +134,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   @override
   void dispose() {
     timer?.cancel();
+    const MethodChannel('taiga/video-input').setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     password.dispose();
     recoveryCode.dispose();

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.view.Surface
+import android.view.View
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.Button
@@ -130,7 +131,23 @@ class VideoEncoder(private val send: (ByteArray) -> Boolean, private val failed:
     }
 }
 
-class VideoViewer(private val activity: Activity, private val peer: String) {
+class VideoViewer(private val activity: Activity, private val peer: String,
+                  private val input: (Map<String,Any>) -> Unit) {
+    private val permit = java.util.concurrent.atomic.AtomicReference<String?>()
+    private lateinit var write: Button
+    private lateinit var status: android.widget.TextView
+    @Volatile private var enabled = false
+    private var start: Pair<Int,Int>? = null
+    private fun send(action: Map<String,Any>) {
+        if (closed || !dialog.window!!.decorView.hasWindowFocus()) return
+        val ticket = permit.getAndSet(null)
+        if (ticket == null) {
+            Toast.makeText(activity,"Yeni görüntü karesini bekleyin",Toast.LENGTH_SHORT).show()
+            return
+        }
+        input(action + mapOf("ticket" to ticket,"peer" to peer))
+    }
+
     private external fun receive(peer: String)
     private val dialog = Dialog(activity)
     @Volatile private var closed = false
@@ -144,7 +161,50 @@ class VideoViewer(private val activity: Activity, private val peer: String) {
             text = "İzlemeyi bırak · " + peer.take(12)
             setOnClickListener { close() }
         })
+        status = android.widget.TextView(activity).apply { text = "Yalnız izleme" }
+        layout.addView(status)
+        write = Button(activity).apply {
+            text = "Odaktaki metin alanına yaz"
+            visibility = View.GONE
+            setOnClickListener {
+                val field = android.widget.EditText(activity).apply {
+                    isSingleLine = true
+                    filters = arrayOf(android.text.InputFilter.LengthFilter(100))
+                }
+                val prompt = android.app.AlertDialog.Builder(activity)
+                    .setTitle("Standart Windows metin alanı").setView(field)
+                    .setNegativeButton("Vazgeç",null)
+                    .setPositiveButton("Gönder") { _, _ ->
+                        val value=field.text.toString()
+                        if (value.toByteArray().size in 1..256 && !closed) {
+                            val ticket=permit.getAndSet(null)
+                            if (ticket!=null) input(mapOf("ticket" to ticket,"peer" to peer,"kind" to "text","text" to value))
+                        }
+                    }.show()
+                dialog.setOnDismissListener { closed=true; prompt.dismiss() }
+            }
+        }
+        layout.addView(write)
         val view = SurfaceView(activity)
+        view.setOnTouchListener { v, e ->
+            if (!enabled || closed || v.width<1 || v.height<1) return@setOnTouchListener false
+            val x=(10000*e.x/v.width).toInt()
+            val y=(10000*e.y/v.height).toInt()
+            if (x !in 300..9700 || y !in 300..9700 || e.pointerCount!=1) {
+                start=null
+                return@setOnTouchListener true
+            }
+            when(e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> start=x to y
+                android.view.MotionEvent.ACTION_CANCEL -> start=null
+                android.view.MotionEvent.ACTION_UP -> {
+                    val from=start
+                    start=null
+                    if(from!=null)send(mapOf("kind" to "gesture","points" to listOf(from.first,from.second,x,y)))
+                }
+            }
+            true
+        }
         layout.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
         view.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
@@ -180,6 +240,18 @@ class VideoViewer(private val activity: Activity, private val peer: String) {
     // Called synchronously by JNI on the decoder thread. No Dart per-frame copies.
     fun consume(bytes: ByteArray): Boolean = runCatching {
         check(!closed)
+        if (bytes[0].toInt()==3) {
+            check(bytes.size==26)
+            permit.set(bytes.drop(2).joinToString("") { "%02x".format(it) })
+            if (!enabled) activity.runOnUiThread {
+                if (!closed) {
+                    enabled=true
+                    status.text="Dokunma ve kaydırma izni açık"
+                    if (bytes[1].toInt()==1) write.visibility=View.VISIBLE
+                }
+            }
+            return@runCatching true
+        }
         if (bytes[0].toInt() == 0) {
             val b = ByteBuffer.wrap(bytes)
             b.get()
