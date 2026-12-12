@@ -1,12 +1,12 @@
 # TaigaLabs · Derleme
-## 0.6.0-dev · ileride platform doğrulaması
+## 0.6.1-dev · ileride platform doğrulaması
 
 Bu oturumda derleme ve dağıtım kapalı. Evde izin geldikten sonra aşağıdaki sırayı kullan. Alt bölümlerdeki Java araçları yalnız eski prototip içindir.
 
 1. Flutter 3.41+ ve Dart 3.11+ ile depo kökünden `python scripts/prepare-ui.py`. Betik benzersiz bir `build/taiga-*/cloud` altında Flutter şablonları oluşturur. Kotlin girişini, manifesti, Dart kaynaklarını ve testleri kopyalar. Proje kaynakları korunur. Şablon farklıysa durur. Şu ana kadar yalnızca küçük örnek şablonda dosya dönüşümleri kontrol edildi.
 2. Yazdırılan dizinde `flutter pub get`, `flutter analyze` ve `flutter test`. Başarılı çözümün pubspec.lock dosyasını inceleyip ui/ altına al. Sonraki değişikliklerin kaynağı her zaman ui/ olmalı. build/ geçici.
 3. Windows x64 üzerinde engine/ altında `cargo rustc --locked --features app --lib --crate-type cdylib`. Debug taiga_lan.dll dosyasını hazırlanan Flutter dizinindeki windows/ altına koy. CMake yükleme adımı DLL dosyasını uygulama yanına yerleştirir. Yedekleme testi için resmi imzası ve SHA-256 değeri denetlenmiş Restic 0.20.0 motorunu yalnızca çalışan uygulamanın yanındaki engines/restic.exe konumuna yerleştir. Otomatik paketleme henüz yok.
-4. Android için uyumlu Android NDK ve cargo-ndk ile engine/ içinde `cargo ndk -t arm64-v8a --platform 26 -o <çalışma-dizini>/android/app/src/main/jniLibs rustc --locked --features app --lib --crate-type cdylib`. libtaiga_lan.so, MainActivity.prepare ve MediaReader.readRange ve ProjectionService.begin/frame/end JNI adlarını kontrol et. R8 küçültme ile bu girişler korunmalı. Android tarafında harici Restic motoru etkin değil.
+4. Android için uyumlu Android NDK ve cargo-ndk ile engine/ içinde `cargo ndk -t arm64-v8a --platform 26 -o <çalışma-dizini>/android/app/src/main/jniLibs rustc --locked --features app --lib --crate-type cdylib`. libtaiga_lan.so, MainActivity.prepare ve MediaReader.readRange ve VideoViewer.receive, VideoViewer.consume([B)Z ve ProjectionService.begin/frame/packet/feedback/pollGesture/end JNI adlarını kontrol et. R8 küçültme ile bu girişler korunmalı. Android tarafında harici Restic motoru etkin değil.
 5. Önce hata ayıklama modunda iki cihazı dene. Dağıtım imzası, güncelleme, lisans bildirimleri ve yayın paketleri ayrı aşama. Henüz bu komutlar platformlar üzerinde sınanmadı.
 
 ## 0.3 sınırlı kontroller
@@ -79,3 +79,5 @@ Rustup ile `rustup target add aarch64-linux-android x86_64-pc-windows-gnullvm`. 
 Flutter istemcisi eklenince manuel iki ayrı hedef kullan. SDK sürümünü ve yükleyici eyleminin SHA'sını sabitle. [flutter-action](https://github.com/subosito/flutter-action) veya doğrulanmış resmî SDK arşivi, pubspec.lock ve Cargo.lock kullan. Linux'ta Android SDK/NDK, Rust ABI kütüphanesi, flutter analyze, flutter test ve flutter build apk. Windows runner'da C++ Desktop iş yükü, MSVC Rust DLL ve flutter build windows. Önbelleği platform, SDK ve kilit dosyalarına bağla. Dağıtım anahtarını test işlerine verme. Flutter projesi henüz eklenmediğinden çalışmayan Flutter işi tanımlanmadı.
 
 Windows paylaşım kaynağı ui/native/windows/taiga_capture.cpp, hazırlama betiğiyle runner içine taşınır. Visual Studio C++ masaüstü, C++/WinRT ve güncel Windows SDK gerekir. Windows 10 1903+ CreateForWindow desteğini, D3D11, yazılımsal WARP, görünür durdurma düğmesini, kilitlenme ve DPI değişimini ayrıca sınayın. Bu kod platformda derlenmedi.
+
+`python3 scripts/test-ui-bridge.py` geçici şablonda hazırlama betiğini, Windows kanca metnini, Android manifestini ve JNI isimlerini denetler. Hazırlama betiği R8 için ui/android/app/taiga-jni.pro dosyasını build türlerine ekler. Bu test Gradle, C++ veya Flutter çalıştırmaz. Gerçek şablonda ayrıca R8 küçültmeli kurulum ile görüntü almayı sınamak gerekir.

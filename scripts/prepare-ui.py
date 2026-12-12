@@ -23,6 +23,14 @@ def configure(app: Path, source: Path) -> None:
         raise ValueError("Android en düşük sürüm alanı bulunamadı")
     if not (app / "android/app/src/main/kotlin/tr/taigalabs/cloud/MainActivity.kt").is_file():
         raise ValueError("Kotlin taşıyıcısı eksik")
+    rules = "taiga-jni.pro"
+    shutil.copyfile(source / "android/app" / rules, gradle.parent / rules)
+    config += """
+// Preserve the native ABI in any minified build type.
+android.buildTypes.configureEach {
+    proguardFiles("taiga-jni.pro")
+}
+"""
     gradle.write_text(config, encoding="utf-8")
 
     windows = app / "windows"

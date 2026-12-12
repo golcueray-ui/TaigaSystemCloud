@@ -127,3 +127,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.6 · Elle teşhiste üç istekten yanıt veren bağlantıların anlık QUIC kayıp ve gönderim sayıları gösterilir. observe_path yerel iki uçta yol, adres gizliliği, sayaçlar ve sürüm için geçti. Relay ve dış internet doğrulanmadı.
 
 0.6 · Taiga Apps yerel WinGet sorgusu eklendi. listing_only, one_time_catalog, isolated_limits ve Clippy geçti. Windows sorgusu denenmedi. Paket değiştirme ve uzak kurulum yok.
+
+Platform · R8 için JNI koruması ve geçici şablon kontrolü eklendi. scripts/test-ui-bridge.py geçti. Yedi Kotlin dosyası Android API 35 ile geçici Flutter imza tanımları kullanılarak denetlendi. Gerçek Flutter, R8 ve JNI çalıştırılmadı.
