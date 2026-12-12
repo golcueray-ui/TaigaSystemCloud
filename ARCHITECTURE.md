@@ -61,3 +61,8 @@ Yerel giriş sonrasında Iroh başlar. Genel periyodik ping kaldırıldı. Yenid
 ### Canlı video ve ses
 
 Windows Graphics Capture, isteğe bağlı paylaşımlı FFmpeg SDK ile taiga_codec.h üzerinden aynı video1 akışını kullanır. Görüntü ve tek kullanımlık giriş bileti ayrı izinlidir. Ses için video isteği pcm48-v1 desteğini bildirir. Sunucuda kullanıcı onayı ve yeterli QUIC datagram boyutu varsa aynı bağlantıda tür 4, dört bayt büyük uçlu sıra numarası ve 960 bayt 48 kHz mono PCM16LE taşınır. 10 ms başına tek paket. Üretici dört paketle sınırlı. Alıcıda Tether tampon politikası 20 ms hedef ve 60 ms geçiş sınırıyla çalışır. Bunlar ölçüm değildir. Taşıma kayıplı ve sıkıştırmasızdır. Windows WASAPI → Rust karıştırıcı → Iroh → AudioTrack veya waveOut. Android kaynağı MediaProjection ile kullanıcı izinli medya sesidir. Dart kare veya örnek taşımaz.
+
+### Dosyalar, aktarım ve platform sınırı
+Canlı dizin komutları hedefteki paylaşım nesline bağlıdır. İzinli belge ve oynatma akışları tek Rust okuma denetiminden geçer. Android ProxyFileDescriptor ve Windows IRandomAccessStream işletim sisteminin aradığı konumu en fazla 256 KiB parçalarla karşılar. PDF sayfaları ve medya oynatıcısı ayrı yaşam döngülerine sahiptir. Aktarım günlüğü canlı dosyalar, imzalı paketler, taşıma ve eşitleme için mevcut Iroh Blobs işçisini kullanır. Taşıma kaynağı silmez. Güncelleme paketi çalıştırılmaz.
+
+Cloud sürüm kayıtlarının mantıksal toplamı, tekil özetlerin içerik toplamı ve fiziksel disk boşluğu ayrıdır. Android kasa çıkışı kullanıcı hedefi seçmeden önce tüm doğrulama etiketlerinden geçer. Sağlık sorgusu bir istekle sınırlıdır. Yerel Android ısıl koşulları yeni eşitleme işini bekletebilir. Uzak ölçümler otomasyon komutu değildir.

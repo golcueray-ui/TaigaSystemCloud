@@ -1,24 +1,43 @@
-# TaigaSystemCloud · 0.6.1-dev
+# TaigaSystemCloud · 0.6.1-dev ve 0.7 entegrasyonları
 
-Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Android üzerinde tamamlanmış ürün testi yok. Ayrıntılar [TESTING.md](TESTING.md) ve [SECURITY.md](SECURITY.md) içinde.
+**Developed by TaigaLabs** · [Test kanıtları](TESTING.md) · [Cihaz listesi](DEVICE_TESTS.md) · [Kaynaklar ve lisans sınırları](INTEGRATIONS.md)
 
-| Modül | Gerçek kanıt | Kalan kapsam |
-|---|---|---|
-| Kimlik ve güven | Linux'ta şifreli kasa, imzalı QR verisi, iki taraflı onay, iptal ve oturum izin sıfırlama otomatik test edildi | Keystore, DPAPI, kamera ve kurulumlar arasında kalıcılık |
-| Bağlantı | İki yerel Iroh ucu, doğrudan yol ve QUIC RTT, ağ değişimi bildirimi, relay adres denetimi test edildi | Özel relay, mobil ağ, CGNAT, IPv6 ve gerçek yeniden bağlanma |
-| Canlı dosyalar | Çalışma alanında dosya ve klasör kopyalama, taşıma, çöp ve geri alma, arama, ZIP, favoriler ve isteğe bağlı geçmiş otomatik test edildi | Harici kökler salt okunur. Android SAF ve medya cihaz testleri, Windows junction yarışları ve PDF/video akışı ve kapsamlı çevrimdışı dizin desteği |
-| Aktarım | İki yönde dosya, klasör ağacı, çakışma reddi, kalıcı kuyruk, 8 MiB kesinti ve önbelleğin yeniden açılması, BLAKE3 ve temizlik test edildi | Gerçek süreç sonlandırma, çok büyük dosyalar, hız sınırı, boş uzak klasör kopyası |
-| Kişisel Cloud | Aynı içerik tekilleştirme, yerel yükleme, eski sürümü alma ve üçüncü cihazın yetkili cihazlar arasında kopya başlatması Linux'ta test edildi | Otomatik çoklu kopya, yükleme kuyruğu, ortak klasör yönetimi, dizin entegrasyonu |
-| Format ve kurtarma | Restic 0.20.0 tam kontrol, ayrı anahtarla temiz profilden tüm sürüm ve tek dosya kurtarma Linux'ta test edildi | Windows disk topolojisi, yönetilen motor paketi, HTTPS Rest Server ve append-only. Program envanteri Windows kaynağı hazır, yeniden kurulum yok |
-| Ekran ve giriş | İki uçta izleyici sınırları, tek kullanımlık giriş bileti, Windows metin veri düzeni test edildi. Android servisleri tek başına Kotlin tür kontrolünden geçti | Tüm grafik ve fiziksel giriş zinciri doğrulanmadı. JPEG uyumluluk yolunda 5 dakika ve yaklaşık 2 kare/sn üst sınırı. Windows tek pencere ve standart Edit alanı, Android dokunma/kaydırma. Ses, tam klavye, çoklu monitör, kayıt, doğrulanmış yüksek FPS ve gözetimsiz erişim yok |
-| Eşitleme | Varsayılan tek yönlü sürüm alımı, karşılıklı isteğe bağlı uygulama, iki kopyayı koruyan çakışma, medya seçimi ve toplu değişiklik denetimi | Android kamera klasörü, arka plan işçisi, gerçek güç kesintisi. Silme yayılmaz |
-| Cihazlar | İzinli bilgi ve ileti kaynakları, çaldırma izni/tekrar sınırı, CPU hesabı sınandı | Telefon sesi, Windows ölçümleri, gerçek sistem bildirimleri, uygulama ve güç işlemleri, Wake-on-LAN donanım testi. Serbest komut yok |
-| Otomasyon | Eş çevrimiçiyken kuyruk, pil/ağ koşulları, elle Restic ve disk uyarısı kaynakta. Kural testleri geçti | Otomatik yedekleme kapalı. Süreç sonu ve fiziksel ölçümler bekleniyor |
-| Flutter | Türkçe, açık/koyu, iki panel, arama, izinler, kayıtlar ve diğer modüller FFI üzerinden bağlı kaynakta. Dart sözdizimi kontrol edildi | Flutter SDK analizi, widget testleri, gerçek runner ve mobil/masaüstü etkileşimi |
-| Yönetim ve işlem geçmişi | Yerel sahip, eş rolleri, tek kullanımlık katalog, izinli ileti, yerel olaylar, elle WinGet sorgusu kaynağı | Bağımsız kullanıcı hesapları, uygulama değişiklikleri, sistem bildirimleri yok |
-| Kasa, güncelleme ve indirme | Tek dosya şifreleme, yerel imza denetimi ve onaylı HTTPS kuyruğunun izinleri Linux testlerinden geçti | Android dosya kasası, anahtar dağıtımı, güncelleme sunumu, gerçek HTTP sürdürme ve kurulum bekliyor |
-| Android video | Iroh ikili akış ve kuyruk sınırı sentetik test edildi. MediaCodec ve JNI kaynağı mevcut | Gerçek H.264/H.265 görüntü, ses, gecikme, Windows video ve hızlı giriş doğrulanmadı |
-| Panel · 0.7 başlangıcı | PhoneBox düzeni ve talebe bağlı veri testi. İki şablon ve Android medya sesi kaynağı | GPU, sıcaklık, süreç ve uygulama sesi, makro, sağlık, taşıma, depolama analizi, pano geçmişi, kamera, mikrofon, SMS ve arama entegrasyonu yok |
+Durumlar yalnız yazıldığı alt işlevi kapsar. Bir satırın tümü için kabul verilmedi. Fiziksel Windows, Android ve internet testi yapılmadı.
+
+- **A · Tamamlandı ve test edildi** — Belirtilen motor davranışı hedefli Linux testinde gözlendi. Önceki testler de günlüğe dahildir.
+- **B · Kaynak kodu tamamlandı, fiziksel cihaz testi bekliyor** — Belirtilen platform yolu kaynakta bağlı. Flutter analizi, gerçek SDK ile derleme ve donanım doğrulaması bekler. Derleme hataları olabilir.
+- **C · Teknik engel nedeniyle tamamlanamadı** — Eksik entegrasyon veya doğrulamayı engelleyen somut koşul son sütunda. Kimi eksikler ek uygulama kodu gerektirir.
+
+| Alan | A · Sınanan kapsam | B · Platform doğrulaması | C · Eksik kapsam ve neden |
+|---|---|---|---|
+| Taiga Admin | Sahip parolası, kurtarma kodu, cihaz rolleri, destek izolasyonu, erişim iptali, sahte yönetici reddi | Keystore, DPAPI, QR kamera ve kullanıcı onayı | Bağımsız çok kullanıcılı hesap deposu yok. Yetkiler yerel sahip ve eş kimliğine bağlı |
+| Iroh bağlantısı | Yerel iki uç, oturum izni, keşif ve yeniden deneme mantığı, çevrimdışı sıfırlama | Wi-Fi ve mobil geçişi, isteğe bağlı relay, adres değişimi | Farklı ISS, CGNAT, IPv6 ve gerçek relay için bağımsız ağlar ve yetkili relay gerekli |
+| Ağ teşhisi | Doğrudan yol, QUIC RTT, istek yanıt kaybı ve sınırlı rapor | Cihazda ağ türü ve kopma incelemesi | Uçtan uca kapasite testi, DNS ve güvenlik duvarı kök nedeni ayrıştırılmıyor |
+| Uygulama ömrü | Gizlenince boş uç kapanışı, etkin aktarımın sürmesi, sonraki işin beklemesi | İsteğe bağlı bekleme, bağlantıları kapatma, gerçek kaynak bırakma | İşletim sistemi süreci sonlandırınca işi sürdürecek platform barındırıcısı yok. Boşta tüketim ölçülmedi |
+| Masaüstü video | FFmpeg yazılım H.264 ve H.265, iki yönlü Iroh ikili akış, ana kare, çözünürlük değişimi ve kuyruk sınırı | Windows Graphics Capture pencere veya seçili monitör, MediaProjection, MediaCodec, FFmpeg NVENC/AMF/QSV adayları, D3D11VA, yazılım alternatifi, 720p/1080p/1440p ve 30/60 hedefleri, bit hızı uyarlaması | Gerçek FPS ve gecikme ölçülmedi. Eşzamanlı çoklu ekran, kesintisiz yön değişimi, kayıt ve çok oturum için görüntü yaşam döngüsü eksik. JPEG uyumluluk yolu ayrı |
+| Giriş ve oturum | Tek kullanımlık bilet, ayrı izleyici ve giriş izni, Windows metin düzeni | Ön plandaki desteklenen pencerede tıklama, sürükleme ve Türkçe metin, Android erişilebilirlik hareketleri ve yerel durdurma | Evrensel klavye, çoklu dokunma ve gözetimsiz giriş yok. Yeniden bağlantı eski onayı canlandırmaz |
+| Sistem sesi | Tether örnek dönüşümü, tampon, Iroh ses izni ve paket sınırları | WASAPI, waveOut, Android 10+ izinli medya sesi, AudioTrack, izleme sırasında telefon hoparlörü | Ayrı sanal hoparlör, mikrofon ve kamera aygıtları için onaylı yakalama ve Windows aygıt katmanı eksik. Opus yok, PCM16 mono |
+| PhoneBox paneli | Yerleşim, iki şablon, istek üzerine veri, sınırlı koşullu makro ve tek kullanımlık uzaktan medya onayı | Widget seçimi, özel medya düğmeleri ve profiller, oynatıcı, Windows ana ve uygulama sesi, yerel mikrofon sessize alma | Sınırsız komut veya süreç sonlandırma yetkisi verilmez. Profil eylemleri izinli medya kümesiyle sınırlı |
+| Sağlık ve otomasyon | RAM, disk, pil, sıcaklık eşikleri, izin iptali, eşitleme bekletme | Windows CPU/RAM, DXGI bellek bütçesi, görünür uygulama grupları, Android pil sıcaklığı, ısıl yük ve Wi-Fi | DXGI bütçesi GPU kullanım oranını vermez. PC sıcaklık sensörü ve ayrıntılı donanım arıza tanısı için güvenilir sağlayıcı yok |
+| Güç ve cihazlar | Telefon çaldırma onayları, izinli cihaz verisi ve eş seçimi | Wake-on-LAN gönderimi, Android çaldırma | Uzak kapatma, yeniden başlatma ve uyku için hedefte onaylı işletim sistemi yürütücüsü yok. Uyanma ağ kartına ve ağa bağlı |
+| Pano | Tek alımlık izin, OTP süzme, şifreli sınırlı metin geçmişi | Flutter sistem panosu ve elle gönderme | Arka planda sürekli pano izlenmez. İkili pano aktarım biçimi yok |
+| Telefon ve bildirimler | İzinli SMS ve arama taslağı, sayaç erişimi, uygulama olayları, destek reddi | Android sistem ekranında kullanıcı gönderimi veya araması, seçili genel bildirim sayıları ve dinleyicinin kapanışı | SMS geçmişi, arama yönetimi, tam bildirim metni ve yanıt aktarımı yok. Özel içerik toplanmaz, Windows bildirim sağlayıcısı bağlı değil |
+| Taiga Apps | Tek kullanımlık liste, WinGet paket kimliği, parola, yerel onay ve bilet iptali | Windows liste, ara, güncelleme denetimi, etkileşimli kur/güncelle/kaldır, Android görünür uygulamalar ve mağaza/ayarlar | Eşin doğrudan kurulum yetkisi yok. Android değişiklikleri sistem ekranıyla sınırlı |
+| Taiga Update | İmzalı manifest, sürüm ve mimari reddi, onayda yeniden kontrol, özet ve boyuta sabitlenmiş eş aktarımı | Elle dosya seçimi ve yayın anahtarlı cihazda eş sorgusu | Üretim anahtarı, dağıtım paketi, platform yükleyicisi ve geri alma zinciri yok. Otomatik denetim kapalı |
+| Taiga Download | URL ve izin kuralları, kullanıcı onayı, yetkisiz teklif reddi | Genel IPv4 HTTPS, oturum içi kuyruk, duraklatma, iptal, Range, hız ve bütünlük denetimi | Gerçek HTTPS kesintisi sınanmadı. Oturumdan sonra URL ve kısmi indirme saklanmaz |
+| Evrensel dosyalar | Çalışma alanı oluşturma, kopyalama, taşıma, yeniden adlandırma, çöp ve geri alma, ZIP, arama, favoriler, geçmiş ve yetkili düzenleme | İki panel, sürükleme, Windows seçili kök, Android kalıcı SAF seçimi, 128 girdilik sayfalar ve doğrulamalı içe aktarma | Harici kökler yazmaya açık değil. SAF ağacı uzaktan doğrudan sunulmaz. Çevrimdışı tam indeks ve junction yarışları için ek çalışma gerekli |
+| Aktarımlar | İki yön, klasör ağacı, kalıcı kuyruk, duraklatma, iptal, kısmi blob sürdürme, BLAKE3, eski paylaşım reddi | Gerçek süreç kesintisi, büyük dosya ve kilitli hedef | Boş dizinlerin ayrı taşınması ve Iroh genel hız sınırlayıcısı eksik |
+| PDF, fotoğraf, video ve ses | İzinli aralık, C ABI ile rastgele konum, kısa son parça, iptal ve paylaşım değişimi | Android PdfRenderer, MediaPlayer ve fotoğraf. Windows Data.Pdf, ses/video MediaPlayer, D3D11 ve görsel önizleme | Gerçek biçim desteği işletim sistemi kodeklerine bağlı. Şifreli PDF açma yok |
+| Kişisel Cloud ve depolama | Sürüm, tekilleştirme, üç cihaz arasında izinli kopya, 100 sonuçlu sayfalar, kategori, büyük ve tekrar eden içerik, fiziksel ve mantıksal bayt ayrımı | Uzak hedefler ve alan göstergesi | Yönetilen çoklu kopya, WebDAV, Explorer bağlama ve genel disk analizi yok. Analiz Cloud kayıtlarıyla sınırlı |
+| Veri taşıma | Kullanıcı onayında envanteri yeniden kontrol, ayrı hedef, kaynak koruma ve doğrulanmış toplu kopya | Flutter yeni cihaz sihirbazı | Uygulama, sistem ayarları ve anahtarların otomatik klonlanması desteklenmez |
+| Eşitleme | Tek yönlü sürüm alma, çift taraflı tercihe bağlı birleştirme, çakışmada iki kopya, toplu değişiklik koruması | Wi-Fi, güç, pil, sıcaklık ve medya koşulları | Android kamera ağacı izleyicisi ve süreç dışı işçi yok. Silme yedeklere yayılmaz |
+| Kasa | Argon2id ve XChaCha20-Poly1305 akışı, yanlış parola, son blok, tek kullanımlık çıkış ve doğrulama | Android SAF doğrudan dosya tanıtıcıları, Windows seçili dosya | Dizin kasası, biyometrik anahtar sarma ve birleşik kasa yedeği eksik. Parolasız kurtarma yok |
+| Elle yedek ve kurtarma | Restic gerçek dosya, depo kontrolü, temiz profilden eski sürüm ve seçili kurtarma | Windows disk ve program envanteri, seçili kaynaklar, manuel işlem | Yönetilen dağıtım, HTTPS append-only depo, fiziksel disk eşlemesi ve uygulama yeniden kurulumu eksik. Format güvenliği garantisi yok |
+| Flutter ve platformlar | Runner dosya yerleşimi, sınırlı Kotlin tür ve Dart sözdizimi kontrolleri | Türkçe, açık/koyu, telefon, tablet ve masaüstü panelleri, FFI, JNI ve platform kanalları | Flutter SDK ve hedef platform çalıştırması yok. Tam ürün kabulü, dağıtım ve performans ölçümü bekliyor |
+
+## Geçmiş kayıtlar
+
+Aşağıdaki notlar yazıldıkları aşamayı yansıtır. Güncel durum için yukarıdaki tablo geçerlidir.
 
 ## Önceki istemciler ve erken testler
 

@@ -1,9 +1,12 @@
 # Değişiklikler
 
-## 0.6.1-dev · yayımlanmadı
+## 0.6.1-dev ve 0.7 panel çalışması · yayımlanmadı
 
-- Yetki süreli ikili Iroh video akışı, Android MediaCodec kaynağı, sınırlı kare kuyruğu, izleyici zaman aşımı ve yerel bit hızı geri bildirimi. Gerçek görüntü ve ses doğrulanmadı.
-- 0.7 için PhoneBox tabanlı iki panel şablonu ve istek üzerine sistem bilgisi. Kapsam [FEATURES.md](FEATURES.md) içinde.
+- Iroh video ve ses, FFmpeg ve MediaCodec, ana karede çözünürlük geçişi, ayrı giriş onayı ve sistem sesi izni.
+- PhoneBox düzeni, ses profilleri ve cihaz sağlığı, NectarLink temelli korumalı metin geçmişi, Android telefon taslakları ve bildirim sayıları.
+- Cloud alan analizi, kullanıcı onaylı veri taşıma, Android kasa ve klasör köprüleri, Windows PDF ve medya görüntüleme.
+- Yerel onaylı WinGet değişikliği, imzalı eş güncellemesini kurmadan alma. Paylaşım nesli ve özeti birlikte eksik eski canlı işler yeniden seçim gerektirir.
+- [Durumlar](FEATURES.md) ve [platform testleri](DEVICE_TESTS.md) ayrı tutulur.
 
 ## 0.6.0-dev · yayımlanmadı
 

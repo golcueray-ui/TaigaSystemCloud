@@ -66,3 +66,6 @@ Yeni harici motor eklenmedi. Android sistemindeki DocumentsContract, ProxyFileDe
 ### 0.6.1 ve 0.7 panel çalışması
 
 PhoneBox MIT yerleşim işlevleri Rust'a, scrcpy Apache-2.0 biçim seçimi Kotlin'e uyarlandı. Kaynaklar ve kararlar [INTEGRATIONS.md](INTEGRATIONS.md), lisans metinleri [engine/licenses](engine/licenses) altında. Yeni .NET hizmeti, ADB sunucusu veya ikinci P2P motoru yok. windows-sys 0.61.2 Appx özelliği yerel App Installer çözümlemesi için açıldı. WinGet dağıtılmıyor. Sorgu yalnız uygun Windows kurulumlarında kullanılabilir. Donanım kodekleri ve patent koşulları dağıtım öncesinde ayrıca değerlendirilmeli.
+
+### Devam oturumu
+Tether MIT ses tamponu ve örnek dönüşümleri, PhoneBox MIT süreç ve sıcaklık uyarlamaları mevcut kaynaklara eklendi. Windows SDK içinde DXGI, PSAPI, Windows.Data.Pdf, MediaPlayer, D3D11, WASAPI ve winmm kullanılıyor. Android SAF, MediaPlayer, AudioPlaybackCapture ve sistem niyetleri ayrı hizmet paketi gerektirmez. İmzalı indirme Iroh, semver ve BLAKE3 ile mevcut kuyruğu kullanır. Dosya eşlemesi ve gerçek entegrasyon sınırları [INTEGRATIONS.md](INTEGRATIONS.md) içinde. Testteki GPL yazılım kodlayıcıları uygulamaya dağıtılmadı. Seçilecek FFmpeg derlemesinin lisans bayrakları ile patent ve dağıtım koşulları ayrıca kontrol edilmelidir.

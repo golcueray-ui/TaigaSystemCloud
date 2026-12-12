@@ -1,15 +1,26 @@
-# Devam noktası · 0.6.1-dev · 2026-12-12
+# Devam noktası · 0.6.1-dev ve 0.7 entegrasyonları · 2026-12-12
+
 ## Güncel durum · feature/bootstrap
 
-099f259 üzerindeki dört yerel değişiklik b733ebc ile korundu. Rust + Flutter + Kotlin korunuyor. Son uygulama değişikliği 458b2ca. 0.6.1-dev geliştirme sürümüdür. 0.7 panel çalışması başladı. Sürümler yayımlanmadı. [Fiziksel testler](DEVICE_TESTS.md) bekliyor. Kullanıcı izin verene kadar tam derleme, paket, çapraz derleme, Actions, release ve ücretli işlem yok. Java/Swing tarihsel.
+Son kaynak kaydı `55f2827`. Bu bölüm aşağıdaki eski görev günlüklerinden önce okunmalı. Ana dal korunuyor. Java/Swing tarihsel. Tam derleme, çapraz derleme, kurulum paketi, Actions, yayın ve ücretli işlem için izin yok. Sürüm yayımlanmadı. [Kabul tablosu](FEATURES.md), [entegrasyonlar](INTEGRATIONS.md), [güvenlik](SECURITY.md), [test kanıtları](TESTING.md) ve [cihaz listesi](DEVICE_TESTS.md) geçerlidir.
 
-- Bu oturumda [30 kaynak incelemesi](INTEGRATIONS.md), üç kod uyarlaması, Taiga Apps, yerel işlem bildirimleri, ağ sayaçları, sınırlı video akışı, Android MediaCodec kaynağı, panel ve boşta zamanlayıcı değişiklikleri kaydedildi. Ayrıntılı geçmiş aşağıda. Kaynak seçerken [lisans yükümlülüklerini](THIRD_PARTY_NOTICES.md) koru.
-- Öncelik Android gerçek JNI ve Flutter doğrulaması ile Windows video yolunu tamamlamak. Windows grafik yakalama çıkışını sistem kodeğine bağlamadan ve iki uçta doğrulamadan yüksek hızlı platformlar arası kontrol vaat etme. Video yalnız görüntüleme izni taşır. Ayrı giriş oturumu tasarla. Destek cihazlarında kişisel kaynaklar kapalı kalmalı.
-- Önce [gerçek durumları](FEATURES.md), [test günlüğünü](TESTING.md) ve ilgili [güvenlik sınırlarını](SECURITY.md) oku. Çalışan modülü baştan yazma. Yeni oturumda Git durumunu kontrol et.
-- Son hedefli kontrollerden biri, mevcut imzalı eşleştirme ve çift yönlü aktarım testiydi. Son kaynakta geçti. Yerel Iroh düğümleriyle güven, kesintiden devam, üç cihazlı kopya ve çakışma koruması sınandı. Temiz bir Linux uygulama dizininden yalnız seçilen eski dosya Restic ile kurtarıldı.
-- Sonraki kaynak işleri Windows PDF/medya tüketicisi, SAF büyük dizin sayfalama ve yarıda kesilen geçici kopya temizliği, paylaşım kökü değişince eski kuyruk işlerini durdurma. JPEG uyumluluk yolu 2 kare/sn ile sınırlı. Ses ve gerçek donanım doğrulaması bekliyor.
-- Derleme izni geldiğinde [BUILD.md](BUILD.md) başındaki izole Flutter taşıyıcı akışını doğrula. Flutter pub kilidi, analiz ve widget testleri, Windows SDK/C++ kayıt noktası, DLL, Android JNI, gerçek Keystore/DPAPI yeniden açma, iki fiziksel cihazda QR ve giriş reddi/durdurma ilk sırada. Windows uygulamasında Restic çalıştırılabilir dosyası henüz paketli değil.
-- Özel relay ve REST sunucusu yok. Gerçek CGNAT/ağ değişimi ve append-only testini kendi izinli ortamında yap. Veri kaybına karşı fiziksel olarak ayrı yedek ve çevrimdışı anahtarla geri dönüş denemesi yapılmadan format önerme.
+`8333fda` sonrasındaki önceden kaydedilmiş FFmpeg, Tether, NectarLink, PhoneBox, MediaCodec ve Iroh çalışması korundu. Devamda uzak ve yerel `7e03266` eşitti. Mevcut 30 kaynak klonu yeniden indirilmedi.
+
+| Kayıt | Devam oturumunda bağlanan kapsam |
+|---|---|
+| e3fee06 · d633f70 | Cloud mantıksal boyut, tekil içerik ve gerçek disk alanı. Android SAF kasa okuma ve doğrulama sonrası dışa aktarma |
+| ec4425d · 6bc0174 | Tether ses politikası, oturuma bağlı sistem sesi, FFmpeg çözünürlük ve donanım seçimi |
+| 4d79d5e · 58f7526 | Yerel onaylı WinGet, Android mağaza, telefon taslağı, seçilen genel bildirimlerin sayısı |
+| e07f932 · 78a27a6 · a6b5605 | Paylaşım nesline bağlı kuyruk, SAF sayfalama ve çalışma alanı içe aktarımı, yeni cihaz kopyalama sihirbazı |
+| 9d36bea | İzinli cihaz sağlığı, pil sıcaklığı ve ısıl uyarıda yeni eşitlemeyi bekletme, Windows uygulama ve grafik belleği |
+| 2227813 · 0ffedd0 | Ortak salt okunur medya köprüsü, Windows PDF ve MediaPlayer, Android ileri geri arama |
+| 55f2827 | Manuel eş güncellemesi, iki kez imza doğrulaması, kuyrukta yayın özeti ve boyut sabitleme |
+
+**Geçiş uyarısı:** Eski canlı işin paylaşım nesli ve doğrulanmış içerik özeti birlikte eksikse otomatik devam yerine iptal edilir. Kullanıcının kaynağı yeniden seçmesi gerekir. Kaynak dosya silinmez. Önceki profil veya yedek anahtarları atılmamalı.
+
+Linux hedefli sonuçları Windows ve Android kabulü sayma. Özellikle WGC/D3D11, Windows.Data.Pdf, MediaPlayer, gerçek JNI, MediaProjection, Android sağlayıcıları, WinGet, Flutter tür analizi ve arka planda süreç sonlandırma doğrulanmadı. Masaüstü kamera/mikrofon aygıt yönlendirmesi, tam sistem bildirimleri, telefon geçmişi ve işletim sistemi yükleyicisi mevcut değil. [FEATURES.md](FEATURES.md) C sütunu eksik kapsamı ayrıştırır. Otomatik yedek, otomatik güncelleme ve gizli erişim eklenmedi.
+
+## Tarihsel geliştirme kayıtları
 
 ## 0.4 çalışma adımları
 

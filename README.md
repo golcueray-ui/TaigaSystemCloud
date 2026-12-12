@@ -4,7 +4,7 @@
 
 [Rust motoru](engine/src/app.rs) Iroh eşleştirmesi, izinli dosya yönetimi, kalıcı aktarım, sürümlü Cloud ve eşitleme sunar. Restic ile temiz profilden kurtarma Linux üzerinde denendi. Ekran ve giriş bağdaştırıcıları cihaz doğrulaması bekliyor. [Flutter kaynakları](ui/lib/main.dart) henüz platformlarla derlenmedi. Bu sürüm için indirilebilir paket yok. [Kapsam](FEATURES.md) ve [testler](TESTING.md).
 
-[Kaynak entegrasyonları](INTEGRATIONS.md) arasında PhoneBox panel düzeni, NectarLink istek sınırı ve scrcpy MediaCodec ayarları var. Android video izleme geliştirme aşamasındadır. Windows ile yüksek hızlı video ve ses henüz yok. [Cihaz kabul listesi](DEVICE_TESTS.md) tamamlanmadı.
+[Kaynak entegrasyonları](INTEGRATIONS.md) arasında PhoneBox panel düzeni, NectarLink istek sınırı ve scrcpy MediaCodec ayarları var. Windows ve Android için video ve sistem sesi kaynakları mevcut. Linux üzerinde FFmpeg ve iki Iroh ucu sınandı. Fiziksel FPS, gecikme ve ses uyumu henüz ölçülmedi. [Cihaz kabul listesi](DEVICE_TESTS.md) tamamlanmadı.
 
 **Developed by TaigaLabs** · Personal Device Ecosystem
 
