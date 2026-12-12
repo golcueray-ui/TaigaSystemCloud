@@ -175,6 +175,10 @@ fn winget_path() -> Result<PathBuf> {
 
 #[cfg(windows)]
 pub(super) fn check_apps() -> Result<String> {
+    read_report(&LIST_UPDATES)
+}
+#[cfg(windows)]
+fn read_report(args: &[&str]) -> Result<String> {
     use std::{
         io::Read,
         os::windows::process::CommandExt,
@@ -184,7 +188,7 @@ pub(super) fn check_apps() -> Result<String> {
     use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
     let bin = winget_path()?;
     let mut child = Command::new(&bin)
-        .args(LIST_UPDATES)
+        .args(args)
         .current_dir(bin.parent().context("Paket yolu yok")?)
         .creation_flags(CREATE_NO_WINDOW)
         .stdin(Stdio::null())
@@ -236,5 +240,188 @@ fn listing_only() -> Result<()> {
     assert_eq!(update_report(b"A\r\nB\0")?, "A\nB");
     assert!(update_report(&vec![65; 128 * 1024 + 1]).is_err());
     assert!(update_report(&[0xff]).is_err());
+    Ok(())
+}
+#[cfg(any(windows, test))]
+fn package_args<'a>(action: &'a str, id: &'a str) -> Result<[&'a str; 7]> {
+    ensure!(
+        matches!(action, "show" | "install" | "upgrade" | "uninstall"),
+        "Desteklenmeyen işlem"
+    );
+    ensure!(
+        id.len() <= 128
+            && id.contains('.')
+            && id.split('.').all(|part| {
+                part.as_bytes()
+                    .first()
+                    .is_some_and(u8::is_ascii_alphanumeric)
+                    && part
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+            }),
+        "Tam paket kimliği gerekli"
+    );
+    Ok([
+        action,
+        "--id",
+        id,
+        "--exact",
+        "--source",
+        "winget",
+        if action == "show" {
+            "--disable-interactivity"
+        } else {
+            "--interactive"
+        },
+    ])
+}
+
+#[cfg(any(windows, test))]
+impl Node {
+    pub(super) fn approve_change(&self, mut req: Value) -> Result<(String, String)> {
+        let pass = zeroize::Zeroizing::new(match req["password"].take() {
+            Value::String(s) => s,
+            _ => bail!("Sahip parolası gerekli"),
+        });
+        let id = field(&req, "package")?;
+        let action = field(&req, "action")?;
+        package_args(action, id)?;
+        ensure!(
+            action != "show" && req["confirm"] == true && req["peer"].is_null(),
+            "Yerel onay gerekli"
+        );
+        let mut s = self.state.lock().unwrap();
+        ensure!(s.visible, "Uygulama kapalı");
+        let (reviewed, at) = s.reviewed.take().context("Önce paket ayrıntılarını açın")?;
+        ensure!(
+            reviewed == id && at.elapsed() < Duration::from_secs(120),
+            "Paket incelemesi geçersiz"
+        );
+        s.session.authenticate("login", &pass, "")?;
+        Ok((action.into(), id.into()))
+    }
+    #[cfg(windows)]
+    pub(super) async fn local_package(&self, msg: Value) -> Result<Value> {
+        let _slot = self.backups.try_acquire().context("Yerel motor meşgul")?;
+        if msg["action"] == "show" {
+            ensure!(
+                msg["peer"].is_null() && msg["confirm"] == true,
+                "Yerel onay gerekli"
+            );
+            {
+                let mut s = self.state.lock().unwrap();
+                ensure!(s.visible, "Uygulama kapalı");
+                s.reviewed = None;
+            }
+            let id = field(&msg, "package")?.to_owned();
+            let name = id.clone();
+            let report =
+                tokio::task::spawn_blocking(move || read_report(&package_args("show", &name)?))
+                    .await??;
+            let mut s = self.state.lock().unwrap();
+            ensure!(s.visible, "Uygulama kapalı");
+            s.reviewed = Some((id, Instant::now()));
+            return Ok(json!(report));
+        }
+        let (action, id) = self.approve_change(msg)?;
+        let label = match action.as_str() {
+            "install" => "Kurulum",
+            "upgrade" => "Güncelleme",
+            _ => "Kaldırma",
+        };
+        let result = tokio::task::spawn_blocking(move || -> Result<()> {
+            use std::os::windows::process::CommandExt;
+            use windows_sys::Win32::System::Threading::CREATE_NEW_CONSOLE;
+            let bin = winget_path()?;
+            let status = std::process::Command::new(&bin)
+                .current_dir(bin.parent().context("Paket yolu")?)
+                .args(package_args(&action, &id)?)
+                .creation_flags(CREATE_NEW_CONSOLE)
+                .status()?;
+            ensure!(
+                status.success(),
+                "WinGet iptal edildi veya işlemi tamamlayamadı ({status})"
+            );
+            Ok(())
+        })
+        .await?;
+        let outcome = if result.is_ok() {
+            "tamamlandı"
+        } else {
+            "tamamlanamadı"
+        };
+        self.state
+            .lock()
+            .unwrap()
+            .notice(self.id, "Taiga Apps", &format!("{label} {outcome}"));
+        result?;
+        Ok(json!(true))
+    }
+}
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn package_review() -> Result<()> {
+    for bad in [
+        "--all",
+        "a.b --silent",
+        "a..b",
+        "a.\\b",
+        "a/b",
+        "a.b;",
+        "a.b\n",
+        "a.b&c",
+        "a.-x",
+        "a.ç",
+    ] {
+        assert!(package_args("install", bad).is_err());
+    }
+    assert!(package_args("exec", "Vendor.App").is_err());
+    for op in ["install", "upgrade", "uninstall"] {
+        assert_eq!(
+            package_args(op, "Vendor.App")?,
+            [
+                op,
+                "--id",
+                "Vendor.App",
+                "--exact",
+                "--source",
+                "winget",
+                "--interactive"
+            ]
+        );
+    }
+    let tmp = tempfile::tempdir()?;
+    let n = super::tests::device(tmp.path().join("local")).await?;
+    let pass = iroh::SecretKey::generate().public().to_string();
+    n.state
+        .lock()
+        .unwrap()
+        .session
+        .authenticate("setup", &pass, "")?;
+    let req = json!({"package":"Vendor.App","action":"install","confirm":true,"password":pass});
+    let review = || n.state.lock().unwrap().reviewed = Some(("Vendor.App".into(), Instant::now()));
+    assert!(n.approve_change(req.clone()).is_err());
+    review();
+    for (key, val) in [
+        ("peer", json!(n.id.to_string())),
+        ("confirm", json!(false)),
+        ("password", json!("wrong")),
+        ("package", json!("Other.App")),
+    ] {
+        review();
+        let mut bad = req.clone();
+        bad[key] = val;
+        assert!(n.approve_change(bad).is_err());
+    }
+    review();
+    n.command(json!({"op":"visibility","visible":false}))
+        .await?;
+    n.command(json!({"op":"visibility","visible":true})).await?;
+    assert!(n.approve_change(req.clone()).is_err());
+    review();
+    assert!(n.approve_change(req.clone()).is_ok());
+    assert!(n.approve_change(req).is_err());
+    n.endpoint().close().await;
+    n.store.shutdown().await?;
     Ok(())
 }

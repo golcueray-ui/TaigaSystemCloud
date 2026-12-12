@@ -119,6 +119,8 @@ struct State {
     visible: bool,
     offline: bool,
     media_pending: Option<deck::Request>,
+    #[cfg(any(test, windows))]
+    reviewed: Option<(String, Instant)>,
     notifications: Vec<Value>,
     ringing: Option<devices::Ring>,
     last_wake: Option<Instant>,
@@ -251,6 +253,8 @@ impl Node {
                 visible: true,
                 offline: false,
                 media_pending: None,
+                #[cfg(any(test, windows))]
+                reviewed: None,
                 notifications: vec![],
                 ringing: None,
                 last_wake: None,
@@ -779,6 +783,8 @@ impl Node {
                 Ok(Value::Null)
             }
             #[cfg(windows)]
+            "localPackage" => self.local_package(msg).await,
+            #[cfg(windows)]
             "localUpdates" => {
                 ensure!(
                     msg["confirm"] == true
@@ -878,6 +884,10 @@ impl Node {
                 let mut s = self.state.lock().unwrap();
                 s.visible = msg["visible"] == true;
                 if !s.visible {
+                    #[cfg(any(test, windows))]
+                    {
+                        s.reviewed = None;
+                    }
                     s.pending = None;
                     s.gate = Gate::default();
                     s.media_pending = None;
@@ -1389,6 +1399,7 @@ async fn admin_isolation() -> Result<()> {
         "apps",
         "clip",
         "mediaRequest",
+        "localPackage",
         "profiles",
         "history",
         "download",

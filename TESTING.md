@@ -102,3 +102,5 @@ video_input_scope iki yerel Iroh ucunda görüntülü oturum içinde Türkçe me
 ## Canlı oturum · sistem sesi
 
 `cargo test --offline --locked --features app --lib -- app::sound_mix app::video app::playback` 25 geçti. Tether tampon politikası, kanal dönüşümü, örnekleme ve sınırlar, iki uçlu Iroh ses izni, eski üretici numarasının reddi, video ve tek kullanımlık giriş sınandı. Filtrede atlanan codec_over_iroh ayrıca scripts/test-codec.py üzerinden geçti. Linux FFmpeg yazılım yolunda AVC 8/8 ve HEVC 8/8. Flutter runner kopyalama testi, Clippy, screen.dart sözdizimi ve API 35 Kotlin tür kontrolü geçti. Kotlin denetiminde Flutter sınıflarının metot imzaları taklit edildi. Windows C++, Android bağlama, donanımsal kodlama ve ses çıkışı doğrulanmadı.
+
+Taiga Apps · app::catalog ve admin_isolation, beş test geçti. Kimlik ve argüman sınırları, uzak ve sahte yönetici, parola, onay ve yeniden kullanım denendi. WinGet veya kurulum çalıştırılmadı.

@@ -36,3 +36,5 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 - [ ] Denetim kapalıyken giriş reddi, süresi geçmiş bilet, öndeki Edit alanına Türkçe, parola alanı reddi, Android dokunma ve erişilebilirlik kapatma. Monitör yalnız görüntüleme.
 - [ ] PhoneBox oturum kimliği değişince yanlış uygulama etkilenmemeli. Mikrofon sessize alma, koşullu profil, Android oynatıcı ve uzak onayın 30 saniye içinde geri alınması.
 - [ ] İki yönde pano, OTP engeli, geçmiş kapalı varsayılan, silme, şifreli geçmişin yeniden açılması, arka planda ve destek rolünde paylaşım reddi.
+
+- [ ] Windows izole test hesabında güvenilir tek WinGet paketini incele. Uygulamayı gizleme, yanlış parola ve vazgeçme değişiklik başlatmamalı. Kurulum, güncelleme ve kaldırmada görünür Windows onaylarını, yetkisiz isteği ve gerçek çıkış kodlarını doğrula. Android mağazası olmayan profilde dürüst hata.

@@ -104,11 +104,11 @@ class MainActivity : FlutterActivity() {
                 } else vault.start(encrypt, pass, result)
                 return@setMethodCallHandler
             }
-            if (call.method == "apps" || call.method == "appDetails") {
+            if (call.method in setOf("apps", "appDetails", "appStore")) {
                 if (!started || isFinishing || isDestroyed) {
                     result.error("apps", "Cihaz kapalı", null)
-                } else if (call.method == "appDetails") {
-                    result.success(runCatching { apps.details(requireNotNull(call.argument<String>("package"))) }.isSuccess)
+                } else if (call.method != "apps") {
+                    result.success(runCatching { check(hasWindowFocus()); apps.details(requireNotNull(call.argument<String>("package")), call.method == "appStore") }.isSuccess)
                 } else worker.execute {
                     val rows = runCatching { apps.list() }
                     runOnUiThread {

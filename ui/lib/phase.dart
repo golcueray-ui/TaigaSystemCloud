@@ -389,6 +389,90 @@ class _AppListState extends State<AppList> with Operations<AppList> {
   String source = '', target = '', query = '';
   List rows = [];
   final selected = <int>{};
+  void manage(String action, String label) => run(() async {
+    final id = (await ask(
+      context,
+      'WinGet paket kimliği · Yayıncı.Uygulama',
+    ))?.trim();
+    if (id == null || !mounted) return;
+    if (!await details(
+          context,
+          'Paket bilgisi alınsın mı?',
+          Text('$id\nWindows, WinGet kaynağını internetten sorgulayacak.'),
+          accept: 'İncele',
+        ) ||
+        !mounted)
+      return;
+    final report = await command('localPackage', {
+      'package': id,
+      'action': 'show',
+      'confirm': true,
+    });
+    if (!mounted) return;
+    final pass = TextEditingController();
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('$label · $id'),
+          content: SizedBox(
+            width: 540,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SelectableText(report as String),
+                  const Divider(),
+                  Text(
+                    action == 'uninstall'
+                        ? 'Kaldırma sırasında uygulama verileri silinebilir. Yedeğinizi denetleyin.'
+                        : 'Yayıncıyı ve lisansı kontrol edin. Kurulum cihazda değişiklik yapabilir.',
+                  ),
+                  const Text(
+                    'Yalnız bu bilgisayarda çalışır. İki dakika içinde onaylayın. Windows ek onay isteyebilir.',
+                  ),
+                  TextField(
+                    controller: pass,
+                    obscureText: true,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Taiga sahip parolası',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(label),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      final change = command('localPackage', {
+        'package': id,
+        'action': action,
+        'password': pass.text,
+        'confirm': true,
+      });
+      pass.clear();
+      await change;
+      rows = [];
+      selected.clear();
+      message('WinGet işlemi tamamlandı. Güncel listeyi yenileyin.');
+    } finally {
+      pass.clear();
+      pass.dispose();
+    }
+  });
   void checkUpdates() => run(() async {
     if (!await details(
           context,
@@ -508,6 +592,23 @@ class _AppListState extends State<AppList> with Operations<AppList> {
                         icon: const Icon(Icons.update),
                         label: const Text('WinGet güncellemelerini denetle'),
                       ),
+                    if (Platform.isWindows && source.isEmpty)
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final op in const {
+                            'install': 'Yükle',
+                            'upgrade': 'Güncelle',
+                            'uninstall': 'Kaldır',
+                          }.entries)
+                            OutlinedButton(
+                              onPressed: busy
+                                  ? null
+                                  : () => manage(op.key, op.value),
+                              child: Text(op.value),
+                            ),
+                        ],
+                      ),
                     TextField(
                       decoration: const InputDecoration(
                         labelText: 'Uygulama ara',
@@ -560,15 +661,25 @@ class _AppListState extends State<AppList> with Operations<AppList> {
                       )
                     : null,
                 trailing: source.isEmpty && Platform.isAndroid
-                    ? IconButton(
-                        icon: const Icon(Icons.settings),
-                        tooltip: 'Android uygulama bilgileri',
-                        onPressed: () => run(() async {
-                          if (await channel.invokeMethod('appDetails', {
+                    ? PopupMenuButton<String>(
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'appDetails',
+                            child: Text('Bilgi ve kaldırma ayarları'),
+                          ),
+                          PopupMenuItem(
+                            value: 'appStore',
+                            child: Text('Play Store’da aç'),
+                          ),
+                        ],
+                        onSelected: (op) => run(() async {
+                          if (await channel.invokeMethod(op, {
                                 'package': row['package'],
                               }) !=
                               true)
-                            throw StateError('Ayarlar açılamadı');
+                            throw StateError(
+                              'Android ayarları veya mağaza açılamadı.',
+                            );
                         }),
                       )
                     : null,

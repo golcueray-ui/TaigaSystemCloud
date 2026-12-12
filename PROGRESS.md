@@ -151,3 +151,5 @@ Cloud · Hedefte arama, sabit dizin sınırı, güncel ve büyük dosyalar, tekr
 Android kasa · Sistem belge seçimi, anonim geçici çıktı, süreli tek kullanımlık yayın ve BLAKE3 geri okuma eklendi. İki Rust testi geçti. Gerçek SAF ve JNI cihaz bekliyor.
 
 Sistem sesi · Tether tamponu ve dönüşümü, Iroh datagramları, Windows WASAPI ve Android Playback Capture, Flutter çift onayı kaynakta. 25 hedefli test ve FFmpeg döngüsü geçti. Cihaz sesi, hız ve platform bağlaması doğrulanmadı.
+
+Taiga Apps · WinGet tek paket inceleme, sahip parolası, etkileşimli kurulum, güncelleme ve kaldırma ile görünür Android paketi için mağaza bağlantısı eklendi. Beş yetki testi geçti. Windows ve Android çalışma zamanı bekleniyor.

@@ -27,8 +27,13 @@ class AppCatalog(private val context: Context) {
         visible = rows.mapNotNull { it["package"] }.toSet()
         return rows
     }
-    fun details(id: String) {
+    fun details(id: String, store: Boolean) {
         require(id in visible)
+        if (store) {
+            val uri = Uri.Builder().scheme("market").authority("details").appendQueryParameter("id", id).build()
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.android.vending"))
+            return
+        }
         context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", id, null)))
     }
 }
