@@ -84,3 +84,5 @@ Yaşam döngüsü · Yeni kuyruk işi ve eşitleme görünürlük bekliyor. Gizl
 8333fda sonrası · FFmpeg ve Tether uyarlaması ile H.264 ve H.265 gerçek Linux yazılım döngüsü 8+8 kare geçti. Dört Rust video ve giriş testi geçti. Windows sürücüsü ve gerçek ekran cihaz bekliyor.
 
 Windows video · WGC pencere ve monitör seçimi, FFmpeg SDK koşullu kodlama ve izleyici, Flutter bağlantısı eklendi. Geçici taşıyıcı testi ve Dart sözdizimi geçti. Windows derlemesi ve donanım testi yapılmadı.
+
+codec_over_iroh ve scripts/test-codec.py geçti. İki yönde başlık ve sekizer kare aynı baytlarla ulaştı, çözülen test görüntülerinin piksel ve boyut kontrolü geçti. Gerçek zamanlı performans ölçülmedi.

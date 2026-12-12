@@ -222,3 +222,60 @@ fn bounded_video_feedback() -> Result<()> {
     assert_eq!(feed.as_mut().unwrap().feedback(), 0);
     Ok(())
 }
+
+#[cfg(test)]
+#[ignore = "scripts/test-codec.py supplies real local FFmpeg samples"]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn codec_over_iroh() -> Result<()> {
+    use std::{fs, io::Write};
+    let dir = PathBuf::from(std::env::var_os("TAIGA_TEST_VIDEO").context("sample dir")?);
+    let tmp = tempfile::tempdir()?;
+    let a = super::tests::device(tmp.path().join("a")).await?;
+    let b = super::tests::device(tmp.path().join("b")).await?;
+    for (src, dst, codec) in [(&a, &b, "avc"), (&b, &a, "hevc")] {
+        src.remember(dst.id)?;
+        dst.remember(src.id)?;
+        dst.hint(src.id, src.address());
+        let data = fs::read(dir.join(codec))?;
+        let mut bytes = data.as_slice();
+        let mut packets = vec![];
+        while !bytes.is_empty() {
+            let len = u32::from_be_bytes(bytes[..4].try_into()?) as usize;
+            packets.push(&bytes[4..4 + len]);
+            bytes = &bytes[4 + len..];
+        }
+        assert_eq!(packets.len(), 9);
+        src.start_screen(dst.id)?;
+        src.video_packet(packets[0].to_vec())?;
+        let mut out = vec![];
+        let mut index = 0;
+        let _ = timeout(
+            WAIT,
+            dst.receive_video(src.id, |packet| {
+                assert_eq!(packet, packets[index]);
+                out.write_all(&(packet.len() as u32).to_be_bytes())?;
+                out.write_all(packet)?;
+                index += 1;
+                if index == packets.len() {
+                    src.stop_screen();
+                } else {
+                    src.video_packet(packets[index].to_vec())?;
+                }
+                Ok(())
+            }),
+        )
+        .await?;
+        assert_eq!(index, 9);
+        assert_eq!(out, data);
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(dir.join(format!("{codec}.received")))?
+            .write_all(&out)?;
+    }
+    for n in [a, b] {
+        n.endpoint().close().await;
+        n.store.shutdown().await?;
+    }
+    Ok(())
+}
