@@ -62,3 +62,5 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 0.6.1 çalışması · video_scope iki Iroh ucu ile izinsiz bağlantı, boyut sınırı, ana kareyi bekleme ve oturum sonlandırmayı sınadı. Sentetik baytlar kullanıldı, gerçek kodek ve FPS ölçümü yok.
 
 0.6.1-dev · Android H.264/H.265 gönderici ve çözümleyici kaynağı, JNI ile Iroh ve Flutter seçimleri. ProjectionService, GestureService ve VideoCodec izole API 35 Kotlin kontrolü geçti. JNI ve gerçek görüntü doğrulanmadı. Windows video, ses, yüksek hızlı giriş yok.
+
+0.7 çalışma alanı · PhoneBox MIT yerleşimi, iki şablon, kalıcı kart seçimi, Android yerel medya sesi ve talep üzerine ölçümler. Özgün JS karşılaştırması, iki Rust panel testi ve Linux Clippy geçti. Android ses ve Windows metrikleri cihaz bekliyor.

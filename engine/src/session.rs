@@ -103,31 +103,6 @@ impl Session {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn persistent_trust_and_lock() -> Result<()> {
-        let dir = tempfile::tempdir()?;
-        let path = dir.path().join("trusted.tsc");
-        let pass = Zeroizing::new(iroh::SecretKey::generate().public().to_string());
-        let peer = iroh::SecretKey::generate().public();
-        let open = |new| Session::open(path.clone(), pass.clone(), new);
-        let mut first = open(true)?;
-        let id = first.id();
-        assert!(open(false).is_err());
-        first.remember(peer)?;
-        drop(first);
-        let mut next = open(false)?;
-        assert_eq!(id, next.id());
-        next.require(peer)?;
-        next.revoke(peer)?;
-        drop(next);
-        assert!(open(false)?.require(peer).is_err());
-        Ok(())
-    }
-}
-
 #[cfg(feature = "app")]
 impl Session {
     pub(crate) fn support(&self, id: EndpointId) -> bool {
@@ -208,5 +183,30 @@ impl Session {
             return Err(err);
         }
         Ok(Some(code))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn persistent_trust_and_lock() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("trusted.tsc");
+        let pass = Zeroizing::new(iroh::SecretKey::generate().public().to_string());
+        let peer = iroh::SecretKey::generate().public();
+        let open = |new| Session::open(path.clone(), pass.clone(), new);
+        let mut first = open(true)?;
+        let id = first.id();
+        assert!(open(false).is_err());
+        first.remember(peer)?;
+        drop(first);
+        let mut next = open(false)?;
+        assert_eq!(id, next.id());
+        next.require(peer)?;
+        next.revoke(peer)?;
+        drop(next);
+        assert!(open(false)?.require(peer).is_err());
+        Ok(())
     }
 }

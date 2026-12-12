@@ -76,3 +76,7 @@ Copyright (C) 2018 Genymobile
 Copyright (C) 2018-2026 Romain Vimont
 
 [Apache License 2.0](engine/licenses/scrcpy-Apache-2.0.txt). VideoCodec.kt adapts SurfaceEncoder.createFormat from Genymobile/scrcpy 3d624f8bab1295f3e8afc104296024128f62189a. TaigaLabs changed resolution, frame target, bit rate and latency settings and uses the public MediaProjection session. No scrcpy server is bundled.
+
+### PhoneBox
+Copyright (c) 2026 Ersin KOÇ. [MIT License](engine/licenses/PhoneBox-MIT.txt).
+engine/src/app/dashboard.rs is a TaigaLabs Rust adaptation of gridForViewport, portraitLayout, portraitSize and widget-based demand checks from ersinkoc/phonebox 2c455b7d5cbb70f9d54258d0053ba67972e00178.

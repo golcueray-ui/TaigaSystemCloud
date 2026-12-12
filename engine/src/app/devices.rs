@@ -46,7 +46,7 @@ impl Node {
     }
     pub(super) fn metrics(&self) -> Value {
         #[cfg(windows)]
-        let health = windows_health();
+        let health = windows_health(true, true, true);
         #[cfg(not(windows))]
         let health = self.automation.health();
         json!({"os":std::env::consts::OS,"arch":std::env::consts::ARCH,"health":health,
@@ -65,7 +65,7 @@ fn cpu_percent(previous: (u64, u64), now: (u64, u64)) -> Option<u64> {
 }
 
 #[cfg(windows)]
-fn windows_health() -> Value {
+pub(super) fn windows_health(cpu: bool, ram: bool, power: bool) -> Value {
     use windows_sys::Win32::{
         Foundation::FILETIME,
         System::{
@@ -89,18 +89,19 @@ fn windows_health() -> Value {
     let ticks = |v: FILETIME| (u64::from(v.dwHighDateTime) << 32) | u64::from(v.dwLowDateTime);
     // All output buffers are stack owned and of the corresponding Win32 types.
     unsafe {
-        if GlobalMemoryStatusEx(&mut memory) != 0 {
+        if ram && GlobalMemoryStatusEx(&mut memory) != 0 {
             info["memory"] = json!(memory.ullTotalPhys);
             info["available"] = json!(memory.ullAvailPhys);
         }
-        if GetSystemPowerStatus(&mut battery) != 0
+        if power
+            && GetSystemPowerStatus(&mut battery) != 0
             && battery.BatteryLifePercent <= 100
             && battery.BatteryFlag & 128 == 0
         {
             info["battery"] = json!(battery.BatteryLifePercent);
             info["charging"] = json!(battery.BatteryFlag & 8 != 0);
         }
-        if GetSystemTimes(&mut idle, &mut kernel, &mut user) != 0 {
+        if cpu && GetSystemTimes(&mut idle, &mut kernel, &mut user) != 0 {
             let sample = (ticks(idle), ticks(kernel) + ticks(user));
             if let Some(old) = PREVIOUS.lock().unwrap().replace(sample) {
                 info["cpu"] = json!(cpu_percent(old, sample));

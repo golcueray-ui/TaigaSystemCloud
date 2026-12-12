@@ -1,6 +1,7 @@
 mod cache;
 mod catalog;
 mod cloud;
+mod dashboard;
 mod devices;
 mod jobs;
 mod library;
@@ -950,11 +951,9 @@ impl Node {
                     .control(msg["id"].as_u64().context("İş kimliği")?, op)?;
                 Ok(Value::Null)
             }
+            "panel" => self.panel(&msg),
             "state" => {
-                let available = fs2::available_space(&self.home).ok();
-                let backup = std::fs::read(self.home.join("last-backup.json"))
-                    .ok()
-                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+                let need_power = self.automation.needs_power();
                 let mut s = self.state.lock().unwrap();
                 if s.pending
                     .as_ref()
@@ -970,7 +969,7 @@ impl Node {
                     .map(|(id, _)| id.to_string())
                     .collect();
                 Ok(
-                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"updateKey":update::configured(),"standby":s.standby,"version":concat!(env!("CARGO_PKG_VERSION"),"-dev"),"offline":s.offline,"viewer":self.viewer(),"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
+                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"updateKey":update::configured(),"standby":s.standby,"version":concat!(env!("CARGO_PKG_VERSION"),"-dev"),"offline":s.offline,"viewer":self.viewer(),"needsPower":need_power,"transfer":s.transfer,
                     "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"ring":s.ringing.as_ref().filter(|r|s.visible&&!r.answer.is_closed()&&s.access.get(&r.id).is_some_and(|a|a.ring)).map(|r|r.id.to_string()),"restic":recovery::available(),"relay":self.relay.is_some(),"notes":s.notifications}),
                 )
             }

@@ -15,6 +15,7 @@ part 'operations.dart';
 part 'rules.dart';
 part 'screen.dart';
 part 'phase.dart';
+part 'dashboard.dart';
 
 void main() => runApp(const TaigaApp());
 
@@ -155,11 +156,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     polling = true;
     try {
       if (Platform.isAndroid &&
+          state?['needsPower'] == true &&
           DateTime.now().difference(lastPower).inSeconds >= 15) {
         lastPower = DateTime.now();
         final power = await const MethodChannel(
           'taiga/platform',
-        ).invokeMapMethod<String, dynamic>('power');
+        ).invokeMapMethod<String, dynamic>('power', {'memory': false});
         if (power != null) {
           final nextId = power['networkId'] as int?;
           if (networkId != nextId) {
@@ -551,21 +553,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     );
   }
 
-  Widget panel(String title, String value, IconData icon) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 12),
-          Text(title),
-          Text(value, style: Theme.of(context).textTheme.titleLarge),
-        ],
-      ),
-    ),
-  );
-
   List<Widget> content(Map s) {
     final peers = (s['peers'] as List).cast<Map>();
     final Map? transfer = s['transfer'];
@@ -574,21 +561,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final int done = transfer?['done'] ?? 0;
     return [
       if (page == 0) ...[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: panel(
-                'Çevrimiçi',
-                '${peers.where((p) => p['online']).length} / ${peers.length}',
-                Icons.devices,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: panel('Boş alan', size(s['free']), Icons.storage_rounded),
-            ),
-          ],
+        HomeGrid(
+          s,
+          (index) => setState(() {
+            page = index;
+            selected = null;
+          }),
         ),
         if (!s['offline'])
           SwitchListTile(
@@ -611,30 +589,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 notify(e);
               }
             },
-          ),
-        if (s['backup'] != null)
-          ListTile(
-            leading: const Icon(Icons.history),
-            title: Text('Son yedek · ${stamp(s["backup"]["time"])}'),
-            subtitle: const Text('Kurtarma testi ayrıca gerekli'),
-          ),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final i in [2, 3, 4, 5])
-              ActionChip(
-                avatar: Icon(tabs[i].$2, size: 18),
-                label: Text(tabs[i].$1),
-                onPressed: () => setState(() => page = i),
-              ),
-          ],
-        ),
-        if (s['free'] != null &&
-            s['total'] != null &&
-            s['free'] < s['total'] * 0.1)
-          const ListTile(
-            leading: Icon(Icons.warning_amber),
-            title: Text('Boş disk alanı %10 altına indi.'),
           ),
         if (transfer != null)
           Card(

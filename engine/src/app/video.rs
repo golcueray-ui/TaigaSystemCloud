@@ -2,6 +2,7 @@
 use super::*;
 use iroh::endpoint::SendStream;
 use tokio::sync::broadcast;
+#[cfg(any(test, target_os = "android"))]
 const MAX: usize = 2 * 1024 * 1024;
 type Packet = Arc<Vec<u8>>;
 pub(super) type Subscription = (
@@ -14,6 +15,7 @@ pub(super) struct Feed {
     config: Packet,
     frames: broadcast::Sender<Packet>,
 }
+#[cfg(any(test, target_os = "android"))]
 fn validate(data: &[u8]) -> Result<()> {
     ensure!((2..=MAX).contains(&data.len()), "Video paket boyutu");
     match data[0] {

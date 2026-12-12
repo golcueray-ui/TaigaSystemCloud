@@ -207,10 +207,21 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
                 return@setMethodCallHandler
             }
+            if (call.method == "mediaVolume") {
+                result.success(runCatching {
+                    check(hasWindowFocus() && started)
+                    val dir = requireNotNull(call.argument<Int>("direction"))
+                    require(dir == -1 || dir == 1)
+                    val audio = requireNotNull(getSystemService(android.media.AudioManager::class.java))
+                    check(!audio.isVolumeFixed)
+                    audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, dir, android.media.AudioManager.FLAG_SHOW_UI)
+                }.isSuccess)
+                return@setMethodCallHandler
+            }
             if (call.method == "power") {
                 val status = runCatching {
                     val memory = android.app.ActivityManager.MemoryInfo()
-                    getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(memory)
+                    if (call.argument<Boolean>("memory") == true) getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(memory)
                     val battery = getSystemService(BatteryManager::class.java)
                     val network = getSystemService(ConnectivityManager::class.java)
                     val caps = network?.activeNetwork?.let { network.getNetworkCapabilities(it) }

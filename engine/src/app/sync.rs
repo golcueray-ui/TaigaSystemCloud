@@ -83,6 +83,13 @@ impl Automation {
             Ok(())
         })
     }
+    pub fn needs_power(&self) -> bool {
+        self.rules
+            .lock()
+            .unwrap()
+            .values()
+            .any(|r| r.enabled && !r.alert)
+    }
     pub fn power(&self, v: &Value) {
         *self.power.lock().unwrap() = Power {
             sampled: Some(Instant::now()),
