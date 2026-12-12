@@ -363,6 +363,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     'notes': 'İleti alımı',
     'info': 'Sistem ve disk bilgisi paylaşımı',
     'cloud': 'Tüm Cloud sürümlerini okuma ve yükleme',
+    'delegate': 'Cloud kopyasını diğer izinli cihazlara göndertme',
   };
   Widget peerCard(Map device) {
     final String id = device['id'];
@@ -399,11 +400,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               child: Text('Çalışma alanını düzenlemeye aç'),
             ),
             for (final g in grants.entries)
-              CheckedPopupMenuItem(
-                value: g.key,
-                checked: device[g.key] == true,
-                child: Text(g.value),
-              ),
+              if (g.key != 'delegate' || device['cloud'] == true)
+                CheckedPopupMenuItem(
+                  value: g.key,
+                  checked: device[g.key] == true,
+                  child: Text(g.value),
+                ),
             const PopupMenuItem(value: 'file', child: Text('Dosya paylaş')),
             if (Platform.isWindows)
               const PopupMenuItem(

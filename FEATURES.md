@@ -50,3 +50,5 @@ Klasör düzenleme · Linux testinde iç içe boş klasör, kopya doğrulama, he
 Ekran girişi · İki uçta tek kullanımlık bilet ve izin sınırları test edildi. Android dokunma/kaydırma hizmeti kaynakta. Fiziksel giriş ve klavye cihaz testi yok.
 
 Windows ekran kaynağı ve sınırlı giriş · Geliştiriliyor. Standart Edit metni ve tek pencere, ekran içi durdurma düğmesi. C++ ve gerçek cihazlar doğrulanmadı.
+
+Cloud · Yerel ve üçüncü cihazdan izinli sürüm çoğaltma Linux döngü ağında test edildi. Aynı boyutta bozuk içerik reddedilir. Üç fiziksel cihaz ve otomatik çoğaltma bekliyor.

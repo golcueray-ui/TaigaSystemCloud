@@ -50,6 +50,7 @@ struct Access {
     notes: bool,
     mirror: bool,
     cloud: bool,
+    delegate: bool,
 }
 impl Default for Access {
     fn default() -> Self {
@@ -64,6 +65,7 @@ impl Default for Access {
             notes: false,
             mirror: false,
             cloud: false,
+            delegate: false,
         }
     }
 }
@@ -93,6 +95,7 @@ pub struct Node {
     backups: Semaphore,
     schedule: Mutex<recovery::Schedule>,
     cloud_write: Semaphore,
+    replication: Semaphore,
     queue: jobs::Queue,
     automation: sync::Automation,
     screen: screen::Screen,
@@ -152,6 +155,7 @@ impl Node {
             backups: Semaphore::new(1),
             schedule: Mutex::default(),
             cloud_write: Semaphore::new(1),
+            replication: Semaphore::new(1),
             queue: jobs::Queue::open(&home)?,
             automation: sync::Automation::open(&home)?,
             screen: Default::default(),
@@ -256,9 +260,10 @@ impl Node {
         let token = self.lease(id)?;
         self.seen(id);
         let work = async {
-            let value = if matches!(op, "cloudList" | "cloudGet" | "cloudPut") {
+            let value = if matches!(op, "cloudCopy" | "cloudList" | "cloudGet" | "cloudPut") {
                 self.can_store(id)?;
                 match op {
+                    "cloudCopy" => self.replicate(id, &req).await?,
                     "cloudList" => self.cloud_list()?,
                     "cloudPut" => self.cloud_receive(id, conn.clone(), &req).await?,
                     _ => return self.cloud_serve(conn.clone(), &req, tx).await,
@@ -582,10 +587,19 @@ impl Node {
                 let a = s.access.get_mut(&peer()?).context("Eş yok")?;
                 match field(&msg, "kind")? {
                     "info" => a.info = msg["enabled"] == true,
+                    "delegate" => {
+                        ensure!(a.cloud || msg["enabled"] != true, "Önce Cloud izni verin");
+                        a.lease.cancel();
+                        a.lease = CancellationToken::new();
+                        a.delegate = msg["enabled"] == true;
+                    }
                     "cloud" => {
                         a.lease.cancel();
                         a.lease = CancellationToken::new();
                         a.cloud = msg["enabled"] == true;
+                        if !a.cloud {
+                            a.delegate = false;
+                        }
                     }
                     "mirror" => {
                         a.lease.cancel();
@@ -597,7 +611,23 @@ impl Node {
                 }
                 Ok(Value::Null)
             }
-            "cloudPut" => self.cloud_send(peer()?, field(&msg, "path")?).await,
+            "cloudPut" => {
+                self.cloud_send(
+                    if msg["peer"].is_null() {
+                        self.id
+                    } else {
+                        peer()?
+                    },
+                    field(&msg, "path")?,
+                )
+                .await
+            }
+            "cloudSave" => self.cloud_save(&msg),
+            "cloudCopy" if msg["peer"].is_null() => self.replicate(self.id, &msg).await,
+            "cloudCopy" => Ok(self
+                .trusted(peer()?, msg, Duration::from_secs(1800))
+                .await?
+                .1),
             "cloudList" if msg["peer"].is_null() => self.cloud_list(),
             "screenStop" => {
                 self.stop_screen();
@@ -682,7 +712,7 @@ impl Node {
                 {
                     s.pending = None;
                 }
-                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"last":a.last_time,"info":a.info,"mirror":a.mirror,"notes":a.notes,"cloud":a.cloud})).collect();
+                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"last":a.last_time,"info":a.info,"mirror":a.mirror,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
                 let nearby: Vec<_> = s
                     .hints
                     .iter()

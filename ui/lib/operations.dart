@@ -66,6 +66,7 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
                   if (p['edit']) 'Düzenleme' else if (p['sharing']) 'Okuma',
                   if (p['mirror']) 'Eşitleme',
                   if (p['cloud']) 'Cloud',
+                  if (p['delegate'] == true) 'Kopya başlatma',
                   if (p['notes']) 'İleti',
                   if (p['info']) 'Sistem bilgisi',
                   'Şifreli bağlantı',
@@ -218,13 +219,25 @@ class _CloudState extends State<Cloud> with Operations<Cloud> {
   void upload() => run(() async {
     final files = await FilePicker.pickFiles(allowMultiple: true);
     for (final f in files) {
-      await command('cloudPut', {'peer': peer, 'path': f.path});
+      await command('cloudPut', {
+        if (peer.isNotEmpty) 'peer': peer,
+        'path': f.path,
+      });
     }
     await load();
   });
   void download(Map r) => run(() async {
     final name = await ask(context, 'Gelen kutusundaki ad', r['name']);
     if (name == null) return;
+    if (peer.isEmpty) {
+      await command('cloudSave', {
+        'hash': r['hash'],
+        'name': r['name'],
+        'dest': name,
+      });
+      message('Doğrulanan kopya Gelenler klasöründe');
+      return;
+    }
     await command('enqueue', {
       'cloud': true,
       'peer': peer,
@@ -232,6 +245,40 @@ class _CloudState extends State<Cloud> with Operations<Cloud> {
       'name': name,
     });
     message('Sürüm kuyruğa eklendi');
+  });
+  void replicate(Map row) => run(() async {
+    final target = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('Kopya için hedef seçin'),
+        children: [
+          for (final p in widget.peers)
+            if (p['id'] != peer && p['online'] == true)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(c, p['id']),
+                child: Text(short(p['id'])),
+              ),
+        ],
+      ),
+    );
+    if (target == null || !mounted) return;
+    if (!await details(
+      context,
+      'Sürümü doğrudan gönder?',
+      Text(
+        "${row['name']} · v${row['version']}\nKaynak · ${peer.isEmpty ? 'Bu cihaz' : peer}\nHedef · $target\nHedefin kaynak cihaza Cloud izni vermesi gerekir. Uzak kaynakta ayrıca kopya başlatma izni gerekir.",
+      ),
+      accept: 'Gönder',
+    ))
+      return;
+    final result = await command('cloudCopy', {
+      if (peer.isNotEmpty) 'peer': peer,
+      'target': target,
+      'name': row['name'],
+      'hash': row['hash'],
+    });
+    if (result['hash'] != row['hash']) throw StateError('İçerik doğrulanamadı');
+    message('Hedef cihaz kopyayı doğruladı');
   });
   @override
   Widget build(BuildContext context) {
@@ -266,7 +313,7 @@ class _CloudState extends State<Cloud> with Operations<Cloud> {
               onPressed: () => run(load),
               icon: const Icon(Icons.refresh),
             ),
-            if (peer.isNotEmpty && data != null)
+            if (data != null)
               IconButton(
                 tooltip: 'Yükle',
                 onPressed: upload,
@@ -287,12 +334,22 @@ class _CloudState extends State<Cloud> with Operations<Cloud> {
                 subtitle: Text(
                   "${r['category']} · ${size(r['bytes'])} · ${stamp(r['at'])}${counts[r['hash']]! > 1 ? ' · Tekilleştirildi' : ''}",
                 ),
-                trailing: peer.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.download),
-                        onPressed: () => download(r),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (op) => op == 'save' ? download(r) : replicate(r),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'save',
+                      child: Text('Gelenlere kaydet'),
+                    ),
+                    if (widget.peers.any(
+                      (p) => p['id'] != peer && p['online'] == true,
+                    ))
+                      const PopupMenuItem(
+                        value: 'copy',
+                        child: Text('Başka depoya kopyala'),
                       ),
+                  ],
+                ),
               ),
             ),
       ],
