@@ -666,6 +666,8 @@ impl Node {
                 let (_, value) = self.trusted(peer()?, msg, WAIT).await?;
                 Ok(value)
             }
+            #[cfg(windows)]
+            "inventory" => recovery::inventory(&self.home, &msg),
             "recovery" => self.recovery(msg).await,
             "unschedule" => {
                 let _slot = self

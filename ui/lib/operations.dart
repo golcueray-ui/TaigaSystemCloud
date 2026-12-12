@@ -76,6 +76,42 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
           ),
       ],
       if (i == 8) ...[
+        if (Platform.isWindows)
+          Builder(
+            builder: (ctx) => ListTile(
+              leading: const Icon(Icons.apps),
+              title: const Text('Windows program listesini kaydet'),
+              subtitle: const Text(
+                'Kayıt defterindeki program adları, sürümler ve yayıncılar. Yedeklenecek bir klasör seçin.',
+              ),
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(ctx);
+                try {
+                  if (!await details(
+                    ctx,
+                    'Program listesini dışa aktar?',
+                    const Text(
+                      'Seçilen klasöre şifrelenmemiş JSON kaydı yazılır. Programlar yeniden kurulmaz.',
+                    ),
+                    accept: 'Klasör seç',
+                  ))
+                    return;
+                  final path = await FilePicker.getDirectoryPath();
+                  if (path == null) return;
+                  final v = await command('inventory', {
+                    'directory': path,
+                    'confirm': true,
+                  });
+                  messenger.showSnackBar(
+                    SnackBar(content: Text("${v['count']} program kaydedildi")),
+                  );
+                } catch (e) {
+                  messenger.showSnackBar(SnackBar(content: Text('$e')));
+                }
+              },
+            ),
+          ),
+
         ListTile(
           title: const Text('Açık / koyu tema'),
           trailing: const Icon(Icons.contrast),
@@ -389,6 +425,7 @@ class Recovery extends StatefulWidget {
 class _RecoveryState extends State<Recovery> with Operations<Recovery> {
   final fields = <String, String>{};
   int hours = 0;
+  String? selectedVersion;
   List versions = [], suggested = [];
   String result = '';
   @override
@@ -407,12 +444,103 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
       final v = await FilePicker.getDirectoryPath();
       if (v != null) {
         fields[key] = v;
-        versions = [];
+        if (key != 'destination') {
+          fields.remove('include');
+          selectedVersion = null;
+          versions = [];
+        }
         result = '';
       }
     }),
   );
+  void browse(String id) => run(() async {
+    String path = '/';
+    while (mounted) {
+      final List rows = await command('recovery', {
+        ...fields,
+        'snapshot': id,
+        'action': 'browse',
+        'folder': path,
+      });
+      if (!mounted) return;
+      final choice = await showDialog<Map>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(path),
+          content: SizedBox(
+            width: 500,
+            height: 380,
+            child: ListView.builder(
+              itemCount: rows.length,
+              itemBuilder: (_, i) {
+                final row = rows[i];
+                final folder = row['folder'] == true;
+                return ListTile(
+                  leading: Icon(
+                    folder ? Icons.folder : Icons.description_outlined,
+                  ),
+                  title: Text(row['path'].toString().split('/').last),
+                  subtitle: folder ? null : Text(size(row['bytes'])),
+                  onTap: () => Navigator.pop(c, row),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('Vazgeç'),
+            ),
+            if (path != '/')
+              TextButton(
+                onPressed: () => Navigator.pop(c, {
+                  'folder': true,
+                  'path': path.substring(0, path.lastIndexOf('/')),
+                }),
+                child: const Text('Üst klasör'),
+              ),
+            if (path != '/')
+              FilledButton(
+                onPressed: () =>
+                    Navigator.pop(c, {'folder': false, 'path': path}),
+                child: const Text('Bu klasörü seç'),
+              ),
+          ],
+        ),
+      );
+      if (choice == null) return;
+      path = choice['path'];
+      if (path.isEmpty) path = '/';
+      if (choice['folder'] != true) {
+        fields['include'] = path;
+        selectedVersion = id;
+        return;
+      }
+    }
+  });
   void execute(String op, [String? id]) => run(() async {
+    if (op == 'backup') {
+      final assessment = await command('recovery', {
+        ...fields,
+        'action': 'inspect',
+      });
+      if (!mounted) return;
+      final warning = assessment['sameDisk'] == true
+          ? 'Kaynak ile depo aynı fiziksel diskte. Disk kaybı halinde ikisi birlikte kaybolabilir.'
+          : assessment['sameDisk'] == null
+          ? 'Fiziksel diskler doğrulanamadı.'
+          : 'Ayrı disk numaraları tespit edildi.';
+      if (!await details(
+        context,
+        'Yedekleme ön kontrolü',
+        Text(
+          "$warning\nAnahtar · ${assessment['sameKeyDisk'] == true ? 'Kaynakla aynı diskte!' : 'Ayrı çevrimdışı kopyayı kontrol edin.'}\nDepoda boş alan · ${size(assessment['free'])}",
+        ),
+        accept: 'Yedek al',
+      ))
+        return;
+    }
+    if (!mounted) return;
     if (op == 'backup' &&
         hours > 0 &&
         !await details(
@@ -438,7 +566,9 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
         !await details(
           context,
           'Boş hedefe geri yükle?',
-          Text("$id\n${fields['destination']}"),
+          Text(
+            "$id\n${fields['include'] ?? 'Tüm yedek'} → ${fields['destination']}",
+          ),
           accept: 'Kurtar',
         ))
       return;
@@ -454,6 +584,9 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
       case 'init':
         result = 'Depo ve kurtarma anahtarı oluşturuldu.';
       case 'backup':
+        versions = [];
+        fields.remove('include');
+        selectedVersion = null;
         result =
             "${v['files']} dosya · ${size(v['bytes'])}\n${v['sameDisk'] == true
                 ? 'Dikkat! Aynı fiziksel disk. Disk kaybına karşı korumaz.'
@@ -502,6 +635,8 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
               address.hasFragment)
             throw StateError('Kimlik bilgisi içermeyen HTTPS adresi gerekli.');
           fields['repository'] = 'rest:$address';
+          selectedVersion = null;
+          fields.remove('include');
           versions = [];
           result = '';
         }),
@@ -568,16 +703,17 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
       SelectableText(result),
       folder('destination', '4 · Boş kurtarma hedefi'),
       ListTile(
-        title: const Text('Dosya / klasör filtresi'),
-        subtitle: Text(fields['include'] ?? 'Tüm yedek'),
-        onTap: () => run(() async {
-          final x = await ask(context, 'Restic include deseni');
-          if (x != null) fields['include'] = x;
-        }),
+        title: const Text('Geri yüklenecek içerik'),
+        subtitle: Text(
+          fields['include'] ?? 'Tüm yedek · Seçmek için sürüme dokunun',
+        ),
         trailing: fields['include'] == null
             ? null
             : IconButton(
-                onPressed: () => setState(() => fields.remove('include')),
+                onPressed: () => setState(() {
+                  fields.remove('include');
+                  selectedVersion = null;
+                }),
                 icon: const Icon(Icons.clear),
               ),
       ),
@@ -587,11 +723,15 @@ class _RecoveryState extends State<Recovery> with Operations<Recovery> {
       ),
       for (final s in versions.reversed)
         ListTile(
+          selected: selectedVersion == s['id'],
+          onTap: () => browse(s['id']),
           title: Text(s['time']),
           subtitle: Text("${s['paths']}"),
           trailing: IconButton(
             icon: const Icon(Icons.restore),
-            onPressed: () => execute('restore', s['id']),
+            onPressed: selectedVersion != null && selectedVersion != s['id']
+                ? null
+                : () => execute('restore', s['id']),
           ),
         ),
     ],

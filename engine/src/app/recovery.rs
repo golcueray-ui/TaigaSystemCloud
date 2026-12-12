@@ -137,6 +137,30 @@ fn topology(a: &Path, b: &Path) -> Option<bool> {
         .ok()?;
     (out.status.success() && ids.len() == 2).then(|| ids[0] == ids[1])
 }
+fn snapshot(msg: &Value) -> Result<&str> {
+    let id = field(msg, "snapshot")?;
+    ensure!(
+        id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit()),
+        "Tam anlık görüntü kimliği gerekli"
+    );
+    Ok(id)
+}
+
+fn node_path(s: &str) -> Result<()> {
+    ensure!(
+        s.starts_with('/')
+            && s.len() <= 4096
+            && !s.contains(['\\', '*', '?', '[', ']'])
+            && !s.chars().any(char::is_control),
+        "Bu yol güvenle seçilemiyor"
+    );
+    if s != "/" {
+        for part in s[1..].split('/') {
+            ensure!(!matches!(part, "" | "." | ".."), "Geçersiz yedek yolu");
+        }
+    }
+    Ok(())
+}
 fn execute(bin: &Path, home: &Path, msg: &Value) -> Result<Value> {
     let action = field(msg, "action")?;
     let raw = field(msg, "repository")?;
@@ -192,7 +216,31 @@ fn execute(bin: &Path, home: &Path, msg: &Value) -> Result<Value> {
         "Kurtarma anahtarı bulunamadı"
     );
     match action {
-        "backup" => {
+        "browse" => {
+            let id = snapshot(msg)?;
+            let folder = field(msg, "folder")?;
+            node_path(folder)?;
+            let output = repo.run(&["ls", id, folder])?;
+            let mut rows = vec![];
+            for line in output.split(|b| *b == b'\n').filter(|b| !b.is_empty()) {
+                let row: Value = serde_json::from_slice(line)?;
+                let Some(path) = row["path"].as_str() else {
+                    continue;
+                };
+                if path == folder || !matches!(row["type"].as_str(), Some("dir" | "file")) {
+                    continue;
+                }
+                let parent = path
+                    .rsplit_once('/')
+                    .map(|(d, _)| if d.is_empty() { "/" } else { d });
+                if parent != Some(folder) {
+                    continue;
+                }
+                rows.push(json!({"path":path,"folder":row["type"]=="dir","bytes":row["size"]}));
+            }
+            Ok(json!(rows))
+        }
+        "inspect" | "backup" => {
             let src = folder(field(msg, "source")?)?;
             apart(&src, home)?;
             apart(&src, &keys)?;
@@ -200,6 +248,10 @@ fn execute(bin: &Path, home: &Path, msg: &Value) -> Result<Value> {
                 apart(&src, dest)?;
             }
             let same = local.as_ref().and_then(|d| topology(&src, d));
+            if action == "inspect" {
+                return Ok(json!({"sameDisk":same,"sameKeyDisk":topology(&src,&keys),
+                "free":local.as_ref().and_then(|p|fs2::available_space(p).ok())}));
+            }
             let output = repo.run(&[
                 "backup",
                 "--compression",
@@ -239,11 +291,7 @@ fn execute(bin: &Path, home: &Path, msg: &Value) -> Result<Value> {
                 fs::read_dir(&dest)?.next().is_none(),
                 "Boş kurtarma klasörü gerekli"
             );
-            let id = field(msg, "snapshot")?;
-            ensure!(
-                id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit()),
-                "Tam anlık görüntü kimliği gerekli"
-            );
+            let id = snapshot(msg)?;
             let mut args = vec![
                 "restore",
                 id,
@@ -252,10 +300,19 @@ fn execute(bin: &Path, home: &Path, msg: &Value) -> Result<Value> {
                 dest.to_str().context("Hedef yolu")?,
             ];
             if let Some(path) = msg["include"].as_str() {
-                ensure!(!path.is_empty(), "Seçim boş");
+                node_path(path)?;
                 args.extend(["--include", path]);
             }
             repo.run(&args)?;
+            if let Some(path) = msg["include"].as_str() {
+                let mut current = dest.clone();
+                for part in path.split('/').skip(1) {
+                    files::filename(part)?;
+                    current.push(part);
+                    let m = fs::symlink_metadata(&current)?;
+                    ensure!(!m.is_symlink(), "Bağlantı hedefi kabul edilmedi");
+                }
+            }
             ensure!(
                 fs::read_dir(&dest)?.next().is_some(),
                 "Geri yüklenen veri yok"
@@ -308,6 +365,9 @@ fn restore_real_file() -> Result<()> {
     let run = |req: &Value| execute(&bin, &path("home"), req);
     run(&req)?;
     fs::write(path("source/a.txt"), "önce")?;
+    fs::write(path("source/other.txt"), "kapsam dışı")?;
+    req["action"] = json!("inspect");
+    assert_eq!(run(&req)?["sameKeyDisk"], true);
     req["action"] = json!("backup");
     let first = run(&req)?;
     assert_eq!(first["sameDisk"], true);
@@ -325,6 +385,36 @@ fn restore_real_file() -> Result<()> {
         "önce"
     );
     assert!(run(&req).is_err());
+    // A clean installation has no old device database, keys or source tree.
+    fs::create_dir(path("new-install"))?;
+    fs::create_dir(path("single"))?;
+    fs::create_dir(path("offline"))?;
+    fs::copy(path("key").join(KEY), path("offline").join(KEY))?;
+    fs::rename(path("source"), path("unmounted"))?;
+    let clean = |request: &Value| execute(&bin, &path("new-install"), request);
+    let mut later = json!({"repository":path("repo"),"keys":path("offline"),"action":"list"});
+    let versions = clean(&later)?;
+    assert!(
+        versions
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["id"] == first["snapshot"])
+    );
+    later["snapshot"] = first["snapshot"].clone();
+    later["action"] = json!("browse");
+    later["folder"] = json!(path("source"));
+    let rows = clean(&later)?;
+    assert_eq!(rows.as_array().unwrap().len(), 2);
+    later["action"] = json!("restore");
+    later["destination"] = json!(path("single"));
+    later["include"] = json!("/**");
+    assert!(clean(&later).is_err());
+    later["include"] = json!(path("source/a.txt"));
+    clean(&later)?;
+    let restored = path("single").join(path("source").strip_prefix("/")?);
+    assert_eq!(fs::read_to_string(restored.join("a.txt"))?, "önce");
+    assert!(!restored.join("other.txt").exists());
     Ok(())
 }
 
@@ -388,4 +478,41 @@ fn backup_timer() -> Result<()> {
     assert!(s.take_due(later).unwrap().get("other").is_none());
     assert!(s.take_due(later).is_none());
     Ok(())
+}
+// Registry inventory only. Do not evaluate uninstall strings, open URLs, or use
+// Win32_Product, which may trigger package repair.
+#[cfg(windows)]
+pub(super) fn inventory(home: &Path, msg: &Value) -> Result<Value> {
+    ensure!(msg["confirm"] == true, "Yerel onay gerekli");
+    let dst = folder(field(msg, "directory")?)?;
+    apart(&dst, home)?;
+    let shell = PathBuf::from(std::env::var_os("SystemRoot").context("Windows dizini yok")?)
+        .join("System32/WindowsPowerShell/v1.0/powershell.exe");
+    let script = r#"
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$roots = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+           'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+           'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*')
+$apps = @(Get-ItemProperty -Path $roots -ErrorAction SilentlyContinue |
+  Where-Object { $_.DisplayName -and !$_.SystemComponent } |
+  Select-Object DisplayName, DisplayVersion, Publisher |
+  Sort-Object DisplayName, DisplayVersion, Publisher -Unique)
+ConvertTo-Json -InputObject $apps -Compress
+"#;
+    let output = Command::new(shell)
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .stdin(Stdio::null())
+        .output()?;
+    ensure!(output.status.success(), "Program listesi okunamadı");
+    let programs: Vec<Value> = serde_json::from_slice(&output.stdout)?;
+    ensure!(!programs.is_empty(), "Kayıt bulunamadı");
+    let mut tmp = tempfile::NamedTempFile::new_in(&dst)?;
+    serde_json::to_writer_pretty(
+        &mut tmp,
+        &json!({"format":1,"time":jobs::now(),"programs":programs}),
+    )?;
+    tmp.as_file().sync_all()?;
+    let file = dst.join(format!("TaigaLabs-Programs-{}.json", jobs::now()));
+    tmp.persist_noclobber(&file)?;
+    Ok(json!({"count":programs.len(),"file":file}))
 }

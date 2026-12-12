@@ -56,3 +56,5 @@ Cloud · Yerel ve üçüncü cihazdan izinli sürüm çoğaltma Linux döngü a�
 Senkronizasyon · İki tarafta izin verilirse karşılıklı uygulama Linux testinden geçti. Silme yayılmaz. Aynı dosyada çakışmada yerel içerik ve gelen sürüm korunur.
 
 Ağ · Son seçilmiş doğrudan/relay yolu ve QUIC RTT ölçülüyor. Yerel sinyal testi geçti. Gerçek relay, CGNAT ve Wi-Fi/mobil geçiş sınanmadı.
+
+Kurtarma · Temiz Linux profilinde ayrı anahtar kopyasıyla tek dosya geri getirildi. Başka dosya yazılmadı. Disk ön kontrolü ve Windows kayıtlı program listesi kaynakta. Otomatik kurulum yok.
