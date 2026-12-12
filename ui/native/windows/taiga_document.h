@@ -17,12 +17,14 @@ struct Source {
   std::string request;
   uint64_t length;
   Read read;
+  bool playback=false;
   std::atomic<bool> stopped{false};
   std::atomic<int> reads{0};
+  std::mutex transfer;
   std::atomic<int64_t> bytes{0};
   std::chrono::steady_clock::time_point deadline=std::chrono::steady_clock::now()+std::chrono::seconds(60);
   void check() const {
-    if(stopped.load() || std::chrono::steady_clock::now()>deadline)
+    if(stopped.load() || (!playback && std::chrono::steady_clock::now()>deadline))
       throw winrt::hresult_canceled();
   }
 };
@@ -66,10 +68,16 @@ struct Stream final : winrt::implements<Stream,IRandomAccessStream,IInputStream,
       source->check();
       if(closed || cancel()) throw winrt::hresult_canceled();
       const auto n=static_cast<uint32_t>(std::min<uint64_t>({count-done,262144,Size()-pos}));
-      if(++source->reads>4096 || (source->bytes+=n)>96*1024*1024)
+      if(!source->playback && (++source->reads>4096 || (source->bytes+=n)>96*1024*1024))
         throw winrt::hresult_error(E_OUTOFMEMORY);
-      if(source->read(source->request.c_str(),pos,buffer.data()+done,n)!=static_cast<int32_t>(n))
-        throw winrt::hresult_error(E_FAIL);
+      {
+        // Clones can seek independently but share a single in-flight range.
+        std::lock_guard queue(source->transfer);
+        source->check();
+        if(closed || cancel()) throw winrt::hresult_canceled();
+        if(source->read(source->request.c_str(),pos,buffer.data()+done,n)!=static_cast<int32_t>(n))
+          throw winrt::hresult_error(E_FAIL);
+      }
       source->check();
       pos+=n;done+=n;
       if(mode==InputStreamOptions::Partial) break;

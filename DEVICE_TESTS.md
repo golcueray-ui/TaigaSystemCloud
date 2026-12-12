@@ -54,3 +54,5 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 - Android pil sıcaklığını sistem değeriyle karşılaştır. Isıl durum desteklenmiyorsa değer gösterilmemeli. Taze 40 °C veya ciddi ısıl uyarıda yeni eşitleme beklemeli. İzni kaldırıp uzak sorguyu yinele.
 
 - Yerel ve uzak PDF dosyasında sayfa değiştir, yakınlaştır, yüklenirken kapat. Bozuk, büyük ve parola korumalı PDF ile hatayı kontrol et. Android MediaPlayer ile son 10 saniyeye ve başa git, aramayı desteklemeyen kaynakta düğmeleri kontrol et. İzni iptal et, aynı dosyayı yeniden paylaş. Eski görünüm yeni bayt okuyamamalı.
+
+- Windows Dosyalar görünümünde yerel ve izinli uzak MP4, WebM, MP3 ve FLAC deneyin. Kodek olmayan sistemde hatayı, boşlukla duraklatmayı, ok tuşlarıyla aramayı, Esc ile kapatmayı, pencere boyutu ve portre oranlarını, ağ kopmasını ve izin iptalinden sonra yeni okuma engelini sınayın. WARP ve donanımlı görüntüyü ayrı ölçün. Pencere kapanınca ses ve yeni ağ istekleri durmalı.

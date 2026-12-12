@@ -84,3 +84,64 @@ async fn media_addresses() -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "Installs the process-wide FFI node. Run this test separately."]
+async fn seek_over_native_bridge() -> Result<()> {
+    use std::ffi::CString;
+    let temp = tempfile::tempdir()?;
+    let a = super::tests::device(temp.path().join("a")).await?;
+    let b = super::tests::device(temp.path().join("b")).await?;
+    a.remember(b.id)?;
+    b.remember(a.id)?;
+    a.hint(b.id, b.address());
+    crate::bridge::attach_media_test(a.clone())?;
+    let content = temp.path().join("clip.wav");
+    let data = (0..600_017usize)
+        .map(|n| (n % 251) as u8)
+        .collect::<Vec<_>>();
+    std::fs::write(&content, &data)?;
+    b.command(json!({"op":"share","file":true,"peer":a.id.to_string(),"path":content}))
+        .await?;
+    let listing = a
+        .command(json!({"op":"browse","peer":b.id.to_string(),"path":""}))
+        .await?;
+    let mut req = json!({"op":"range","peer":b.id.to_string(),"epoch":listing["epoch"],"path":"clip.wav","count":0,"offset":0});
+    let meta = a.command(req.clone()).await?;
+    for key in ["bytes", "stamp"] {
+        req[key] = meta[key].clone();
+    }
+    let read = |offset: u64, count: u32| {
+        let text = CString::new(req.to_string()).unwrap();
+        tokio::task::spawn_blocking(move || {
+            let mut buf = vec![77u8; count as usize + 1];
+            let got = unsafe {
+                crate::bridge::taiga_read_media(text.as_ptr(), offset, buf.as_mut_ptr(), count)
+            };
+            assert_eq!(buf[count as usize], 77);
+            if got < 0 {
+                assert!(buf.iter().all(|n| *n == 77));
+                return None;
+            }
+            buf.truncate(got as usize);
+            Some(buf)
+        })
+    };
+    for offset in [600_000, 0, 266_000, 10] {
+        let actual = read(offset, 262144).await?.context("Yerel medya köprüsü")?;
+        assert_eq!(
+            actual.as_slice(),
+            &data[offset as usize..(offset as usize + 262144).min(data.len())]
+        );
+    }
+    assert!(read(0, 262145).await?.is_none());
+    b.command(json!({"op":"share","peer":a.id.to_string()}))
+        .await?;
+    assert!(read(0, 1024).await?.is_none());
+    for n in [a, b] {
+        n.endpoint().close().await;
+        n.store.shutdown().await?;
+    }
+    Ok(())
+}

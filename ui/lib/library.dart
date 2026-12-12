@@ -551,7 +551,7 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
           ? 'player'
           : null;
       if ((Platform.isAndroid && kind != null) ||
-          (Platform.isWindows && kind == 'pdf')) {
+          (Platform.isWindows && (kind == 'pdf' || kind == 'player'))) {
         final args = <String, dynamic>{
           'path': file,
           'peer': widget.peer,
@@ -564,6 +564,34 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
         final meta = await command(remote ? 'range' : 'local', args);
         if (!mounted) return;
         if (Platform.isWindows) {
+          if (kind == 'player') {
+            const types = {
+              'mp4': 'video/mp4',
+              'm4a': 'audio/mp4',
+              'webm': 'video/webm',
+              'mkv': 'video/x-matroska',
+              'mp3': 'audio/mpeg',
+              'wav': 'audio/wav',
+              'ogg': 'audio/ogg',
+              'flac': 'audio/flac',
+            };
+            final ok = await const MethodChannel('taiga/platform')
+                .invokeMethod<bool>('playFile', {
+                  'request': jsonEncode({
+                    ...args,
+                    'stamp': meta['stamp'],
+                    'bytes': meta['bytes'],
+                  }),
+                  'bytes': meta['bytes'],
+                  'type': types[ext],
+                  'page': 0,
+                });
+            if (ok != true)
+              throw StateError(
+                'Oynatıcı açılamadı. Açık medya penceresini kapatıp yeniden deneyin.',
+              );
+            return;
+          }
           await showDialog<void>(
             context: context,
             builder: (_) => _PdfReader(

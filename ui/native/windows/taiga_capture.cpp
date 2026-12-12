@@ -20,6 +20,7 @@ using std::max;
 #include "taiga_audio.h"
 #include "taiga_health.h"
 #include "taiga_document.h"
+#include "taiga_player.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -443,7 +444,7 @@ void RegisterTaigaCapture(flutter::BinaryMessenger* messenger, HWND owner) {
         result->Success(Value(true));
         return;
       }
-      if(call.method_name()=="pdfPage"){
+      if(call.method_name()=="pdfPage" || call.method_name()=="playFile"){
         if(GetForegroundWindow()!=owner || !call.arguments() || taiga_document::active){
           result->Error("pdf","Ön planda tek belge açılabilir");return;
         }
@@ -457,6 +458,10 @@ void RegisterTaigaCapture(flutter::BinaryMessenger* messenger, HWND owner) {
         }
         input->length=static_cast<uint64_t>(bytes);
         input->read=entry<taiga_document::Read>("taiga_read_media");
+        if(call.method_name()=="playFile"){
+          result->Success(Value(taiga_player::start(owner,input,std::get<std::string>(args.at(Value("type"))))));
+          return;
+        }
         taiga_document::active=input;
         taiga_document::page(input,static_cast<uint32_t>(index),std::move(result));
         return;

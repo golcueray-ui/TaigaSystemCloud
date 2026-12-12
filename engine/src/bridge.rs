@@ -818,3 +818,10 @@ pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_soundPcm(
     }))
     .is_ok_and(|r| matches!(r, Ok(true))) as u8
 }
+
+// Exercise the real process-wide ABI in a dedicated test process.
+#[cfg(test)]
+pub(crate) fn attach_media_test(node: Arc<Node>) -> Result<()> {
+    ensure!(NODE.set(node).is_ok(), "Occupied test runtime");
+    Ok(())
+}

@@ -90,3 +90,6 @@ Tether [d3d11/decoder.rs](https://github.com/nchapman/tether/blob/25415d8cb631ff
 
 ### Belge ve medya
 `ui/native/windows/taiga_document.h` Windows.Data.Pdf ile Windows.Storage.Streams arayüzlerini, Android `MediaReader.kt` PdfRenderer ve MediaPlayer sistem bileşenlerini kullanır. Ortak Rust okuma köprüsü `engine/src/bridge.rs` ve `app/media.rs` üzerinden çalışır. Flutter dosya görünümünde seçilen PDF sayfası işlenir. Copyparty web sunucusu veya dış oynatıcı için erişim adresi açılmaz.
+
+### Windows yerel ve uzak medya
+`ui/native/windows/taiga_player.h` ile Windows.Media.Core.MediaSource, Windows.Media.Playback.MediaPlayer ve D3D11 kullanılır. Sistem çözücüsü Direct3D donanım aygıtı açılamazsa WARP çizimini dener. `taiga_document.h` salt okunur akışının kopyaları aynı aktarım kilidini paylaşır. FFmpeg masaüstü oturumunda kalır. Oynatıcıda ikinci aktarım motoru, harici adres veya yerel HTTP sunucusu yok. Fiziksel oynatım testi yapılmadı.

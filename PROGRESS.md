@@ -167,3 +167,5 @@ Video · Windows kuyruk baskısına göre çözünürlük ve hedef bit hızı de
 Cihaz sağlığı · İzinli Iroh raporu, Android ısıl eşitleme koşulu, Windows DXGI bütçesi ve görünür uygulama grupları eklendi. Rust izin ve eşik testleri geçti. Sensör ve arayüz cihaz testi bekliyor.
 
 Windows PDF sayfalama ve Android ±10 sn arama kaynakta. media_dispatch_scope ve iki Iroh uçlu media_addresses testleri geçti. PDF, görsel ve medya oynatımı cihaz doğrulaması bekliyor.
+
+Windows oynatıcı · WinRT MediaPlayer, D3D11, ses, duraklatma ve atlama dosya ekranına bağlandı. Gerçek C ABI ile Iroh aralık okuma ve iptal sınandı. Windows oynatma ve kodek uyumluluğu doğrulanmadı.
