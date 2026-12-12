@@ -152,25 +152,38 @@ impl Node {
     }
 
     pub(super) async fn diagnose(&self, id: EndpointId) -> Result<Value> {
-        self.lease(id)?;
+        let consent = self.lease(id)?;
+        let mut sent = 0;
+        let mut lost = 0;
         let mut replies = 0;
         let mut version = None;
         for _ in 0..3 {
+            ensure!(!consent.is_cancelled(), "İzin kaldırıldı");
             if let Ok(Ok((conn, caps))) = timeout(
                 Duration::from_secs(4),
                 self.trusted(id, json!({"op":"ping"}), WAIT),
             )
             .await
             {
+                ensure!(!consent.is_cancelled(), "İzin kaldırıldı");
+                let stats = conn.stats();
+                sent += stats.sent_packets;
+                lost += stats.lost_packets;
                 replies += 1;
+                // Limit the exportable report to numeric version fields.
                 version = caps["version"]
                     .as_str()
-                    .filter(|v| {
-                        v.len() < 40
-                            && v.bytes()
-                                .all(|b| b.is_ascii_alphanumeric() || b".-+".contains(&b))
-                    })
-                    .map(str::to_owned);
+                    .filter(|v| v.len() < 40)
+                    .and_then(|v| semver::Version::parse(v).ok())
+                    .map(|v| {
+                        format!(
+                            "{}.{}.{}{}",
+                            v.major,
+                            v.minor,
+                            v.patch,
+                            if v.pre.is_empty() { "" } else { "-dev" }
+                        )
+                    });
                 if let Some(a) = self.state.lock().unwrap().access.get_mut(&id) {
                     a.can_ring = caps["ring"] == true;
                 }
@@ -178,12 +191,13 @@ impl Node {
             }
         }
         let s = self.state.lock().unwrap();
+        ensure!(!consent.is_cancelled(), "İzin kaldırıldı");
         let a = s.access.get(&id).context("İzin iptal edildi")?;
         let summary = if replies == 0 {
             "3 isteğe yanıt yok. Karşı cihazın açık olduğunu, yerel keşfi ve güvenlik duvarını kontrol edin. Farklı ağlarda ortak relay gerekebilir. NAT türü belirlenemedi.".to_owned()
         } else {
             format!(
-                "{replies}/3 yanıt · {} · RTT {} ms · Sürüm {}\nİstek kaybı fiziksel paket kaybı ölçümü değildir.",
+                "{replies}/3 yanıt · {} · RTT {} ms · Sürüm {}\nYanıt veren bağlantılarda QUIC tarafından kayıp sayılan paketler {lost}/{sent}. Kısa örnek fiziksel hat kaybını göstermez.",
                 match a.route {
                     Some("direct") => "Doğrudan",
                     Some("relay") => "Relay",
@@ -195,7 +209,7 @@ impl Node {
                 version.as_deref().unwrap_or("bilinmiyor")
             )
         };
-        Ok(json!({"summary":summary,"replies":replies}))
+        Ok(json!({"summary":summary,"replies":replies,"sent":sent,"lost":lost}))
     }
     pub(super) async fn dial(
         &self,
@@ -276,7 +290,14 @@ async fn observe_path() -> Result<()> {
     a.remember(b.id)?;
     b.remember(a.id)?;
     a.hint(b.id, b.address());
-    assert_eq!(a.diagnose(b.id).await?["replies"], 3);
+    let report = a.diagnose(b.id).await?;
+    assert_eq!(report["replies"], 3);
+    assert!(report["sent"].as_u64().unwrap() > 0);
+    assert!(report["lost"].is_u64());
+    let text = report["summary"].as_str().unwrap();
+    assert!(text.contains(env!("CARGO_PKG_VERSION")));
+    assert!(!text.contains(&b.id.to_string()));
+    assert!(!text.contains(&b.address().ip().to_string()));
     for _ in 0..2 {
         let (conn, _) = a.trusted(b.id, json!({"op":"ping"}), WAIT).await?;
         let status = a.command(json!({"op":"state"})).await?;
