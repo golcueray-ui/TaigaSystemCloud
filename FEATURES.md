@@ -60,3 +60,5 @@ Ağ · Son seçilmiş doğrudan/relay yolu ve QUIC RTT ölçülüyor. Yerel siny
 Kurtarma · Temiz Linux profilinde ayrı anahtar kopyasıyla tek dosya geri getirildi. Başka dosya yazılmadı. Disk ön kontrolü ve Windows kayıtlı program listesi kaynakta. Otomatik kurulum yok.
 
 Önbellek · Iroh GC, sıradaki ve duraklatılmış hash koruması, kesintiden sonra depo açma otomatik test edildi. Gerçek süreç ölümü ve güç kesintisi bekliyor.
+
+Cihazlar · Android önde ve normal ses modundayken çaldırma, Windows CPU/RAM/pil kaynak kodu hazır. Linux izin testi ve CPU matematiği geçti. Ortam ölçümü yok.

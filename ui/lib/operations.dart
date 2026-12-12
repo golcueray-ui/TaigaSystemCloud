@@ -68,6 +68,7 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
                   if (p['cloud']) 'Cloud',
                   if (p['delegate'] == true) 'Kopya başlatma',
                   if (p['notes']) 'İleti',
+                  if (p['ring'] == true) 'Çaldırma',
                   if (p['info']) 'Sistem bilgisi',
                   'Şifreli bağlantı',
                 ].join(' · '),

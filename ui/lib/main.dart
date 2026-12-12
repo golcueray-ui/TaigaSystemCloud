@@ -124,6 +124,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       return;
     try {
       await command('network', {'offline': offline});
+      if (offline && Platform.isAndroid)
+        await const MethodChannel(
+          'taiga/platform',
+        ).invokeMethod<void>('silence');
       if (offline && (Platform.isAndroid || Platform.isWindows))
         await const MethodChannel(
           'taiga/platform',
@@ -157,6 +161,27 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         }
       }
       final next = await command('state') as Map;
+      if (Platform.isAndroid && next['ring'] != null && foreground && mounted) {
+        const channel = MethodChannel('taiga/platform');
+        final played = await channel.invokeMethod<bool>('ring') == true;
+        try {
+          await command('ringAck', {'peer': next['ring'], 'played': played});
+        } catch (_) {
+          await channel.invokeMethod<void>('silence');
+        }
+        if (played && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 12),
+              content: Text("Çaldıran · ${short(next['ring'])}"),
+              action: SnackBarAction(
+                label: 'Durdur',
+                onPressed: () => channel.invokeMethod<void>('silence'),
+              ),
+            ),
+          );
+        }
+      }
       if (mounted) {
         setState(() {
           state = next;
@@ -319,6 +344,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         )) {
           await command('share', {...args, 'workspace': true, 'confirm': true});
         }
+      } else if (action == 'ringNow') {
+        await command('ring', args);
+        notify('Cihaz zil sesini başlattı');
       } else if (action == 'note') {
         final text = await ask(context, 'Metin gönder');
         if (text != null) {
@@ -333,8 +361,18 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             context,
             'Cihaz bilgisi',
             SelectableText(
-              "${m['os']} · ${m['arch']} · ${m['threads']} iş parçacığı\n${size(m['free'])} boş / ${size(m['total'])}"
-              "${h == null ? '' : "\nPil %${h['battery'] ?? '—'} · ${h['charging'] == true ? 'Şarjda' : 'Şarjda değil'}\nWi-Fi · ${h['wifi'] == true ? 'Bağlı' : 'Bağlı değil'}\nRAM · ${size(h['available'])} boş / ${size(h['memory'])}"}",
+              [
+                "${m['os']} · ${m['arch']} · ${m['threads']} iş parçacığı",
+                "${size(m['free'])} boş / ${size(m['total'])}",
+                if (h?['battery'] != null)
+                  "Pil %${h['battery']} · ${h['charging'] == true ? 'Şarjda' : 'Şarjda değil'}",
+                if (h?['wifi'] != null)
+                  "Wi-Fi · ${h['wifi'] == true ? 'Bağlı' : 'Bağlı değil'}",
+                if (h?['memory'] != null)
+                  "RAM · ${size(h['available'])} boş / ${size(h['memory'])}",
+                if (h?['cpu'] != null)
+                  "CPU · %${h['cpu']} (son iki örnek arası)",
+              ].join('\n'),
             ),
           );
       } else if (action == 'revoke') {
@@ -369,6 +407,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   static const grants = {
     'mirror': 'Çalışma alanından eşitleme',
     'notes': 'İleti alımı',
+    'ring': 'Uygulama öndeyken 12 saniyeye kadar çaldırma',
     'info': 'Sistem ve disk bilgisi paylaşımı',
     'cloud': 'Tüm Cloud sürümlerini okuma ve yükleme',
     'delegate': 'Cloud kopyasını diğer izinli cihazlara göndertme',
@@ -406,13 +445,19 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               value: 'infoView',
               child: Text('Cihaz bilgisi al'),
             ),
+            if (device['canRing'] == true && online)
+              const PopupMenuItem(
+                value: 'ringNow',
+                child: Text('Telefonu çaldır'),
+              ),
             const PopupMenuItem(value: 'note', child: Text('Metin gönder')),
             const PopupMenuItem(
               value: 'workspace',
               child: Text('Çalışma alanını düzenlemeye aç'),
             ),
             for (final g in grants.entries)
-              if (g.key != 'delegate' || device['cloud'] == true)
+              if ((g.key != 'ring' || Platform.isAndroid) &&
+                  (g.key != 'delegate' || device['cloud'] == true))
                 CheckedPopupMenuItem(
                   value: g.key,
                   checked: device[g.key] == true,

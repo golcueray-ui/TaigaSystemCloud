@@ -67,3 +67,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.18 Restic ağaç seçimi, yedek öncesi disk uyarısı, temiz profilden seçili dosya kurtarma testi. Windows yerel program listesi JSON dışa aktarımı ve Flutter kaynakları platform bekliyor.
 
 0.4.19 Iroh Blobs önbellek temizliği ve kesintide kayıt eklendi. 8 MiB aktarımda kuyruk ve depo yeniden açılıp parça korunarak bitirildi. Hedefli iki test ve Clippy geçti.
+
+0.4.20 Telefonu çaldırma isteklerinde ayrı izin, yerel yanıt ve hız sınırı eklendi. Rust testi geçti. Fiziksel ses ve Windows sayaçları doğrulanmadı.

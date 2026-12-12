@@ -26,6 +26,12 @@ class MainActivity : FlutterActivity() {
     private external fun prepare(home: String, key: ByteArray, create: Boolean): Boolean
     private val worker = Executors.newSingleThreadExecutor()
     private var multicast: WifiManager.MulticastLock? = null
+    private var tone: android.media.Ringtone? = null
+    private fun silence() {
+        tone?.stop()
+        tone = null
+    }
+
     private var pointer = false
     private var pendingViewer: String? = null
     private var pendingResult: MethodChannel.Result? = null
@@ -67,6 +73,28 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "taiga/platform").setMethodCallHandler { call, result ->
+            if (call.method == "silence") {
+                silence()
+                result.success(null)
+                return@setMethodCallHandler
+            }
+            if (call.method == "ring") {
+                val ok = runCatching {
+                    check(hasWindowFocus() && !isFinishing && !isDestroyed)
+                    val sound = getSystemService(android.media.AudioManager::class.java)!!
+                    check(sound.ringerMode == android.media.AudioManager.RINGER_MODE_NORMAL)
+                    check(sound.getStreamVolume(android.media.AudioManager.STREAM_RING) > 0)
+                    val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)
+                    val ring = requireNotNull(android.media.RingtoneManager.getRingtone(this, uri))
+                    silence()
+                    tone = ring
+                    ring.play()
+                    window.decorView.postDelayed({ if (tone === ring) silence() }, 12000L)
+                    ring.isPlaying
+                }.getOrDefault(false)
+                result.success(ok)
+                return@setMethodCallHandler
+            }
             if (call.method == "gestures") {
                 result.success(GestureService.available())
                 return@setMethodCallHandler
@@ -147,6 +175,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() { super.onResume(); enableDiscovery() }
     override fun onPause() {
+        silence()
         if (multicast?.isHeld == true) multicast?.release()
         super.onPause()
     }

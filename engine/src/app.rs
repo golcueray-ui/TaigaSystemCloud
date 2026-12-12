@@ -1,5 +1,6 @@
 mod cache;
 mod cloud;
+mod devices;
 mod jobs;
 mod library;
 mod network;
@@ -50,6 +51,8 @@ struct Access {
     route: Option<&'static str>,
     info: bool,
     notes: bool,
+    ring: bool,
+    can_ring: bool,
     mirror: bool,
     cloud: bool,
     delegate: bool,
@@ -66,6 +69,8 @@ impl Default for Access {
             route: None,
             info: false,
             notes: false,
+            ring: false,
+            can_ring: false,
             mirror: false,
             cloud: false,
             delegate: false,
@@ -83,6 +88,8 @@ struct State {
     visible: bool,
     offline: bool,
     notifications: Vec<Value>,
+    ringing: Option<devices::Ring>,
+    last_ring: Option<Instant>,
 }
 pub struct Node {
     pub id: EndpointId,
@@ -179,6 +186,8 @@ impl Node {
                 visible: true,
                 offline: false,
                 notifications: vec![],
+                ringing: None,
+                last_ring: None,
             }),
         });
         tokio::spawn(node.clone().accept(node.endpoint()));
@@ -326,7 +335,9 @@ impl Node {
                         .is_some_and(|a| a.info),
                     "Bilgi izni yok"
                 );
-                json!({"os":std::env::consts::OS,"arch":std::env::consts::ARCH,"health":self.automation.health(),"threads":std::thread::available_parallelism()?.get(),"free":fs2::available_space(&self.home)?,"total":fs2::total_space(&self.home)?})
+                self.metrics()
+            } else if op == "ring" {
+                self.ring(id).await?
             } else if op == "note" {
                 let text = field(&req, "text")?;
                 ensure!(!text.is_empty() && text.len() <= 2048, "İleti boyutu");
@@ -339,7 +350,8 @@ impl Node {
                     .push(json!({"id":id.to_string(),"at":jobs::now(),"text":text}));
                 json!(true)
             } else if op == "ping" {
-                json!(true)
+                let state = self.state.lock().unwrap();
+                json!({"ring":cfg!(target_os="android")&&state.visible&&state.access.get(&id).is_some_and(|a|a.ring)})
             } else {
                 let root = self
                     .state
@@ -431,7 +443,11 @@ impl Node {
                 .for_each_concurrent(4, |id| {
                     let node = self.clone();
                     async move {
-                        if let Ok((conn, _)) = node.trusted(id, json!({"op":"ping"}), WAIT).await {
+                        if let Ok((conn, caps)) = node.trusted(id, json!({"op":"ping"}), WAIT).await
+                        {
+                            if let Some(a) = node.state.lock().unwrap().access.get_mut(&id) {
+                                a.can_ring = caps["ring"] == true;
+                            }
                             conn.close(0u32.into(), b"ok");
                         }
                     }
@@ -643,6 +659,7 @@ impl Node {
                         a.lease = CancellationToken::new();
                         a.mirror = msg["enabled"] == true;
                     }
+                    "ring" => a.ring = msg["enabled"] == true,
                     "notes" => a.notes = msg["enabled"] == true,
                     _ => bail!("Yetki tanımsız"),
                 }
@@ -670,7 +687,8 @@ impl Node {
                 self.stop_screen();
                 Ok(Value::Null)
             }
-            "view" | "input" | "frame" | "info" | "note" | "cloudList" => {
+            "ringAck" => self.ring_ack(peer()?, msg["played"] == true),
+            "ring" | "view" | "input" | "frame" | "info" | "note" | "cloudList" => {
                 let (_, value) = self.trusted(peer()?, msg, WAIT).await?;
                 Ok(value)
             }
@@ -767,7 +785,7 @@ impl Node {
                 {
                     s.pending = None;
                 }
-                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"route":a.route,"last":a.last_time,"info":a.info,"mirror":a.mirror,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
+                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"route":a.route,"last":a.last_time,"info":a.info,"mirror":a.mirror,"ring":a.ring,"canRing":a.can_ring,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
                 let nearby: Vec<_> = s
                     .hints
                     .iter()
@@ -776,7 +794,7 @@ impl Node {
                     .collect();
                 Ok(
                     json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"schedule":self.schedule.lock().unwrap().state(),"offline":s.offline,"viewer":self.viewer(),"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
-                    "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"restic":recovery::available(),"relay":self.relay.is_some(),"notes":s.notifications}),
+                    "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"ring":s.ringing.as_ref().filter(|r|s.visible&&!r.answer.is_closed()&&s.access.get(&r.id).is_some_and(|a|a.ring)).map(|r|r.id.to_string()),"restic":recovery::available(),"relay":self.relay.is_some(),"notes":s.notifications}),
                 )
             }
             "invite" => {

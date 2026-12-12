@@ -93,6 +93,7 @@ impl Automation {
             battery: v["battery"].as_u64().filter(|n| *n <= 100),
         };
     }
+    #[cfg(not(windows))]
     pub fn health(&self) -> Value {
         let p = self.power.lock().unwrap();
         if !p.sampled.is_some_and(elapsed) {
