@@ -6,9 +6,12 @@ publish = false
 
 [features]
 default = []
-app = ["dep:zip","dep:rustix","dep:serde","dep:iroh-blobs","dep:cap-std","dep:fs2","dep:serde_json","dep:futures-util","dep:tokio-util","dep:blake3","dep:socket2","dep:if-addrs","dep:jni","dep:windows-sys"]
+app = ["dep:semver","dep:reqwest","dep:rustls","dep:zip","dep:rustix","dep:serde","dep:iroh-blobs","dep:cap-std","dep:fs2","dep:serde_json","dep:futures-util","dep:tokio-util","dep:blake3","dep:socket2","dep:if-addrs","dep:jni","dep:windows-sys"]
 
 [dependencies]
+semver = { version="=1.0.28",optional=true }
+reqwest = {version="=0.13.5",optional=true,default-features=false,features=["rustls-no-provider"]}
+rustls = { version="=0.23.49",optional=true,default-features=false,features=["ring"] }
 zip = {version="=9.9.0",default-features=false,features=["deflate-flate2-zlib-rs"],optional=true}
 serde = {version="1", features=["derive"], optional=true}
 iroh-blobs = { version = "=0.105.0", default-features = false, features = ["fs-store"], optional = true }

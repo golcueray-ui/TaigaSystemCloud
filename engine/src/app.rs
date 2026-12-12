@@ -10,6 +10,7 @@ mod places;
 mod recovery;
 mod screen;
 mod sync;
+mod update;
 use crate::{
     discovery, files,
     invite::{Gate, Invite},
@@ -685,6 +686,10 @@ impl Node {
                 self.network_changed.notify_one();
                 Ok(Value::Null)
             }
+            "checkUpdate" => {
+                let _slot = self.backups.try_acquire().context("Motor meşgul")?;
+                tokio::task::spawn_blocking(move || update::check(&msg)).await?
+            }
             "vault" => self.personal(msg).await,
             "wakeLan" => self.wake_lan(&msg),
             "rule" => self.rule(peer()?, &msg),
@@ -889,7 +894,7 @@ impl Node {
                     .map(|(id, _)| id.to_string())
                     .collect();
                 Ok(
-                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"standby":s.standby,"version":concat!(env!("CARGO_PKG_VERSION"),"-dev"),"offline":s.offline,"viewer":self.viewer(),"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
+                    json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"updateKey":update::configured(),"standby":s.standby,"version":concat!(env!("CARGO_PKG_VERSION"),"-dev"),"offline":s.offline,"viewer":self.viewer(),"backup":backup,"total":fs2::total_space(&self.home).ok(),"free":available,"transfer":s.transfer,
                     "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"ring":s.ringing.as_ref().filter(|r|s.visible&&!r.answer.is_closed()&&s.access.get(&r.id).is_some_and(|a|a.ring)).map(|r|r.id.to_string()),"restic":recovery::available(),"relay":self.relay.is_some(),"notes":s.notifications}),
                 )
             }

@@ -105,3 +105,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.6 · Gizli boş uç kapanma ve açılma, ağ modülü, çift yönlü aktarım, eşitleme ve gerçek Restic kurtarma geçti. Sürekli eş pingi ve yedek zamanlayıcısı kaldırıldı. İşletim sistemi süreç sonu bekleniyor.
 
 0.6 · Taiga Vault tek dosya RustCrypto STREAM, şifreli ad ve parola başına işlem. vault_stream yanlış parola, kesinti, geri açma ve çakışmada geçti. Windows UI doğrulanmadı, Android güvenli giriş çıkış bekliyor.
+
+0.6 · Taiga Update yerel sürüm ve imza doğrulaması. signed_release sahte anahtar, geçersiz imza, eski sürüm, yanlış mimari ve farklı içerik reddini doğruladı. Gerçek yayın anahtarı ve kurulum yok.

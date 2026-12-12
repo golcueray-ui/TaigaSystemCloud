@@ -63,3 +63,7 @@ freely, subject to the following restrictions:
    misrepresented as being the original software.
 
 3. This notice may not be removed or altered from any source distribution.
+
+## 0.6
+
+Daha önce kilitlenen bileşenlerden semver 1.0.28 ve reqwest 0.13.5 (MIT OR Apache-2.0), rustls 0.23.49 (Apache-2.0 OR ISC OR MIT) doğrudan kullanıma alındı. chacha20poly1305 0.10.1 STREAM özelliği açıldı. Dağıtımda bileşenlerin Cargo paketlerindeki özgün LICENSE ve telif metinlerini de ekle.
