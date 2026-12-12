@@ -94,3 +94,7 @@ video_input_scope iki yerel Iroh ucunda görüntülü oturum içinde Türkçe me
 ## Cloud · 7e03266 sonrası
 
 `cargo test --offline --locked --features app --lib -- app::cloud` ile 3 test geçti. 206 sürüm, 100 satır sınırı, eski dizin sınırı, eş içerik, tarihsel alan ve tutarsız boyut denendi. İki Iroh ucunda arama ve izin iptali, üç uçta kopya ve bozuk nesne reddi geçti. Dart biçimleyicisi operations.dart sözdizimini kabul etti.
+
+## Kasa belge köprüsü
+
+`app::personal` altındaki vault_stream ve vault_documents Linux üzerinde geçti. Türkçe ad, blok sınırı, kısmi blok, yanlış parola, kesik son blok, dolu hedef, farklı bilet, tekrar, iptal, süre ve bire bir geri okuma denendi. Clippy (app, lib ve tests, -D warnings) geçti. JNI belge modülü Linux üzerinde jni 0.21.1 ve eş imzalı geçici Node ile tür kontrolünden geçti. Kotlin kaynakları Android API 35 ve Flutter metot imzası ikameleriyle kontrol edildi. Dart biçimleyicisi phase ve operations kaynaklarını kabul etti. Gerçek Flutter, JNI bağlantısı ve SAF doğrulanmadı.

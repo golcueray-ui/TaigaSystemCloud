@@ -25,6 +25,7 @@ import javax.crypto.spec.GCMParameterSpec
 class MainActivity : FlutterActivity() {
     private external fun prepare(home: String, key: ByteArray, create: Boolean): Boolean
     private val worker = Executors.newSingleThreadExecutor()
+    private val vault = VaultDocuments(this, worker)
     private var multicast: WifiManager.MulticastLock? = null
     private var tone: android.media.Ringtone? = null
     private fun silence() {
@@ -67,6 +68,7 @@ class MainActivity : FlutterActivity() {
     }
     override fun onActivityResult(code: Int, status: Int, data: Intent?) {
         super.onActivityResult(code, status, data)
+        if (vault.selected(code, status, data)) return
         if (code == 4652) {
             val callback = treeResult ?: return
             treeResult = null
@@ -92,6 +94,15 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "taiga/platform").setMethodCallHandler { call, result ->
+            if (call.method == "vaultDocument") {
+                val pass = call.argument<ByteArray>("password") ?: byteArrayOf()
+                val encrypt = call.argument<Boolean>("encrypt")
+                if (!started || encrypt == null) {
+                    pass.fill(0)
+                    result.error("vault", "Yerel oturum gerekli", null)
+                } else vault.start(encrypt, pass, result)
+                return@setMethodCallHandler
+            }
             if (call.method == "apps" || call.method == "appDetails") {
                 if (!started || isFinishing || isDestroyed) {
                     result.error("apps", "Cihaz kapalı", null)
@@ -297,6 +308,7 @@ class MainActivity : FlutterActivity() {
         super.onPause()
     }
     override fun onDestroy() {
+        vault.close()
         worker.execute { trees.execute("clear", 0) }
         worker.shutdown()
         super.onDestroy()

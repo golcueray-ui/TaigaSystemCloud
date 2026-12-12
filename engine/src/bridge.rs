@@ -523,3 +523,73 @@ pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_feedback(
 ) -> jni::sys::jint {
     std::panic::catch_unwind(|| NODE.get().map_or(-1, |node| node.video_feedback())).unwrap_or(-1)
 }
+
+#[cfg(target_os = "android")]
+mod documents {
+    use super::*;
+    use jni::{
+        JNIEnv,
+        objects::{JByteArray, JObject, JString},
+        sys::{jboolean, jint, jstring},
+    };
+    use std::{fs::File, os::fd::BorrowedFd};
+
+    // Called synchronously inside ParcelFileDescriptor.use. The descriptor
+    // never comes from a JSON command, a peer, or a Flutter method argument.
+    unsafe fn duplicate(fd: jint) -> Result<File> {
+        ensure!(fd >= 0, "Dosya kapalı");
+        Ok(File::from(
+            unsafe { BorrowedFd::borrow_raw(fd) }.try_clone_to_owned()?,
+        ))
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "system" fn Java_tr_taigalabs_cloud_VaultDocuments_stage(
+        mut env: JNIEnv,
+        _: JObject,
+        ticket: JString,
+        fd: jint,
+        name: JString,
+        password: JByteArray,
+        encrypt: jboolean,
+    ) -> jstring {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<jstring> {
+            let node = NODE.get().context("Oturum kapalı")?;
+            let token = String::from(env.get_string(&ticket)?);
+            let name = String::from(env.get_string(&name)?);
+            let pass = Zeroizing::new(env.convert_byte_array(password)?);
+            let title = node.stage_document(
+                token,
+                unsafe { duplicate(fd)? },
+                &name,
+                std::str::from_utf8(&pass)?,
+                encrypt != 0,
+            )?;
+            Ok(env.new_string(title)?.into_raw())
+        }))
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or(std::ptr::null_mut())
+    }
+    #[unsafe(no_mangle)]
+    pub unsafe extern "system" fn Java_tr_taigalabs_cloud_VaultDocuments_finish(
+        mut env: JNIEnv,
+        _: JObject,
+        ticket: JString,
+        fd: jint,
+    ) -> jboolean {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
+            let node = NODE.get().context("Oturum kapalı")?;
+            let token = String::from(env.get_string(&ticket)?);
+            node.finish_document(
+                &token,
+                if fd < 0 {
+                    None
+                } else {
+                    Some(unsafe { duplicate(fd)? })
+                },
+            )
+        }))
+        .is_ok_and(|r| r.is_ok()) as u8
+    }
+}

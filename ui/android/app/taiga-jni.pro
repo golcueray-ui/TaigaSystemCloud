@@ -6,3 +6,4 @@
     native <methods>;
     boolean consume(byte[]);
 }
+-keep class tr.taigalabs.cloud.VaultDocuments { native <methods>; }

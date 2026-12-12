@@ -26,3 +26,5 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 - [ ] Paneli telefon, yatay tablet ve Windows penceresinde düzenle. Yeniden açmada düzen, görünmeyen kartın ölçüm yapmaması ve Android medya sesi tuşlarını doğrula.
 
 - [ ] Aynı depoyu Windows ve Android üzerinden aç. 100 üstü kayıtta arama, ileri/geri, eşzamanlı yükleme, filtre, iptal, boş alan ve Cloud yetkisini geri almayı doğrula.
+
+- [ ] Galaxy S23 üzerinde kasa → Windows → Android dönüşü. Boş, çok bloklu, Türkçe adlı belge, yanlış parola, bozuk son blok, boş alanın bitmesi, iki seçicinin iptali, 120 saniye, süreç kapanması ve salt akış sunan sağlayıcı. Kaynağı ve olası kısmi açık hedefi kontrol et. Kalıcı URI izni veya okunabilir uygulama önbelleği kalmamalı.

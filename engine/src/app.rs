@@ -148,6 +148,8 @@ pub struct Node {
     history_lock: Mutex<()>,
     places_lock: Mutex<()>,
     backups: Semaphore,
+    #[cfg(any(test, target_os = "android"))]
+    export: Mutex<Option<personal::Export>>,
     incoming: Arc<Semaphore>,
     web: Mutex<web::Intake>,
     web_slot: Semaphore,
@@ -222,6 +224,8 @@ impl Node {
             history_lock: Mutex::default(),
             places_lock: Mutex::default(),
             backups: Semaphore::new(1),
+            #[cfg(any(test, target_os = "android"))]
+            export: Mutex::new(None),
             incoming: Arc::new(Semaphore::new(8)),
             web: Default::default(),
             web_slot: Semaphore::new(1),

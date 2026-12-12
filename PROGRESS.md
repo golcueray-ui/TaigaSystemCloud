@@ -147,3 +147,5 @@ PhoneBox · Windows oturum karıştırıcısı, Android medya denetimi, 12 adım
 Görüntülü kontrol · Ayrı onaylı video bileti, Android dokunma ve Windows seçili pencere tıklaması, standart alana Türkçe metin aktarım yolu eklendi. video_input_scope ve gerçek kodek taşıması geçti. Mobil ve Windows girişinin fiziksel uygulaması sınanmadı.
 
 Cloud · Hedefte arama, sabit dizin sınırı, güncel ve büyük dosyalar, tekrarlar, kategori ve geçmiş alanı Flutter ekranına bağlandı. Üç Rust testi geçti. Arayüz cihaz bekliyor.
+
+Android kasa · Sistem belge seçimi, anonim geçici çıktı, süreli tek kullanımlık yayın ve BLAKE3 geri okuma eklendi. İki Rust testi geçti. Gerçek SAF ve JNI cihaz bekliyor.

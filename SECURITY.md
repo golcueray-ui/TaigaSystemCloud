@@ -105,3 +105,9 @@ Yayınlayan kişi yalnız görüntü yerine açıkça denetimi seçerse, canlı 
 video1 isteğindeki tickets alanı sadece uyum göstergesidir. Sunucu yerel izni ve canlı akışı denetler. Ana kareden sonra tür 3 paketinde metin yetkisi bayrağı ve 24 rastgele bayt taşınır. Bilet ilk denemede tüketilir, iki saniyeyi geçemez. Akışın yaşam süresi nesnesi bırakılınca bekleyen bilet ve giriş de geçersiz olur. Yeni izleyici kaydı önceki değerleri sıfırlar. Kontrol verisi ayrı Iroh isteğinde gider. Gönderilen girişin işletim sistemi tarafından uygulanması garanti edilmez.
 
 Cloud özeti tam Cloud yetkisi gerektirir. Liste satırlarından yükleyen cihazın kimliği çıkarılır. Dizin sayfaları 100 kayıtla sınırlıdır. Eski istemciler yalnız ilk sayfayı göreceği için iki ucu birlikte güncelleyin. Hesap içerik dizinine dayanır, disk doğrulaması yapmaz. Boş ve toplam alan ayrı dosya sistemi ölçümleridir. JSON dizini bütün olarak belleğe alınır.
+
+### Android kasa belgeleri
+
+Yalnız yerel Flutter oturumu ve sistemin belge seçicisi kullanılır. Kotlin sadece kendi açtığı tanıtıcıyı özel JNI çağrısına ödünç verir. Ağ ve JSON istekleri tanıtıcı kabul etmez. Parola pano veya günlük üzerinden geçirilmez. Değiştirilebilir tamponlar temizlenir ancak Dart dizgileri ve platform kopyalarının bütünüyle silinmesi garanti edilemez. Sistemden yerel belge istenir. Sağlayıcıya güvenilmelidir.
+
+Kaynak korunur. TAIGAV01 son bloğu doğrulanana kadar çıktı uygulamaya özel, isimsiz geçici dosyadadır. Açık kopya oluşturma ayrı onay gerektirir. Çıktı adı sistem seçicisine görünür. İkinci seçim için tek kullanımlık bilet iki dakika geçerlidir. Yalnız boş, normal, okunup yazılabilir hedef kabul edilir. Kaydetme sonrası BLAKE3 tekrar okunur. SAF atomik yayın garantilemez. Kesilme veya yazma hatasında seçilen yerde eksik, hatta şifresiz çıktı kalabilir. Uygulama hedef silmez. Kaynak için bir kopyalık geçici alan, ardından hedefte ayrıca çıktı alanı gerekir.

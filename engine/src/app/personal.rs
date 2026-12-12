@@ -178,3 +178,155 @@ fn vault_stream() -> Result<()> {
     assert_eq!(fs::read(path)?, fs::read(out.join("özel.txt"))?);
     Ok(())
 }
+
+// SAF exposes descriptors rather than portable paths. Verify the last block
+// before requesting a destination. No named plaintext in the Flutter cache.
+#[cfg(any(test, target_os = "android"))]
+pub(super) struct Export {
+    ticket: String,
+    created: Instant,
+    file: File,
+}
+
+#[cfg(any(test, target_os = "android"))]
+impl Node {
+    pub(crate) fn stage_document(
+        &self,
+        ticket: String,
+        input: File,
+        name: &str,
+        pass: &str,
+        encrypt: bool,
+    ) -> Result<String> {
+        ensure!(
+            ticket.len() == 36 && pass.trim().chars().count() >= 16 && pass.len() <= 512,
+            "Geçersiz istek"
+        );
+        let _guard = self
+            .backups
+            .try_acquire()
+            .context("Kasa veya yedek meşgul")?;
+        let mut out = tempfile::tempfile_in(&self.home)?;
+        let title = if encrypt {
+            seal(input, name, pass, &mut out)?
+        } else {
+            unseal(input, pass, &mut out)?
+        };
+        ensure!(title.len() <= 1024, "Ad uzun");
+        out.sync_all()?;
+        *self.export.lock().unwrap() = Some(Export {
+            ticket,
+            created: Instant::now(),
+            file: out,
+        });
+        Ok(title)
+    }
+    pub(crate) fn finish_document(&self, ticket: &str, dest: Option<File>) -> Result<()> {
+        use std::io::Seek;
+        let mut stage = self
+            .export
+            .lock()
+            .unwrap()
+            .take_if(|x| x.ticket == ticket)
+            .context("Bekleyen belge yok")?;
+        let Some(mut dest) = dest else { return Ok(()) };
+        ensure!(
+            stage.created.elapsed() < Duration::from_secs(120),
+            "Onay süresi doldu"
+        );
+        let _guard = self
+            .backups
+            .try_acquire()
+            .context("Kasa veya yedek meşgul")?;
+        let meta = dest.metadata()?;
+        ensure!(
+            meta.is_file() && meta.len() == 0 && dest.stream_position()? == 0,
+            "Boş dosya gerekli"
+        );
+        stage.file.rewind()?;
+        let mut digest = blake3::Hasher::new();
+        let mut buf = Zeroizing::new(vec![0; BLOCK]);
+        loop {
+            let n = stage.file.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            digest.update(&buf[..n]);
+            dest.write_all(&buf[..n])?;
+        }
+        dest.sync_all()?;
+        dest.rewind()?;
+        ensure!(
+            blake3::Hasher::new().update_reader(dest)?.finalize() == digest.finalize(),
+            "Kaydedilen dosya doğrulanamadı"
+        );
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn vault_documents() -> Result<()> {
+    use std::io::Seek;
+    let dir = tempfile::tempdir()?;
+    let node = super::tests::device(dir.path().join("device")).await?;
+    let pass = iroh::SecretKey::generate().public().to_string();
+    let id = "a".repeat(36);
+    let file = dir.path().join("şifre.txt");
+    let bytes = vec![77; BLOCK + 17];
+    fs::write(&file, &bytes)?;
+    let start = || {
+        node.stage_document(
+            id.clone(),
+            File::open(&file).unwrap(),
+            "şifre.txt",
+            &pass,
+            true,
+        )
+    };
+    assert!(start()?.ends_with(".taigavault"));
+    let mut encrypted = tempfile::tempfile()?;
+    assert!(node.finish_document("wrong", None).is_err());
+    node.finish_document(&id, Some(encrypted.try_clone()?))?;
+    assert!(
+        node.finish_document(&id, Some(tempfile::tempfile()?))
+            .is_err()
+    );
+    let mut open = |p: &str| -> Result<String> {
+        encrypted.rewind()?;
+        node.stage_document(id.clone(), encrypted.try_clone()?, "", p, false)
+    };
+    assert!(open("wrong but long enough").is_err());
+    assert!(node.export.lock().unwrap().is_none());
+    assert_eq!(open(&pass)?, "şifre.txt");
+    assert!(
+        node.finish_document(
+            &id,
+            Some(File::options().read(true).write(true).open(&file)?)
+        )
+        .is_err()
+    );
+    assert_eq!(fs::read(&file)?, bytes);
+    open(&pass)?;
+    node.finish_document(&id, None)?;
+    assert!(
+        node.finish_document(&id, Some(tempfile::tempfile()?))
+            .is_err()
+    );
+    open(&pass)?;
+    node.export.lock().unwrap().as_mut().unwrap().created -= Duration::from_secs(121);
+    assert!(
+        node.finish_document(&id, Some(tempfile::tempfile()?))
+            .is_err()
+    );
+    open(&pass)?;
+    let mut out = tempfile::tempfile()?;
+    node.finish_document(&id, Some(out.try_clone()?))?;
+    out.rewind()?;
+    let mut actual = Vec::new();
+    out.read_to_end(&mut actual)?;
+    assert_eq!(actual, bytes);
+    node.endpoint().close().await;
+    node.store.shutdown().await?;
+    Ok(())
+}

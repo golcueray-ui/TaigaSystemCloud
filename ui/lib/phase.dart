@@ -25,6 +25,33 @@ class _PersonalVaultState extends State<PersonalVault>
         throw StateError('En az 16 karakter gerekli.');
       if (encrypt && repeat.text != secret.text)
         throw StateError('Parolalar eşleşmiyor.');
+      if (Platform.isAndroid) {
+        if (!encrypt &&
+            !await details(
+              context,
+              'Şifresiz kopya oluşturulsun mu?',
+              const Text(
+                'Dosya adı seçicide görünecek. Güvendiğiniz yerel bir klasör seçin. Paylaşılan veya çevrimiçi konumlara kaydetmeyin.',
+              ),
+              accept: 'Çöz',
+            ))
+          return;
+        if (!mounted) return;
+        final bytes = Uint8List.fromList(utf8.encode(secret.text));
+        secret.clear();
+        repeat.clear();
+        try {
+          final saved = await const MethodChannel('taiga/platform')
+              .invokeMethod<bool>('vaultDocument', {
+                'password': bytes,
+                'encrypt': encrypt,
+              });
+          if (saved == true) message('Belge kaydedildi ve doğrulandı.');
+        } finally {
+          bytes.fillRange(0, bytes.length, 0);
+        }
+        return;
+      }
       final picked = await FilePicker.pickFiles();
       if (picked.isEmpty || !mounted) return;
       final source = picked.single.path;
@@ -69,6 +96,10 @@ class _PersonalVaultState extends State<PersonalVault>
       const Text(
         'Her dosya ayrı şifrelenir. Kaynak silinmez. Parolanızı kaybederseniz yönetici kodu dahil hiçbir yöntemle dosyayı kurtaramazsınız.',
       ),
+      if (Platform.isAndroid)
+        const Text(
+          'Önce kaynak belgeyi seçin. İşlem için uygulama alanında bir kopyalık boş yer gerekir. Doğrulamadan sonra yeni hedefi iki dakika içinde seçin.',
+        ),
       SwitchListTile(
         title: Text(encrypt ? 'Şifreli kopya oluştur' : 'Şifreli dosyayı çöz'),
         value: encrypt,
