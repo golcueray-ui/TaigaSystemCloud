@@ -157,3 +157,5 @@ Taiga Apps · WinGet tek paket inceleme, sahip parolası, etkileşimli kurulum, 
 Telefon · Android kullanıcı onaylı SMS taslağı ve çevirici, elle seçilen herkese açık uygulama sayaçları Flutter ve Iroh üzerinden bağlandı. İki motor testi geçti. Sistem izinleri cihaz bekliyor.
 
 Canlı dosyalar · Paylaşım kimliği arama ve kuyrukta korunuyor. Kök değişince eski iş yeni konumu okuyamıyor. Kimliksiz ve özetsiz eski canlı işler yeniden seçim gerektiriyor. 13 aktarım, eşitleme ve Cloud testi geçti.
+
+Android klasörleri · 128 satırlık gezinme, kimlik denetimi, tek geçici kopya, kesinti temizliği ve çakışmasız yayın eklendi. İki Rust testi geçti. Gerçek sağlayıcı bekleniyor.

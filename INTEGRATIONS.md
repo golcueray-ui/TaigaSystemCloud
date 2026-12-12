@@ -78,3 +78,5 @@ microsoft/winget-cli 8605cb3b715965f0634659cf73a1ed6da89794e4 MIT · src/AppInst
 ### Android telefon ve bildirim özeti
 
 Yeni GPL kodu alınmadı. PhoneHandoff.kt yalnız resmi ACTION_DIAL, ACTION_SENDTO ve NotificationListenerService API'lerini kullanır. engine/src/app/phone.rs mevcut NectarLink kökenli otp.rs ve ratelimit.rs, Iroh ve yerel yetkilendirme ile çalışır. Mesaj, arama kaydı, rehber ve bildirim gövdesi eşitlemesi yok.
+
+TreeAccess.kt ve library.rs sistem SAF tanıtıcısı, mevcut cap-std dizini, rustix NOREPLACE ve BLAKE3 ile çalışır. MaterialFiles Android uygulaması paketlenmez. Kotlin satır sayfası 128 kayıt, sağlayıcının kendi sorgu maliyeti cihaz bekliyor.

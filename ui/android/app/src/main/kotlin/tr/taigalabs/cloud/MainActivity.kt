@@ -124,7 +124,7 @@ class MainActivity : FlutterActivity() {
             if (call.method == "tree") {
                 val op = call.argument<String>("op").orEmpty()
                 val index = call.argument<Int>("index") ?: 0
-                if (Build.VERSION.SDK_INT < 26 || treeResult != null) {
+                if (!started || Build.VERSION.SDK_INT < 26 || treeResult != null) {
                     result.error("tree", "Klasör seçimi kullanılamıyor", null)
                 } else if (op == "grant") {
                     treeResult = result
@@ -140,7 +140,7 @@ class MainActivity : FlutterActivity() {
                     val value = runCatching { trees.execute(op, index) }
                     runOnUiThread {
                         value.fold({ result.success(it) }, {
-                            result.error("tree", "Klasör, izin veya boş alanı kontrol edin", null)
+                            result.error("tree", "Klasör, ad çakışması, izin veya boş alanı kontrol edin", null)
                         })
                     }
                 }
@@ -323,7 +323,6 @@ class MainActivity : FlutterActivity() {
     }
     override fun onDestroy() {
         vault.close()
-        worker.execute { trees.execute("clear", 0) }
         worker.shutdown()
         super.onDestroy()
     }

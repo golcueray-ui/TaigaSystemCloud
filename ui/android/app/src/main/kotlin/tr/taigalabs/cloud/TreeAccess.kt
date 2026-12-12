@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract as Docs
-import java.io.File
-import java.nio.file.Files
 
 // Activity-scoped indexes only. Flutter never supplies provider URIs or filesystem destinations.
 class TreeAccess(private val context: Context) {
@@ -13,9 +11,12 @@ class TreeAccess(private val context: Context) {
     private var roots = emptyList<Uri>()
     private var root: Uri? = null
     private val stack = mutableListOf<String>()
-    private data class Entry(val id: String, val name: String, val folder: Boolean)
+    private data class Entry(val id: String, val name: String, val folder: Boolean, val bytes: Long)
     private var entries = emptyList<Entry>()
-    private var stage: File? = null
+    private external fun importDocument(fd: Int, name: String, size: Long): Boolean
+    private var offset = 0
+    private var more = false
+    private val pageSize = 128
 
     private val grants = context.getSharedPreferences("tree-grants", Context.MODE_PRIVATE)
     fun persist(uri: Uri) {
@@ -25,33 +26,34 @@ class TreeAccess(private val context: Context) {
         grants.edit().putBoolean(uri.toString(), true).apply()
     }
 
-    private fun list(): Any {
+    private fun list(start: Int = 0): Any {
         val tree = requireNotNull(root)
         val children = Docs.buildChildDocumentsUriUsingTree(tree, stack.last())
         val columns = arrayOf(Docs.Document.COLUMN_DOCUMENT_ID, Docs.Document.COLUMN_DISPLAY_NAME,
-            Docs.Document.COLUMN_MIME_TYPE)
+            Docs.Document.COLUMN_MIME_TYPE, Docs.Document.COLUMN_SIZE)
         val rows = mutableListOf<Entry>()
         requireNotNull(resolver.query(children, columns, null, null, null)).use { cursor ->
-            while (cursor.moveToNext()) {
-                check(rows.size < 4096) { "Daha küçük bir klasör seçin (4096 öğe sınırı)" }
-                val id = cursor.getString(0) ?: continue
-                val name = cursor.getString(1) ?: continue
+            require(start >= 0 && start <= Int.MAX_VALUE - pageSize)
+            if (start > 0) check(cursor.moveToPosition(start - 1))
+            while (rows.size < pageSize && cursor.moveToNext()) {
+                val id = requireNotNull(cursor.getString(0))
+                val name = requireNotNull(cursor.getString(1))
                 require(id.length <= 4096 && name.length <= 512)
-                rows.add(Entry(id, name, cursor.getString(2) == Docs.Document.MIME_TYPE_DIR))
+                rows.add(Entry(id, name, cursor.getString(2) == Docs.Document.MIME_TYPE_DIR, if (cursor.isNull(3)) -1 else cursor.getLong(3)))
             }
+            more = rows.size == pageSize && cursor.moveToNext()
+            offset = start
             check(!cursor.extras.getBoolean(Docs.EXTRA_LOADING)) { "Klasör yükleniyor, tekrar deneyin" }
         }
         entries = rows
-        return rows.map { mapOf("name" to it.name, "folder" to it.folder) }
+        return mapOf("items" to rows.map { mapOf("name" to it.name, "folder" to it.folder) },
+            "offset" to offset, "more" to more)
     }
 
     fun execute(op: String, index: Int): Any? {
         when (op) {
-            "clear" -> {
-                stage?.deleteRecursively()
-                stage = null
-                return null
-            }
+            "previous" -> { check(offset >= pageSize); return list(offset - pageSize) }
+            "next" -> { check(more); return list(offset + pageSize) }
             "roots" -> {
                 root = null
                 stack.clear()
@@ -84,22 +86,18 @@ class TreeAccess(private val context: Context) {
             stack.add(entry.id)
             return list()
         }
-        require(op == "copy" && !entry.folder && stage == null)
-        val name = entry.name
-        require(name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name)
-        val uri = Docs.buildDocumentUriUsingTree(requireNotNull(root), entry.id)
-        val dir = Files.createTempDirectory(context.cacheDir.toPath(), "tree-").toFile()
-        stage = dir
-        try {
-            val dest = File(dir, name)
-            require(dest.createNewFile())
-            requireNotNull(resolver.openInputStream(uri)).use { input ->
-                dest.outputStream().use { input.copyTo(it, 65536) }
-            }
-            return dest.absolutePath
-        } catch (e: Exception) {
-            execute("clear", 0)
-            throw e
+        require(op == "copy" && !entry.folder)
+        val tree = requireNotNull(root)
+        check(resolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission })
+        val uri = Docs.buildDocumentUriUsingTree(tree, entry.id)
+        // Revalidate the selected document, not the current occupant of a row index.
+        val columns = arrayOf(Docs.Document.COLUMN_DOCUMENT_ID, Docs.Document.COLUMN_DISPLAY_NAME)
+        requireNotNull(resolver.query(uri, columns, null, null, null)).use { row ->
+            check(row.moveToFirst() && row.getString(0) == entry.id && row.getString(1) == entry.name)
         }
+        requireNotNull(resolver.openFileDescriptor(uri, "r")).use { pfd ->
+            check(importDocument(pfd.fd, entry.name, entry.bytes))
+        }
+        return true
     }
 }

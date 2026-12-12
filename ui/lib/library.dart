@@ -378,9 +378,17 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
   }
 
   Future<void> browseTree() async {
-    Future<dynamic> tree(String op, [int index = 0]) => const MethodChannel(
-      'taiga/platform',
-    ).invokeMethod('tree', {'op': op, 'index': index});
+    bool more = false;
+    int offset = 0;
+    Future<dynamic> tree(String op, [int index = 0]) async {
+      final result = await const MethodChannel(
+        'taiga/platform',
+      ).invokeMethod('tree', {'op': op, 'index': index});
+      more = result is Map && result['more'] == true;
+      offset = result is Map ? result['offset'] as int : 0;
+      return result is Map ? result['items'] : result;
+    }
+
     var depth = 0;
     List items = await tree('roots');
     while (mounted) {
@@ -390,7 +398,7 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
           title: Text(
             depth == 0
                 ? 'Kalıcı okuma izinleri'
-                : 'İçe aktarılacak dosyayı seçin',
+                : 'İçe aktar · ${offset + 1}–${offset + items.length}',
           ),
           content: SizedBox(
             width: 420,
@@ -416,6 +424,18 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                   ),
           ),
           actions: [
+            if (depth > 0 && offset > 0)
+              IconButton(
+                tooltip: 'Önceki sayfa',
+                icon: const Icon(Icons.chevron_left),
+                onPressed: () => Navigator.pop(ctx, -2),
+              ),
+            if (depth > 0 && more)
+              IconButton(
+                tooltip: 'Sonraki sayfa',
+                icon: const Icon(Icons.chevron_right),
+                onPressed: () => Navigator.pop(ctx, -3),
+              ),
             TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Kapat'),
@@ -428,7 +448,9 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
         ),
       );
       if (!mounted || selected == null) return;
-      if (selected <= -3) {
+      if (depth > 0 && (selected == -2 || selected == -3)) {
+        items = await tree(selected == -2 ? 'previous' : 'next');
+      } else if (selected <= -3) {
         items = await tree('forget', -3 - selected);
       } else if (selected == -1) {
         if (depth == 0) {
@@ -442,12 +464,18 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
         items = await tree(depth == 0 ? 'open' : 'down', selected);
         depth++;
       } else {
-        final source = await tree('copy', selected);
-        try {
-          await request('import', '', {'source': source});
-        } finally {
-          await tree('clear');
-        }
+        if (!await details(
+              context,
+              'Çalışma alanına kopyala?',
+              Text(
+                "${items[selected]['name']}\nÇalışma alanını paylaştığınız cihazlar bu kopyayı okuyabilir.",
+              ),
+              accept: 'İçe aktar',
+            ) ||
+            !mounted)
+          return;
+        await tree('copy', selected);
+        message('Kopya doğrulandı.');
         return;
       }
     }

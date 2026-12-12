@@ -519,3 +519,112 @@ fn directory_transactions() -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(any(test, target_os = "android"))]
+impl Node {
+    // A single private scratch file. Recover only this owned name after process death.
+    pub(crate) fn cleanup_saf(&self) -> Result<()> {
+        let _guard = self
+            .edits
+            .try_lock()
+            .map_err(|_| anyhow::anyhow!("Dosya işlemi sürüyor"))?;
+        let stage = self.area("saf-staging")?;
+        match stage.remove_file("pending") {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e.into()),
+        }
+    }
+    pub(crate) fn import_saf(
+        &self,
+        mut input: fs::File,
+        name: &str,
+        expected: Option<u64>,
+    ) -> Result<()> {
+        let _guard = self
+            .edits
+            .try_lock()
+            .map_err(|_| anyhow::anyhow!("Dosya işlemi sürüyor"))?;
+        files::filename(name)?;
+        ensure!(
+            self.viewer().is_none() && self.state.lock().unwrap().visible,
+            "Ön planda seçin"
+        );
+        let metadata = input.metadata()?;
+        let size = if metadata.is_file() {
+            ensure!(
+                expected.is_none_or(|n| n == metadata.len()),
+                "Boyut değişti"
+            );
+            metadata.len()
+        } else {
+            expected.context("Sağlayıcı dosya boyutu bildirmedi")?
+        };
+        ensure!(size <= fs2::available_space(&self.home)?, "Alan yetersiz");
+        let root = self.area("workspace")?;
+        let stage = self.area("saf-staging")?;
+        let mut output =
+            stage.open_with("pending", OpenOptions::new().write(true).create_new(true))?;
+        let write = (move || -> Result<blake3::Hash> {
+            let mut buf = [0u8; 65536];
+            let mut hasher = blake3::Hasher::new();
+            let mut left = size;
+            loop {
+                let count = input.read(&mut buf)?;
+                if count == 0 {
+                    break;
+                }
+                left = left.checked_sub(count as u64).context("Kaynak büyüdü")?;
+                hasher.update(&buf[..count]);
+                output.write_all(&buf[..count])?;
+            }
+            ensure!(left == 0, "Eksik kopya");
+            if metadata.is_file() {
+                let after = input.metadata()?;
+                ensure!(
+                    metadata.len() == after.len() && metadata.modified()? == after.modified()?,
+                    "Kaynak değişti"
+                );
+            }
+            output.sync_all()?;
+            Ok(hasher.finalize())
+        })();
+        let result = write.and_then(|hash| {
+            ensure!(digest(&stage, "pending")? == hash, "Kopya doğrulanamadı");
+            ensure!(
+                self.state.lock().unwrap().visible && self.viewer().is_none(),
+                "Uygulama gizlendi"
+            );
+            publish(&stage, "pending", &root, name)
+        });
+        if result.is_err() {
+            let _ = stage.remove_file("pending");
+        }
+        result
+    }
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn saf_publication() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let n = super::tests::device(dir.path().join("local")).await?;
+    let src = dir.path().join("source");
+    fs::write(&src, vec![7; 65539])?;
+    let copy = |name: &str, len| n.import_saf(fs::File::open(&src).unwrap(), name, len);
+    assert!(copy("../x", None).is_err());
+    assert!(copy("x", Some(13)).is_err());
+    n.cleanup_saf()?;
+    let pending = n.home.join("saf-staging/pending");
+    fs::write(&pending, b"interrupted")?;
+    n.cleanup_saf()?;
+    assert!(!pending.exists());
+    copy("bir.txt", Some(65539))?;
+    fs::write(&src, b"yeni")?;
+    assert!(copy("bir.txt", None).is_err());
+    assert_eq!(fs::read(n.home.join("workspace/bir.txt"))?, vec![7; 65539]);
+    assert!(!pending.exists());
+    n.endpoint().close().await;
+    n.store.shutdown().await?;
+    Ok(())
+}

@@ -162,6 +162,8 @@ async fn start(cmd: &Value) -> Result<Value> {
         cmd["relay"].as_str().unwrap_or(""),
     )
     .await?;
+    #[cfg(target_os = "android")]
+    let _ = node.cleanup_saf();
     ensure!(NODE.set(node).is_ok(), "Açık oturum var");
     *ready = None;
     Ok(Value::Null)
@@ -614,6 +616,23 @@ mod documents {
         ))
     }
 
+    #[unsafe(no_mangle)]
+    pub unsafe extern "system" fn Java_tr_taigalabs_cloud_TreeAccess_importDocument(
+        mut env: JNIEnv,
+        _: JObject,
+        fd: jint,
+        name: JString,
+        size: jni::sys::jlong,
+    ) -> jboolean {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
+            let node = NODE.get().context("Oturum kapalı")?;
+            let name = String::from(env.get_string(&name)?);
+            let file = unsafe { duplicate(fd)? };
+            node.cleanup_saf()?;
+            node.import_saf(file, &name, u64::try_from(size).ok())
+        }))
+        .is_ok_and(|r| r.is_ok()) as u8
+    }
     #[unsafe(no_mangle)]
     pub unsafe extern "system" fn Java_tr_taigalabs_cloud_VaultDocuments_stage(
         mut env: JNIEnv,
