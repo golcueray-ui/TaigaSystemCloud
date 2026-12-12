@@ -90,6 +90,10 @@ impl Node {
             .as_mut()
             .filter(|c| c.live() && c.frame.is_none())
             .context("Video oturumu kapalı")?;
+        if data.first() == Some(&0) {
+            c.pending = None;
+            c.ticket = None;
+        }
         video::Feed::push(&mut c.video, data)
     }
 

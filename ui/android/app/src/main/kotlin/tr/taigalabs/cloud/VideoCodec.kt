@@ -260,6 +260,9 @@ class VideoViewer(private val activity: Activity, private val peer: String, priv
             return@runCatching true
         }
         if (bytes[0].toInt() == 0) {
+            permit.set(null)
+            decoder?.release()
+            decoder = null
             val b = ByteBuffer.wrap(bytes)
             b.get()
             val mime = if (b.get().toInt() == 2) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC

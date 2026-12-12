@@ -12,6 +12,8 @@
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavutil/opt.h>
+#include <libavutil/hwcontext.h>
+#include <libavutil/pixdesc.h>
 #include <libswscale/swscale.h>
 }
 namespace taiga {
@@ -169,13 +171,43 @@ struct Encoder : Codec {
   }
 };
 
+// Tether d3d11/decoder.rs accelerated selection and CPU readback adapted for
+// FFmpeg 7.1. Select a software pixel format when D3D11VA is unavailable.
 struct Decoder : Codec {
+  AVFrame* cpu=av_frame_alloc();
+  ~Decoder(){av_frame_free(&cpu);}
+  static AVPixelFormat choose(AVCodecContext* context,const AVPixelFormat* formats) {
+    AVPixelFormat fallback=AV_PIX_FMT_NONE;
+    for(auto p=formats;*p!=AV_PIX_FMT_NONE;++p) {
+      if(context->hw_device_ctx && *p==AV_PIX_FMT_D3D11) return *p;
+      auto desc=av_pix_fmt_desc_get(*p);
+      if(fallback==AV_PIX_FMT_NONE && desc && !(desc->flags&AV_PIX_FMT_FLAG_HWACCEL)) fallback=*p;
+    }
+    return fallback;
+  }
+  static void prefer_gpu(AVCodecContext* context,const AVCodec* codec) {
+    context->get_format=choose;
+    for(int i=0;;++i){
+      const auto* option=avcodec_get_hw_config(codec,i);
+      if(!option) return;
+      if(option->device_type==AV_HWDEVICE_TYPE_D3D11VA &&
+          option->pix_fmt==AV_PIX_FMT_D3D11 && (option->methods&AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)){
+        av_hwdevice_ctx_create(&context->hw_device_ctx,option->device_type,nullptr,nullptr,0);
+        return;
+      }
+    }
+  }
   Bytes header;
   bool first=true;
   void consume(const uint8_t* data,size_t len,const Emit& render) {
     require(len>=2 && len<=max_unit);
+    if (data[0]==0 && ctx){
+      avcodec_free_context(&ctx);
+      av_frame_unref(frame);
+      first=true;
+    }
     if (!ctx) {
-      require(frame && packet && !data[0] && len>=12 && len<=65536 && (data[1]==1 || data[1]==2));
+      require(cpu && frame && packet && !data[0] && len>=12 && len<=65536 && (data[1]==1 || data[1]==2));
       w=data[2]*256+data[3]; h=data[4]*256+data[5];
       require(std::min(w,h)>=16 && std::min(w,h)<=1440 && std::max(w,h)<=2560);
       header.assign(data+10,data+len);
@@ -186,6 +218,7 @@ struct Decoder : Codec {
       require(ctx!=nullptr);
       ctx->max_pixels=2560*1472; ctx->thread_count=2; ctx->thread_type=FF_THREAD_SLICE;
       ctx->flags|=AV_CODEC_FLAG_LOW_DELAY;
+      prefer_gpu(ctx,codec);
       require(avcodec_open2(ctx,codec,nullptr)>=0);
       return;
     }
@@ -200,12 +233,19 @@ struct Decoder : Codec {
     require(rc>=0);
     while ((rc=avcodec_receive_frame(ctx,frame))>=0) {
       require(frame->width==w && frame->height==h);
-      scale=sws_getCachedContext(scale,w,h,AVPixelFormat(frame->format),w,h,AV_PIX_FMT_BGRA,
+      AVFrame* image=frame;
+      if (frame->format==AV_PIX_FMT_D3D11) {
+        av_frame_unref(cpu);
+        require(av_hwframe_transfer_data(cpu,frame,0)>=0);
+        require(cpu->format==AV_PIX_FMT_NV12 || cpu->format==AV_PIX_FMT_P010LE);
+        image=cpu;
+      }
+      scale=sws_getCachedContext(scale,w,h,AVPixelFormat(image->format),w,h,AV_PIX_FMT_BGRA,
                                  SWS_FAST_BILINEAR,nullptr,nullptr,nullptr);
       require(scale!=nullptr);
       Bytes out(size_t(w)*h*4+AV_INPUT_BUFFER_PADDING_SIZE);
       uint8_t* planes[4]={out.data()}; int strides[4]={w*4};
-      require(sws_scale(scale,frame->data,frame->linesize,0,h,planes,strides)==h);
+      require(sws_scale(scale,image->data,image->linesize,0,h,planes,strides)==h);
       av_frame_unref(frame);
       render(out);
     }

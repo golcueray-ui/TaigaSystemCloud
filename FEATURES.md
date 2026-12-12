@@ -108,3 +108,5 @@ Canlı dosyalar · Paylaşım kimliği arama ve kuyrukta korunuyor. Kök değiş
 Android klasörleri · 128 satırlık gezinme, kimlik denetimi, tek geçici kopya, kesinti temizliği ve çakışmasız yayın eklendi. İki Rust testi geçti. Gerçek sağlayıcı bekleniyor.
 
 Taşıma · Flutter kaynak ve alt klasör seçimi, alan kontrolü, ikinci inceleme, kalıcı kuyruk ve son 20 grubun doğrulanma durumu bağlandı. 12 motor testi geçti. Android telefon izni elle teşhiste de yenilenir.
+
+Video · Windows kuyruk baskısına göre çözünürlük ve hedef bit hızı değişimi, D3D11VA seçimi, aynı akışta MediaCodec ve FFmpeg yeniden yapılandırması eklendi. İki kodekte yazılımsal 9/9 geçiş testi ve Iroh 8/8 geçti. GPU ve FPS ölçülmedi.

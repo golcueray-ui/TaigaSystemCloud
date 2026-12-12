@@ -82,3 +82,5 @@ Yeni GPL kodu alınmadı. PhoneHandoff.kt yalnız resmi ACTION_DIAL, ACTION_SEND
 TreeAccess.kt ve library.rs sistem SAF tanıtıcısı, mevcut cap-std dizini, rustix NOREPLACE ve BLAKE3 ile çalışır. MaterialFiles Android uygulaması paketlenmez. Kotlin satır sayfası 128 kayıt, sağlayıcının kendi sorgu maliyeti cihaz bekliyor.
 
 Taşıma · app/migration.rs ve ui/lib/migration.dart mevcut Iroh canlı paylaşımı, Iroh Blobs, BLAKE3 ve jobs.rs kalıcı kuyruğunu kullanır. Ayrı senkronizasyon motoru veya yeni kimlik aktarımı eklenmedi. İki uçta incelenen dizin değişince işlem reddedildi, yeni onay sonrasında iki dosya aynı içerikle farklı klasöre alındı.
+
+Tether [d3d11/decoder.rs](https://github.com/nchapman/tether/blob/25415d8cb631ff7a2d19ef0443e6493428f34681/crates/tether-codec/src/d3d11/decoder.rs) revizyonundaki D3D11VA biçim seçimi ve av_hwframe_transfer_data geri okuması taiga_codec.h içinde FFmpeg API'lerine uyarlandı. Direct3D aygıtı yoksa yazılımsal piksel biçimi seçilir. Bu yol NVDEC SDK entegrasyonu veya sıfır kopya değildir. MIT bildirimi Tether Audio ile aynıdır.

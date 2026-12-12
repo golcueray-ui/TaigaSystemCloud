@@ -164,7 +164,8 @@ struct Capture {
       winrt::init_apartment(winrt::apartment_type::multi_threaded);
       auto start=GetTickCount64(),last_viewer=start,check=start;
       bool joined=false,force=false;
-      int pressure=0;
+      int pressure=0,level=0,stable=0;
+      auto changed=start;
       auto next=std::chrono::steady_clock::now();
       while (running) {
         const auto now=GetTickCount64();
@@ -177,6 +178,27 @@ struct Capture {
           joined=status>0;
           if (status==2) {pressure=std::min(pressure+1,3); force=true;}
           else if (pressure>0 && status==1) --pressure;
+          stable=status==1?stable+1:0;
+          int next_level=level;
+          if(joined && changed+4000<=now) {
+            if(pressure>=2 && level<2) ++next_level;
+            else if(stable>=24 && level>0) --next_level;
+          }
+          if(next_level!=level) {
+            // Open before replacing so an exhausted GPU session budget
+            // cannot tear down the current encoder.
+            try {
+              auto replacement=std::make_unique<taiga::Encoder>();
+              int pixels=next_level==0?limit:next_level==1?std::min(limit,1080):720;
+              replacement->begin(width,height,pixels,fps,hevc,vendor,100-next_level*30);
+              encoder.swap(replacement);
+              level=next_level;
+              start=now;
+              force=true;
+            } catch(...) {}
+            pressure=stable=0;
+            changed=now;
+          }
           check=now;
         }
         if (!encoder->ready && now-start>8000) break;

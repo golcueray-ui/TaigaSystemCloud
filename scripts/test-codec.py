@@ -15,6 +15,9 @@ with tempfile.TemporaryDirectory() as tmp:
                     str(root/'scripts/test-codec.cpp'), '-o', str(lib), *shlex.split(flags)], check=True)
     api = ctypes.CDLL(str(lib))
     for idx, name in enumerate(('avc', 'hevc')):
+        if api.resize_sample(idx) != 9:
+            raise ValueError("Resolution change failed")
+        print(name, "9/9 decoded across 320 → 480 → 320")
         if api.encode_sample(idx, os.fsencode(Path(tmp)/name)) != 9:
             raise ValueError('Encoder produced an unexpected access unit count')
     subprocess.run(['cargo', 'test', '--offline', '--locked', '--features', 'app', '--lib',

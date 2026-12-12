@@ -47,3 +47,5 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 - [ ] 4096 üstü SAF dizininde ilk ve son sayfa, geriye dönüş, silinen belge, değişen sağlayıcı sırası, çalışma alanı uyarısı ve kesinti sonrası yeniden açılışta geçici dosya temizliği.
 
 - [ ] Yeni cihazda izinli alt klasörü seç, içeriği değiştir ve inceleme reddini dene. Boş alan, kullanıcı iptali, ağ kesintisi, yeniden başlatma, uzun Türkçe ad, fiziksel boyut ve özgün dosya karşılaştırması. Aktarim-N içinde sonuçlar tamamlanmadan kaynağı silme.
+
+- [ ] Windows D3D11VA NV12/P010 ve GPU olmayan çözümleme, 4 saniye üzeri kuyruk baskısında kodlayıcı değişimi, bağlantı düzeldiğinde geri yükseltme, aynı oturumda MediaCodec yeniden yapılandırma ve önceki giriş biletinin reddi.

@@ -112,3 +112,5 @@ Aktarım · app::jobs, app::cache, folder_and_export, media_addresses, app::sync
 SAF · saf_publication ve edit_scope geçti. Tanıtıcıdan çok bloklu kopya, dizin aşımı, yanlış boyut, eski geçici dosya temizliği ve çakışmada koruma Linux üzerinde denendi. Clippy, Kotlin API 35 imza kontrolü, Dart sözdizimi ve JNI belge/ses eklerinin Linux üzerinde ikame Node ile tür kontrolü geçti.
 
 Taşıma · verified_migration, app::jobs, folder_and_export, admin_isolation, app::sync, app::cloud birlikte 12 test geçti. İçerik listesi değişirse onay kabul edilmez. Gelenler altındaki ayrı grup ve iki gerçek kopya kontrol edildi. Önceki filtrelerle kesişir, test sayıları toplanmamalıdır.
+
+Çözünürlük · resolution_switch ile aynı Iroh akışında değişen başlık ve yeni ana kare öncesi bağımlı kareyi atma sınandı. app::video içinde 5 test geçti, codec_over_iroh ayrıca scripts/test-codec.py ile geçti. AVC ve HEVC başına 8 kare Iroh, ayrıca aynı FFmpeg çözümleyicisinde 320 → 480 → 320 genişlikte 9 kare başarılı. Linux yazılım yolu. D3D11VA denenmedi.

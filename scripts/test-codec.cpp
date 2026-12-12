@@ -42,3 +42,25 @@ extern "C" int decode_sample(const char* path) {
     return count;
   } catch(...) {return -1;}
 }
+
+// Reopen the same viewer for three format changes without recreating its caller.
+extern "C" int resize_sample(int hevc) {
+  try {
+    taiga::Decoder dec;
+    int count=0;
+    for(const auto width : {320, 480, 320}) {
+      taiga::Encoder enc;
+      enc.begin(width,240,720,30,hevc!=0,0);
+      taiga::Bytes image(width*240*4+64,100);
+      for(int i=0;i<3;++i) {
+        enc.encode(image.data(),width*4,240,i==0,[&](const auto& packet) {
+          dec.consume(packet.data(),packet.size(),[&](const auto& pixels){
+            taiga::require(dec.w==width && dec.h==240 && std::abs(int(pixels[40])-100)<8);
+            ++count;
+          });
+        });
+      }
+    }
+    return count;
+  } catch(...) {return -1;}
+}

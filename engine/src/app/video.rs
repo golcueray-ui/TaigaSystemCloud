@@ -27,15 +27,16 @@ async fn sound_datagrams(
     std::future::pending::<()>().await
 }
 type Packet = Arc<Vec<u8>>;
+type AccessUnit = (Packet, Packet);
 pub(super) type Subscription = (
     Packet,
-    broadcast::Receiver<Packet>,
+    broadcast::Receiver<AccessUnit>,
     CancellationToken,
     Instant,
 );
 pub(super) struct Feed {
     config: Packet,
-    frames: broadcast::Sender<Packet>,
+    frames: broadcast::Sender<AccessUnit>,
     #[cfg(any(test, windows, target_os = "android"))]
     congested: bool,
 }
@@ -69,6 +70,11 @@ impl Feed {
     pub(super) fn push(slot: &mut Option<Self>, data: Vec<u8>) -> Result<()> {
         validate(&data)?;
         if data[0] == 0 {
+            if let Some(feed) = slot {
+                ensure!(data[1] == feed.config[1], "Oturum içinde kodek değişemez");
+                feed.config = Arc::new(data);
+                return Ok(());
+            }
             *slot = Some(Self {
                 config: Arc::new(data),
                 frames: broadcast::channel(4).0,
@@ -78,7 +84,7 @@ impl Feed {
             let feed = slot.as_mut().context("Önce video biçimi gerekli")?;
             // A full ring before enqueue means the single viewer will skip a frame.
             feed.congested |= feed.frames.len() >= 4;
-            let _ = feed.frames.send(Arc::new(data));
+            let _ = feed.frames.send((feed.config.clone(), Arc::new(data)));
         }
         Ok(())
     }
@@ -94,7 +100,7 @@ impl Feed {
             1
         }
     }
-    pub(super) fn subscribe(&self) -> Result<(Packet, broadcast::Receiver<Packet>)> {
+    pub(super) fn subscribe(&self) -> Result<(Packet, broadcast::Receiver<AccessUnit>)> {
         ensure!(self.frames.receiver_count() == 0, "İzleyici bağlı");
         Ok((self.config.clone(), self.frames.subscribe()))
     }
@@ -119,7 +125,7 @@ impl Node {
             .and_then(|c| c.max_datagram_size())
             .filter(|m| *m >= SAMPLES + 5)
             .map(|_| audio_tx);
-        let (config, mut frames, stop, until) = self.screen.subscribe(id, &stream_id, offer)?;
+        let (mut config, mut frames, stop, until) = self.screen.subscribe(id, &stream_id, offer)?;
         let mut key = false;
         let stream = async {
             timeout(WAIT, send(&mut tx, &config)).await??;
@@ -134,7 +140,16 @@ impl Node {
                         continue;
                     }
                     Err(_) => return Ok(()),
-                    Ok(packet) => {
+                    Ok((format, packet)) => {
+                        // Carry configuration alongside every queued unit. After a
+                        // lag or a resize, no dependent frame can precede its IDR.
+                        if !Arc::ptr_eq(&config, &format) {
+                            if packet[0] != 1 {
+                                continue;
+                            }
+                            timeout(WAIT, send(&mut tx, &format)).await??;
+                            config = format;
+                        }
                         if packet[0] == 1 {
                             key = true;
                         }
@@ -176,6 +191,9 @@ impl Node {
             timeout(WAIT, tx.write_all(request.as_bytes())).await??;
             tx.finish()?;
             let mut first = true;
+            let mut video_codec = None;
+            let mut need_key = true;
+            let mut last_config = None::<Instant>;
             let mut last = None;
             let mut window = Instant::now();
             let mut packets = 0;
@@ -231,10 +249,22 @@ impl Node {
                 } else {
                     validate(&data)?;
                 }
-                ensure!(
-                    (data[0] == 0) == first && !token.is_cancelled(),
-                    "Beklenmeyen video biçimi"
-                );
+                ensure!(!token.is_cancelled(), "İzin kaldırıldı");
+                if data[0] == 0 {
+                    ensure!(
+                        video_codec.get_or_insert(data[1]) == &data[1],
+                        "Kodek değişti"
+                    );
+                    ensure!(
+                        last_config.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)),
+                        "Sık video biçimi değişikliği"
+                    );
+                    last_config = Some(Instant::now());
+                    need_key = true;
+                } else {
+                    ensure!(!first && (!need_key || data[0] == 1), "Ana kare bekleniyor");
+                    need_key = false;
+                }
                 first = false;
                 self.seen(id, &link);
                 render(&data)?;
@@ -474,6 +504,49 @@ async fn system_sound_scope() -> Result<()> {
     for node in [a, b] {
         node.endpoint().close().await;
         node.store.shutdown().await?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn resolution_switch() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let host = super::tests::device(dir.path().join("host")).await?;
+    let client = super::tests::device(dir.path().join("client")).await?;
+    host.remember(client.id)?;
+    client.remember(host.id)?;
+    client.hint(host.id, host.address());
+    host.start_screen(client.id)?;
+    let header = vec![0, 1, 5, 0, 2, 208, 0, 0, 0, 2, 1, 2];
+    host.video_packet(header.clone())?;
+    let mut next = header.clone();
+    next[2] = 4;
+    let send = async {
+        sleep(Duration::from_millis(1200)).await;
+        host.video_packet(next.clone())?;
+        host.video_packet(vec![2, 20])?;
+        host.video_packet(vec![1, 30])
+    };
+    let mut got = Vec::new();
+    let view = client.receive_video(host.id, false, |p| {
+        got.push(p.to_vec());
+        if got.len() == 1 {
+            host.video_packet(vec![1, 10])?;
+        }
+        if got.len() == 4 {
+            host.stop_screen();
+        }
+        Ok(())
+    });
+    let (outcome, sent) =
+        timeout(Duration::from_secs(5), async { tokio::join!(view, send) }).await?;
+    sent?;
+    assert!(outcome.is_err());
+    assert_eq!(got, [header, vec![1, 10], next, vec![1, 30]]);
+    for n in [host, client] {
+        n.endpoint().close().await;
+        n.store.shutdown().await?;
     }
     Ok(())
 }
