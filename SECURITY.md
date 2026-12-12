@@ -48,3 +48,9 @@ Cloud kopyasını üçüncü cihazdan başlatmak için kaynakta hem yönetici e�
 0.4 alıcı Iroh Blobs önbelleğinde uygulama açıkken her 12 saatte yerleşik temizlik çalışır. Devam edebilir işler özetleriyle, devam eden akışlar geçici etiketle korunur. Tamamlanan bağımsız dosyalar, Cloud nesneleri ve Restic deposu temizlik kapsamına girmez. Bu işlem diskten güvenli veri silme veya şifreleme garantisi vermez.
 
 ZIP işlemleri yalnız yerel çalışma alanından, ayrı geçici hedef ve çakışmasız yayımlamayla çalışır. Mutlak yol, üst dizin, bağlantı, şifreli girdi ve örtüşen alanlar reddedilir. Kötü niyetli genişlemeye karşı 16.384 kayıt, 64 seviye, 64 MiB serbest alan payı ve 64 MiB üzerindeki içerik için 500 kat açılma sınırı var. Bu kaynak korumaları normal dosya aktarımı için kota değildir. Arşivlere sır veya anahtar koymayın.
+
+## 0.5 medya ve yerel işlemler
+
+Her uzak aralık isteğinde paylaşım denetlenir. Oturum damgası paylaşım kimliği, boyut ve değişim zamanını içerir. Kriptografik içerik özeti değildir. Daha önce teslim edilen veya oynatıcıya alınan baytlar geri çekilemez. Tam dosya aktarımı için BLAKE3 doğrulamasını kullan. Android SAF seçimi yalnız okuma verir. İçe aktarılan bağımsız kopya çalışma alanı paylaşımına tabi olur. Uygulama zorla kapanırsa özel önbellekte geçici kopya kalabilir.
+
+Wake-on-LAN yalnız yerel kullanıcı onayı ile özel IPv4 arayüzünden UDP 9 yayını yapar. MAC ağda görünür. Paket teslimi ve cihazın uyanması doğrulanamaz. Uzaktan komut kabul etmez.

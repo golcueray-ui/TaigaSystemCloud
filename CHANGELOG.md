@@ -2,7 +2,7 @@
 
 ## 0.5.0-dev · yayımlanmadı
 
-İzinli aralık okuma, Android medya ve belge görüntüleme kaynakları.
+İzinli aralık okuma, Android SAF ve medya, doğrulamalı içe aktarma, Iroh yeniden deneme aralıkları, elle Wake-on-LAN, uyarlamalı JPEG, Restic tek dosya ve kurtarma alan kontrolü. Platform doğrulaması bekliyor.
 
 ## 0.4.0-dev · yayımlanmadı
 

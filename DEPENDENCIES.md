@@ -55,3 +55,7 @@ Restic v0.20.0 CLI BSD-2-Clause. Uygulama sadece kendi dizinindeki engines/resti
 ### 0.4 yerel ZIP
 
 [zip-rs/zip2](https://github.com/zip-rs/zip2) 9.9.0 (MIT), varsayılan özellikler kapalı, deflate-flate2-zlib-rs etkin. Akış tabanlı ZIP ve Deflate desteği, ayrı süreç yok. Cargo.lock ekleri crc32fast 1.5.6, flate2 1.1.11 ve typed-path 0.13.0 (MIT veya Apache-2.0), zlib-rs 0.6.9 (Zlib) ve hedefe bağlı nix 0.32.0 (MIT). Yerel RustSec kayıtlarında zip için 9.0.5, zlib-rs için 0.4.0 ve nix için 0.23.0 düzeltme eşikleri geçiliyor. Yalnız eklenen paketler incelendi. Dağıtım öncesi güncel denetim gerekli.
+
+## 0.5 kapsamı
+
+Yeni harici motor eklenmedi. Android sistemindeki DocumentsContract, ProxyFileDescriptorCallback, MediaPlayer ve PdfRenderer ile Windows GDI+ kullanıldı. RustDesk (AGPL-3.0) kodu aktarılmadı. scrcpy (Apache-2.0) ADB bağımlılığı nedeniyle seçilmedi. WebRTC (BSD tarzı lisans) medya için aday, codec ve üçüncü taraf bildirimleri seçilecek dağıtım üzerinde ayrıca denetlenmeli. Bu üçü paketlenmedi.

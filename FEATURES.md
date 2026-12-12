@@ -6,13 +6,13 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 |---|---|---|
 | Kimlik ve güven | Linux'ta şifreli kasa, imzalı QR verisi, iki taraflı onay, iptal ve oturum izin sıfırlama otomatik test edildi | Keystore, DPAPI, kamera ve kurulumlar arasında kalıcılık |
 | Bağlantı | İki yerel Iroh ucu, doğrudan yol ve QUIC RTT, ağ değişimi bildirimi, relay adres denetimi test edildi | Özel relay, mobil ağ, CGNAT, IPv6 ve gerçek yeniden bağlanma |
-| Canlı dosyalar | Çalışma alanında dosya ve klasör kopyalama, taşıma, çöp ve geri alma, arama, ZIP, favoriler ve isteğe bağlı geçmiş otomatik test edildi | Harici kökler salt okunur. Android SAF klasörü, Windows junction yarışları, PDF/video akışı ve kapsamlı çevrimdışı dizin desteği |
+| Canlı dosyalar | Çalışma alanında dosya ve klasör kopyalama, taşıma, çöp ve geri alma, arama, ZIP, favoriler ve isteğe bağlı geçmiş otomatik test edildi | Harici kökler salt okunur. Android SAF ve medya cihaz testleri, Windows junction yarışları ve PDF/video akışı ve kapsamlı çevrimdışı dizin desteği |
 | Aktarım | İki yönde dosya, klasör ağacı, çakışma reddi, kalıcı kuyruk, 8 MiB kesinti ve önbelleğin yeniden açılması, BLAKE3 ve temizlik test edildi | Gerçek süreç sonlandırma, çok büyük dosyalar, hız sınırı, boş uzak klasör kopyası |
 | Kişisel Cloud | Aynı içerik tekilleştirme, yerel yükleme, eski sürümü alma ve üçüncü cihazın yetkili cihazlar arasında kopya başlatması Linux'ta test edildi | Otomatik çoklu kopya, yükleme kuyruğu, ortak klasör yönetimi, dizin entegrasyonu |
 | Format ve kurtarma | Restic 0.20.0 tam kontrol, ayrı anahtarla temiz profilden tüm sürüm ve tek dosya kurtarma Linux'ta test edildi | Windows disk topolojisi, yönetilen motor paketi, HTTPS Rest Server ve append-only. Program envanteri Windows kaynağı hazır, yeniden kurulum yok |
 | Ekran ve giriş | İki uçta izleyici sınırları, tek kullanımlık giriş bileti, Windows metin veri düzeni test edildi. Android servisleri tek başına Kotlin tür kontrolünden geçti | Tüm grafik ve fiziksel giriş zinciri doğrulanmadı. 5 dakika ve yaklaşık 2 kare/sn üst sınırı. Windows tek pencere ve standart Edit alanı, Android dokunma/kaydırma. Ses, tam klavye, çoklu monitör, kayıt, yüksek FPS ve gözetimsiz erişim yok |
 | Eşitleme | Varsayılan tek yönlü sürüm alımı, karşılıklı isteğe bağlı uygulama, iki kopyayı koruyan çakışma, medya seçimi ve toplu değişiklik denetimi | Android kamera klasörü, arka plan işçisi, gerçek güç kesintisi. Silme yayılmaz |
-| Cihazlar | İzinli bilgi ve ileti kaynakları, çaldırma izni/tekrar sınırı, CPU hesabı sınandı | Telefon sesi, Windows ölçümleri, gerçek sistem bildirimleri, uygulama ve güç işlemleri, Wake-on-LAN. Serbest komut yok |
+| Cihazlar | İzinli bilgi ve ileti kaynakları, çaldırma izni/tekrar sınırı, CPU hesabı sınandı | Telefon sesi, Windows ölçümleri, gerçek sistem bildirimleri, uygulama ve güç işlemleri, Wake-on-LAN donanım testi. Serbest komut yok |
 | Otomasyon | Eş çevrimiçiyken kuyruk, pil/ağ koşulları, oturumluk Restic zamanlama ve disk uyarısı kaynakta. Kural testleri geçti | İşletim sistemi zamanlayıcısı, kapalı uygulamada çalışma ve fiziksel ölçümler |
 | Flutter | Türkçe, açık/koyu, iki panel, arama, izinler, kayıtlar ve diğer modüller FFI üzerinden bağlı kaynakta. Dart sözdizimi kontrol edildi | Flutter SDK analizi, widget testleri, gerçek runner ve mobil/masaüstü etkileşimi |
 
@@ -42,3 +42,5 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 0.5 · Restic restore --dry-run ile seçili veri boyutunu hedefin boş alanıyla karşılaştırır. Eksik özette durur ve yazmadan önce hedefi yeniden denetler. restore_space ve gerçek restore_real_file geçti. Depolama yarışı ve dosya sistemi ek yükü nedeniyle garanti vermez.
 
 0.5 · Her paylaşım değişiminde yeni aralık oturumu gerekiyor. İki özel IP üzerinde media_addresses iznin kaldırılmasını, aynı dosyaya yeni izin verildikten sonra eski oturumun reddini ve yeni okumayı doğruladı.
+
+0.5 · 11 farklı hedefli Rust testi geçti. Ayrıntılar TESTING.md, cihazda bekleyenler DEVICE_TESTS.md. Platform derlemesi ve dağıtım yapılmadı.

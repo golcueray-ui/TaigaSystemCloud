@@ -1,11 +1,11 @@
 # Devam noktası · 0.5.0-dev · 2026-12-12
 ## Güncel durum · feature/bootstrap
 
-Son çalışma 6c662ad üzerindeki dört kaydedilmemiş ağ değişikliğinden başladı. Ağ durdurma 288b89c ile kaydedildi. Sonraki kod ve kanıtlar aşağıda. 0.4.1–0.4.22 ifadeleri tek geliştirme sürümünün çalışma adımlarıdır. Yayın yapılmadı. main korunuyor. Kullanıcı yeniden izin verene kadar tam derleme, paket, çapraz derleme, Actions, release ve ücretli işlem yok. Rust + Flutter kalıcı mimari. Java/Swing tarihsel.
+0.5 geliştirmesi temiz 6130b96 üzerinden başladı. Rust + Flutter + Kotlin korunuyor. Son kaynak değişikliği d13c890. [Fiziksel testler](DEVICE_TESTS.md) bekliyor. Kullanıcı izin verene kadar tam derleme, paket, çapraz derleme, Actions, release ve ücretli işlem yok. Java/Swing tarihsel.
 
 - Önce [gerçek durumları](FEATURES.md), [test günlüğünü](TESTING.md) ve ilgili [güvenlik sınırlarını](SECURITY.md) oku. Çalışan modülü baştan yazma. Yeni oturumda Git durumunu kontrol et.
 - Son hedefli kontrollerden biri, mevcut imzalı eşleştirme ve çift yönlü aktarım testiydi. Son kaynakta geçti. Yerel Iroh düğümleriyle güven, kesintiden devam, üç cihazlı kopya ve çakışma koruması sınandı. Temiz bir Linux uygulama dizininden yalnız seçilen eski dosya Restic ile kurtarıldı.
-- Kaynak geliştirmede sıradaki iş, Android belge ağacına kalıcı SAF erişimi ve önizleme/medya akışı. İzin değişimi, cihaz iptali ve eski paylaşım köküne ait bekleyen işlerin davranışını ayrıca test et. Arka plan ömrü ve güç kesintisinde iki aşamalı sürüm değiştirmeyi güçlendir.
+- Sonraki kaynak işleri Windows PDF/medya tüketicisi, SAF büyük dizin sayfalama ve yarıda kesilen geçici kopya temizliği, paylaşım kökü değişince eski kuyruk işlerini durdurma. JPEG önizlemesi 2 kare/sn ile sınırlı. Ses ve donanım kodlaması bekliyor.
 - Derleme izni geldiğinde [BUILD.md](BUILD.md) başındaki izole Flutter taşıyıcı akışını doğrula. Flutter pub kilidi, analiz ve widget testleri, Windows SDK/C++ kayıt noktası, DLL, Android JNI, gerçek Keystore/DPAPI yeniden açma, iki fiziksel cihazda QR ve giriş reddi/durdurma ilk sırada. Windows uygulamasında Restic çalıştırılabilir dosyası henüz paketli değil.
 - Özel relay ve REST sunucusu yok. Gerçek CGNAT/ağ değişimi ve append-only testini kendi izinli ortamında yap. Veri kaybına karşı fiziksel olarak ayrı yedek ve çevrimdışı anahtarla geri dönüş denemesi yapılmadan format önerme.
 
@@ -97,3 +97,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.5 · Restic restore --dry-run ile seçili veri boyutunu hedefin boş alanıyla karşılaştırır. Eksik özette durur ve yazmadan önce hedefi yeniden denetler. restore_space ve gerçek restore_real_file geçti. Depolama yarışı ve dosya sistemi ek yükü nedeniyle garanti vermez.
 
 0.5 · Her paylaşım değişiminde yeni aralık oturumu gerekiyor. İki özel IP üzerinde media_addresses iznin kaldırılmasını, aynı dosyaya yeni izin verildikten sonra eski oturumun reddini ve yeni okumayı doğruladı.
+
+0.5 · 11 farklı hedefli Rust testi geçti. Ayrıntılar TESTING.md, cihazda bekleyenler DEVICE_TESTS.md. Platform derlemesi ve dağıtım yapılmadı.

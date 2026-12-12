@@ -1,12 +1,12 @@
 # TaigaLabs · Derleme
-## 0.4.0-dev · ileride platform doğrulaması
+## 0.5.0-dev · ileride platform doğrulaması
 
 Bu oturumda derleme ve dağıtım kapalı. Evde izin geldikten sonra aşağıdaki sırayı kullan. Alt bölümlerdeki Java araçları yalnız eski prototip içindir.
 
 1. Flutter 3.41+ ve Dart 3.11+ ile depo kökünden `python scripts/prepare-ui.py`. Betik benzersiz bir `build/taiga-*/cloud` altında Flutter şablonları oluşturur. Kotlin girişini, manifesti, Dart kaynaklarını ve testleri kopyalar. Proje kaynakları korunur. Şablon farklıysa durur. Şu ana kadar yalnızca küçük örnek şablonda dosya dönüşümleri kontrol edildi.
 2. Yazdırılan dizinde `flutter pub get`, `flutter analyze` ve `flutter test`. Başarılı çözümün pubspec.lock dosyasını inceleyip ui/ altına al. Sonraki değişikliklerin kaynağı her zaman ui/ olmalı. build/ geçici.
 3. Windows x64 üzerinde engine/ altında `cargo rustc --locked --features app --lib --crate-type cdylib`. Debug taiga_lan.dll dosyasını hazırlanan Flutter dizinindeki windows/ altına koy. CMake yükleme adımı DLL dosyasını uygulama yanına yerleştirir. Yedekleme testi için resmi imzası ve SHA-256 değeri denetlenmiş Restic 0.20.0 motorunu yalnızca çalışan uygulamanın yanındaki engines/restic.exe konumuna yerleştir. Otomatik paketleme henüz yok.
-4. Android için uyumlu Android NDK ve cargo-ndk ile engine/ içinde `cargo ndk -t arm64-v8a --platform 26 -o <çalışma-dizini>/android/app/src/main/jniLibs rustc --locked --features app --lib --crate-type cdylib`. libtaiga_lan.so, MainActivity.prepare ve ProjectionService.begin/frame/end JNI adlarını kontrol et. R8 küçültme ile bu girişler korunmalı. Android tarafında harici Restic motoru etkin değil.
+4. Android için uyumlu Android NDK ve cargo-ndk ile engine/ içinde `cargo ndk -t arm64-v8a --platform 26 -o <çalışma-dizini>/android/app/src/main/jniLibs rustc --locked --features app --lib --crate-type cdylib`. libtaiga_lan.so, MainActivity.prepare ve MediaReader.readRange ve ProjectionService.begin/frame/end JNI adlarını kontrol et. R8 küçültme ile bu girişler korunmalı. Android tarafında harici Restic motoru etkin değil.
 5. Önce hata ayıklama modunda iki cihazı dene. Dağıtım imzası, güncelleme, lisans bildirimleri ve yayın paketleri ayrı aşama. Henüz bu komutlar platformlar üzerinde sınanmadı.
 
 ## 0.3 sınırlı kontroller

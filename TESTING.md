@@ -66,3 +66,7 @@ Son ZIP entegrasyonu sonrasında önceki app::tests::paired_transfer tekrar geç
 ## 0.5.0-dev
 
 media_addresses geçti. Aynı bulut makinesindeki iki özel IPv4 adresine bağlanan Iroh uçlarıyla izin reddi, aralık sonunda kısa okuma, tek istek üst sınırı ve değişmiş dosya reddi denendi. Örnek baytlar codec testi değildir. MediaReader.kt tek başına Android API 35 tip kontrolünden geçti. JNI ve oynatma cihaz bekliyor.
+
+2026-12-12 · 11 farklı hedefli Rust testi geçti. Ağ modülünde opt_in, bounded_backoff, offline_resets_access ve observe_path. Diğerleri media_addresses, folder_and_export, durable_pause_and_pin, viewer_scope, wake_packet_scope, restore_space ve restore_real_file. Sonuncusu geçici Linux deposunda gerçek Restic 0.20.0 kullandı. Format kontrolü ve Linux app kitaplık/test Clippy (-D warnings) geçti. Tüm test takımı çalıştırılmadı.
+
+TreeAccess, MediaReader ve ProjectionService + GestureService ayrı API 35 Kotlin kontrollerinden geçti. Değişen Dart dosyaları dart_fmt ile ayrıştırıldı. Flutter analiz, MainActivity köprüsü, C++, medya codec ve gerçek donanım sonuçları yok. [Cihaz listesi](DEVICE_TESTS.md).
