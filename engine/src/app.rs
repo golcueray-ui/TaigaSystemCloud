@@ -46,6 +46,7 @@ struct Pending {
 struct Access {
     lease: CancellationToken,
     root: Option<Arc<files::Share>>,
+    share_epoch: String,
     edit: bool,
     retry: network::Retry,
     last_seen: Option<Instant>,
@@ -65,6 +66,7 @@ impl Default for Access {
         Self {
             lease: CancellationToken::new(),
             root: None,
+            share_epoch: String::new(),
             edit: false,
             retry: Default::default(),
             last_seen: None,
@@ -364,13 +366,13 @@ impl Node {
                 let state = self.state.lock().unwrap();
                 json!({"ring":cfg!(target_os="android")&&state.visible&&state.access.get(&id).is_some_and(|a|a.ring)})
             } else {
-                let root = self
+                let (root, epoch) = self
                     .state
                     .lock()
                     .unwrap()
                     .access
                     .get(&id)
-                    .and_then(|a| a.root.clone())
+                    .and_then(|a| a.root.clone().map(|r| (r, a.share_epoch.clone())))
                     .context("Paylaşım izni yok")?;
                 let path = field(&req, "path")?;
                 match op {
@@ -388,7 +390,7 @@ impl Node {
                     "edit" => self.remote_edit(id, &req)?,
                     "range" => {
                         root.check(path)?;
-                        media::range(&root.dir, path, &req)?
+                        media::range(&root.dir, path, &req, &epoch)?
                     }
                     "preview" => {
                         root.check(path)?;
@@ -936,6 +938,12 @@ impl Node {
                 } else {
                     None
                 };
+                use chacha20poly1305::aead::{OsRng, rand_core::RngCore};
+                let mut nonce = [0; 16];
+                OsRng
+                    .try_fill_bytes(&mut nonce)
+                    .map_err(|_| anyhow::anyhow!("Paylaşım kimliği üretilemedi"))?;
+                access.share_epoch = data_encoding::HEXLOWER.encode(&nonce);
                 access.lease.cancel();
                 access.lease = CancellationToken::new();
                 access.root = root;

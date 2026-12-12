@@ -2,7 +2,7 @@
 use super::*;
 use std::io::{Read, Seek, SeekFrom};
 
-pub(super) fn range(dir: &Dir, path: &str, req: &Value) -> Result<Value> {
+pub(super) fn range(dir: &Dir, path: &str, req: &Value, epoch: &str) -> Result<Value> {
     let checked = files::relative(dir, path)?;
     ensure!(dir.symlink_metadata(&checked)?.is_file(), "Dosya gerekli");
     let mut file = dir.open(checked)?.into_std();
@@ -10,7 +10,7 @@ pub(super) fn range(dir: &Dir, path: &str, req: &Value) -> Result<Value> {
     let size = meta.len();
     let modified = meta.modified()?;
     let stamp = format!(
-        "{}:{}",
+        "{epoch}:{}:{}",
         size,
         modified.duration_since(std::time::UNIX_EPOCH)?.as_nanos()
     );
@@ -65,6 +65,17 @@ async fn media_addresses() -> Result<()> {
     req["count"] = json!(262145);
     assert!(a.command(req.clone()).await.is_err());
     req["count"] = json!(3);
+    b.command(json!({"op":"share","peer":a.id.to_string()}))
+        .await?;
+    assert!(a.command(req.clone()).await.is_err());
+    b.command(json!({"op":"share","file":true,"peer":a.id.to_string(),"path":content}))
+        .await?;
+    // Even the exact same file requires a new read session after a grant changes.
+    assert!(a.command(req.clone()).await.is_err());
+    req["count"] = json!(0);
+    req["stamp"] = a.command(req.clone()).await?["stamp"].clone();
+    req["count"] = json!(3);
+    assert_eq!(a.command(req.clone()).await?["data"], "Nzg5");
     std::fs::write(&content, b"changed file")?;
     assert!(a.command(req).await.is_err());
     for n in nodes {

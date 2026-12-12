@@ -40,3 +40,5 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 0.5 · Kare boyutuna göre JPEG kalitesi, gecikmeye bağlı izleme aralığı, geniş görünüm ve hata halinde giriş sıfırlama kaynakta. viewer_scope Türkçe metin ve giriş iptali dahil geçti. Kotlin API 35 izole kontrolü ve Dart sözdizimi geçti. Windows C++ ve gerçek paylaşım bekliyor. Üst sınır 2 kare/sn.
 
 0.5 · Restic restore --dry-run ile seçili veri boyutunu hedefin boş alanıyla karşılaştırır. Eksik özette durur ve yazmadan önce hedefi yeniden denetler. restore_space ve gerçek restore_real_file geçti. Depolama yarışı ve dosya sistemi ek yükü nedeniyle garanti vermez.
+
+0.5 · Her paylaşım değişiminde yeni aralık oturumu gerekiyor. İki özel IP üzerinde media_addresses iznin kaldırılmasını, aynı dosyaya yeni izin verildikten sonra eski oturumun reddini ve yeni okumayı doğruladı.
