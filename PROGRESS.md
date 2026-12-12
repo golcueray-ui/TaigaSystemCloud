@@ -111,3 +111,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.6 · İndirme için iki uçta izin, onay ve iptal testi ile URL, IP, ad ve kuyruk sınırı testi geçti. HTTP içerik akışı, Range, hız ve mobil TLS henüz doğrulanmadı. Uygulama yeniden başlatılınca sürdürme yok.
 
 0.6 · Kaydedilmemiş dört dosya korundu. Taiga Apps yerel arama, Android ayarları, 20 kayıtlık tek kullanımlık 90 saniye paylaşım ve ileti okundu/temizle eklendi. one_time_catalog geçti. Kurulum, kaldırma ve sistem bildirimi eşitlemesi yok.
+
+0.6 · NectarLink MPL sınırlayıcı gerçek gelen Iroh isteklerine bağlandı. İki upstream test, iki eşin bağımsız kota testi, tek kullanımlık katalog ve admin_isolation geçti. INTEGRATIONS.md kaynak ve lisans kanıtlarını içeriyor.

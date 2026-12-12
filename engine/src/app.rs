@@ -8,6 +8,7 @@ mod media;
 mod network;
 mod personal;
 mod places;
+mod ratelimit;
 mod recovery;
 mod screen;
 mod sync;
@@ -48,6 +49,7 @@ struct Pending {
     answer: oneshot::Sender<bool>,
 }
 struct Access {
+    limiter: ratelimit::RateLimiter,
     lease: CancellationToken,
     root: Option<Arc<files::Share>>,
     share_epoch: String,
@@ -70,6 +72,7 @@ struct Access {
 impl Default for Access {
     fn default() -> Self {
         Self {
+            limiter: Default::default(),
             lease: CancellationToken::new(),
             root: None,
             share_epoch: String::new(),
@@ -291,6 +294,30 @@ impl Node {
             });
         }
     }
+    fn inbound_lease(&self, id: EndpointId, op: &str) -> Result<CancellationToken> {
+        use ratelimit::RateClass::*;
+        let mut s = self.state.lock().unwrap();
+        ensure!(!s.offline, "Ağ durduruldu");
+        s.session.require(id)?;
+        ensure!(
+            op == "ping" || !s.session.support(id),
+            "Destek cihazı izole"
+        );
+        let a = s.access.get_mut(&id).context("Eş yok")?;
+        // Never count interactive media, input or per-file chunks as admin calls.
+        let class = match op {
+            "ping" | "info" => Some(Read),
+            "note" => Some(Write),
+            "apps" | "webOffer" | "ring" => Some(Sensitive),
+            _ => None,
+        };
+        if let Some(bucket) = class {
+            a.limiter
+                .check("peer", bucket, Instant::now())
+                .map_err(|_| anyhow::anyhow!("İstek sınırı aşıldı"))?;
+        }
+        Ok(a.lease.clone())
+    }
     async fn serve(&self, conn: Connection, source: Option<SocketAddrV4>) -> Result<()> {
         let id = conn.remote_id();
         let (mut tx, mut rx) = timeout(WAIT, conn.accept_bi()).await??;
@@ -321,11 +348,7 @@ impl Node {
             timeout(WAIT, tx.stopped()).await??;
             return Ok(());
         }
-        let token = self.lease(id)?;
-        ensure!(
-            op == "ping" || !self.state.lock().unwrap().session.support(id),
-            "Destek cihazı izole"
-        );
+        let token = self.inbound_lease(id, op)?;
         self.seen(id, &conn);
         let work = async {
             let value = if matches!(op, "cloudCopy" | "cloudList" | "cloudGet" | "cloudPut") {

@@ -80,3 +80,24 @@ async fn one_time_catalog() -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn isolated_limits() -> Result<()> {
+    let t = tempfile::tempdir()?;
+    let node = super::tests::device(t.path().join("a")).await?;
+    let a = iroh::SecretKey::generate().public();
+    let b = iroh::SecretKey::generate().public();
+    node.remember(a)?;
+    node.remember(b)?;
+    for _ in 0..5 {
+        node.inbound_lease(a, "apps")?;
+    }
+    assert!(node.inbound_lease(a, "webOffer").is_err());
+    node.inbound_lease(b, "webOffer")?;
+    node.inbound_lease(a, "ping")?;
+    node.inbound_lease(a, "range")?;
+    node.endpoint().close().await;
+    node.store.shutdown().await?;
+    Ok(())
+}

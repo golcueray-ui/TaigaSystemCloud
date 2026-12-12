@@ -59,3 +59,6 @@ Restic v0.20.0 CLI BSD-2-Clause. Uygulama sadece kendi dizinindeki engines/resti
 ## 0.5 kapsamı
 
 Yeni harici motor eklenmedi. Android sistemindeki DocumentsContract, ProxyFileDescriptorCallback, MediaPlayer ve PdfRenderer ile Windows GDI+ kullanıldı. RustDesk (AGPL-3.0) kodu aktarılmadı. scrcpy (Apache-2.0) ADB bağımlılığı nedeniyle seçilmedi. WebRTC (BSD tarzı lisans) medya için aday, codec ve üçüncü taraf bildirimleri seçilecek dağıtım üzerinde ayrıca denetlenmeli. Bu üçü paketlenmedi.
+
+### 0.6 kaynak kararı
+[Kaynak dosyaları ve sabit revizyonlar](INTEGRATIONS.md). NectarLink MPL istek sınırlayıcısı std dışında bağımlılık getirmez. Çekirdeği tümüyle eklemek Iroh 1.3 gereksinimi, portmapper, ayrı mDNS yaması ve aws-lc-rs özelliklerini devreye alır. Yalnız gereken küçük modül alındı.
