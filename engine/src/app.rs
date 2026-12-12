@@ -129,6 +129,8 @@ pub struct Node {
     rebind: tokio::sync::Mutex<()>,
     probe: tokio::sync::Notify,
     network_changed: tokio::sync::Notify,
+    schedule_changed: tokio::sync::Notify,
+    restic_present: bool,
     relay: Option<iroh::RelayUrl>,
     state: Mutex<State>,
     home: PathBuf,
@@ -201,6 +203,8 @@ impl Node {
             rebind: Default::default(),
             probe: Default::default(),
             network_changed: Default::default(),
+            schedule_changed: Default::default(),
+            restic_present: recovery::available(),
             relay,
             home: home.clone(),
             store,
@@ -341,6 +345,7 @@ impl Node {
             let (send, recv) = oneshot::channel();
             let deadline = {
                 let mut s = self.state.lock().unwrap();
+                ensure!(s.visible && !s.offline, "Eşleştirme ekranı kapalı");
                 let deadline = s.gate.claim(field(&req, "invite")?, id)?;
                 s.pending = Some(Pending {
                     peer: id,
@@ -512,10 +517,16 @@ impl Node {
         }
     }
 
+    fn wake_schedulers(&self) {
+        self.network_changed.notify_one();
+        self.schedule_changed.notify_one();
+        self.queue.changed.notify_one();
+        self.queue.wake.notify_one();
+    }
     async fn reconnect(self: Arc<Self>) {
         loop {
             let waiting = self.queue.waiting();
-            if waiting.is_empty() {
+            if waiting.is_empty() || !self.announcing() {
                 self.queue.changed.notified().await;
                 continue;
             }
@@ -734,7 +745,7 @@ impl Node {
                     self.stop_screen();
                     self.endpoint().close().await;
                 }
-                self.network_changed.notify_one();
+                self.wake_schedulers();
                 Ok(Value::Null)
             }
             #[cfg(windows)]
@@ -828,8 +839,18 @@ impl Node {
                 Ok(Value::Null)
             }
             "visibility" => {
-                self.state.lock().unwrap().visible = msg["visible"] == true;
-                self.network_changed.notify_one();
+                let mut s = self.state.lock().unwrap();
+                s.visible = msg["visible"] == true;
+                if !s.visible {
+                    s.pending = None;
+                    s.gate = Gate::default();
+                    s.ringing = None;
+                    for access in s.access.values_mut() {
+                        access.catalog = None;
+                    }
+                }
+                drop(s);
+                self.wake_schedulers();
                 Ok(Value::Null)
             }
             "role" => {
@@ -1041,7 +1062,7 @@ impl Node {
             }
             "panel" => self.panel(&msg),
             "state" => {
-                let need_power = self.automation.needs_power();
+                let need_power = self.announcing() && self.automation.needs_power();
                 let mut s = self.state.lock().unwrap();
                 if s.pending
                     .as_ref()
@@ -1058,12 +1079,12 @@ impl Node {
                     .collect();
                 Ok(
                     json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"updateKey":update::configured(),"standby":s.standby,"version":concat!(env!("CARGO_PKG_VERSION"),"-dev"),"offline":s.offline,"viewer":self.viewer(),"needsPower":need_power,"transfer":s.transfer,
-                    "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"ring":s.ringing.as_ref().filter(|r|s.visible&&!r.answer.is_closed()&&s.access.get(&r.id).is_some_and(|a|a.ring)).map(|r|r.id.to_string()),"restic":recovery::available(),"relay":self.relay.is_some(),"notes":s.notifications}),
+                    "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"ring":s.ringing.as_ref().filter(|r|s.visible&&!r.answer.is_closed()&&s.access.get(&r.id).is_some_and(|a|a.ring)).map(|r|r.id.to_string()),"restic":self.restic_present,"relay":self.relay.is_some(),"notes":s.notifications}),
                 )
             }
             "invite" => {
                 let mut s = self.state.lock().unwrap();
-                ensure!(!s.offline, "Ağ durduruldu");
+                ensure!(s.visible && !s.offline, "Eşleştirme ekranı kapalı");
                 ensure!(
                     !self.address().ip().is_loopback() || cfg!(test),
                     "Yerel ağ yok"

@@ -71,6 +71,12 @@ async fn one_time_catalog() -> Result<()> {
     );
     assert!(read().await.is_err());
     b.command(msg.clone()).await?;
+    b.command(json!({"op":"visibility","visible":false}))
+        .await?;
+    assert!(b.command(json!({"op":"invite"})).await.is_err());
+    b.command(json!({"op":"visibility","visible":true})).await?;
+    assert!(read().await.is_err());
+    b.command(msg.clone()).await?;
     msg["cancel"] = json!(true);
     b.command(msg).await?;
     assert!(read().await.is_err());

@@ -289,7 +289,7 @@ impl Queue {
 impl Node {
     pub(super) async fn worker(self: Arc<Self>) {
         loop {
-            if self.queue.waiting().is_empty() {
+            if !self.announcing() || self.queue.waiting().is_empty() {
                 self.queue.wake.notified().await;
                 continue;
             }
@@ -419,4 +419,56 @@ mod tests {
         assert!(q.control(id, "resume").is_err());
         Ok(())
     }
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn foreground_queue_boundary() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let a = super::tests::device(tmp.path().join("a")).await?;
+    let b = super::tests::device(tmp.path().join("b")).await?;
+    a.remember(b.id)?;
+    b.remember(a.id)?;
+    let root = tmp.path().join("source");
+    fs::create_dir(&root)?;
+    for file in ["first", "second"] {
+        fs::write(root.join(file), file)?;
+    }
+    b.command(json!({"op":"share","peer":a.id.to_string(),"path":root}))
+        .await?;
+    // No path initially. Hold the first transfer in the fetch/retry phase.
+    a.queue.add(b.id, "first", "get", "first")?;
+    timeout(Duration::from_secs(3), async {
+        while a.state.lock().unwrap().transfer.is_null() {
+            sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await?;
+    a.command(json!({"op":"visibility","visible":false}))
+        .await?;
+    a.queue.add(b.id, "second", "get", "second")?;
+    a.hint(b.id, b.address());
+    for i in 0..2 {
+        timeout(Duration::from_secs(8), async {
+            while a.queue.snapshot()[i].status != Status::Done {
+                sleep(Duration::from_millis(15)).await;
+            }
+        })
+        .await?;
+        if i == 0 {
+            assert_eq!(a.queue.snapshot()[1].status, Status::Waiting);
+            a.command(json!({"op":"visibility","visible":true})).await?;
+        }
+    }
+    for file in ["first", "second"] {
+        assert_eq!(
+            fs::read_to_string(a.home.join("inbox").join(b.id.to_string()).join(file))?,
+            file
+        );
+    }
+    for n in [a, b] {
+        n.endpoint().close().await;
+        n.store.shutdown().await?;
+    }
+    Ok(())
 }

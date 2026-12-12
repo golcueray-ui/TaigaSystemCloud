@@ -1,4 +1,4 @@
-# TaigaSystemCloud 0.5.0-dev · Fiziksel doğrulama
+# TaigaSystemCloud 0.6.1-dev · Fiziksel doğrulama
 
 Developed by TaigaLabs
 
@@ -11,4 +11,16 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 - [ ] Android yerel ve uzak PDF sayfaları, büyük fotoğraf, ses/video açılışı, ileri okuma, düşük bant genişliği ve izin iptali. RAM, geçici disk, ağ baytları ve kapatınca kaynakların bırakılmasını ölç.
 - [ ] İki yönde yalnız izleme, giriş izni reddi, zaman aşımı ve yerel durdurma. Windows ön plandaki seçili pencere ve standart metin alanında Çığ şİöü, Android kilit ve yön değişiminde dokunmanın durması. Yeni izinsiz giriş olmamalı.
 - [ ] Windows disk ve program envanteri, aynı fiziksel diskin iki bölümü, ayrı yedek diski, çevrimdışı kurtarma anahtarı. Restic tam kontrol, temiz profilde seçili eski dosya ve tam kurtarma, yetersiz alan ve yarıda kesinti. İçeriği bağımsız doğrula. Format işlemi yapma.
-- [ ] Şarj, düşük pil, ağ koşulları ve varsayılan kapalı zamanlama. Wake-on-LAN için izinli kablolu cihaz, BIOS ve ağ kartı desteği, yayın engeli ve gerçek uyanma durumunu ayrı kaydet.
+- [ ] Şarj, düşük pil, ağ koşulları ve elle yedekleme ve zamanlayıcı bulunmadığı. Wake-on-LAN için izinli kablolu cihaz, BIOS ve ağ kartı desteği, yayın engeli ve gerçek uyanma durumunu ayrı kaydet.
+
+## 0.6 ve panel için ek kabul testleri
+
+- [ ] Yalnız deneme verisiyle TSC1 → TSC2 geçişinden önce profil ve işletim sistemi anahtarlarını koru. Eski istemci TSC2 okuyamaz. Eş kimliği değişmemeli. Hatalı giriş, tek kullanımlık kurtarma kodu, süreç yeniden açma, DPAPI hesabı ve Keystore kaybını sınayın.
+- [ ] Sahip cihazında karşı tarafa destek rolü ver. Dosya, uygulama listesi, Cloud, iletiler ve ekran isteği reddedilmeli. Rol değişimi ve erişim iptali sürmekte olan isteği durdurmalı. Karşı yöndeki ekran paylaşımı için hedefin ayrı onayını sınayın.
+- [ ] Windows kayıt defteri ve WinGet sorgusunu eski veya eksik App Installer, kaynak onayı yokluğu ve bağlantı kesintisiyle dene. Android'de yalnız görünür başlatıcı uygulamaları ve Ayarlar sayfası. 90 saniyelik seçili listeyi ikinci kez, izin iptali ve arka plana geçiş sonrası tekrar almayı dene. Paket değişikliği yapılmamalı.
+- [ ] Bildirimlerde yalnız uygulama içi olaylar, 50 kayıt sınırı, işaretleme ve temizleme. İşlem kaydında URL, parola, dosya adı veya kurtarma kodu bulunmamalı.
+- [ ] İzinli Android → Android MediaProjection paylaşımında iki uçta H.264 ve destek varsa H.265 dene. 720/1080/1440p ve 30/60 FPS hedeflerinde gerçek çözünürlüğü, düşen kareyi, gecikmeyi, RAM ve pili ölç. Ağ daralması, ikinci izleyici, kilit, yön değişimi, bildirimden durdurma, izleyicisiz 30 saniye ve beş dakika sonunda kapanışı dene. Video oturumu dokunma yetkisi vermemeli. Windows video henüz yok.
+- [ ] Bekleme kapalıyken gizli boş uç, etkin aktarım sırasında gizleme, sıradaki işin beklemesi, yeniden açma, süreç ölümü ve Android Doze. Durdurulan aktarımda kısmi içeriği ve tamamlanan dosyayı ayrı doğrula. Ölçüm için Perfetto, Flutter DevTools ve Windows Performance Recorder kullan.
+- [ ] Windows kişisel kasa için büyük deneme dosyası, hatalı parola, bozuk son blok, aynı ad ve özgün dosyanın korunması. Güncellemede yalnız test anahtarıyla bozuk imza, yanlış platform ve içerik reddi. Kurulum başlatma.
+- [ ] İzinli HTTPS deneme kaynağıyla Range, kesinti, kota, süre aşımı, farklı özet, düşük alan ve iptal. Hedefte yerel onay öncesinde ağ isteği olmamalı.
+- [ ] Paneli telefon, yatay tablet ve Windows penceresinde düzenle. Yeniden açmada düzen, görünmeyen kartın ölçüm yapmaması ve Android medya sesi tuşlarını doğrula.

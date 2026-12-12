@@ -96,14 +96,20 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    timer = Timer.periodic(const Duration(seconds: 2), (_) {
-      if (foreground && state != null) refresh();
-    });
+  }
+
+  void configurePolling() {
+    timer?.cancel();
+    timer = null;
+    if (foreground && state != null) {
+      timer = Timer.periodic(const Duration(seconds: 2), (_) => refresh());
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState value) {
     foreground = value == AppLifecycleState.resumed;
+    configurePolling();
     if (state != null && value != AppLifecycleState.inactive) {
       command('visibility', {
         'visible': foreground,
@@ -198,6 +204,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           state = next;
           error = null;
         });
+        if (timer == null && foreground) configurePolling();
         if (next['pending'] != null) invite.value = next['pending'];
       }
     } catch (e) {

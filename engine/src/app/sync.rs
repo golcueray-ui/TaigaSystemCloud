@@ -183,6 +183,7 @@ impl Node {
             Ok(())
         })?;
         self.queue.wake.notify_one();
+        self.schedule_changed.notify_one();
         Ok(Value::Null)
     }
     pub(super) async fn scan(&self, id: EndpointId) -> Result<Value> {
@@ -298,7 +299,14 @@ impl Node {
     }
     pub(super) async fn automate(self: Arc<Self>) {
         loop {
-            sleep(Duration::from_secs(60)).await;
+            if !self.announcing() || !self.automation.needs_power() {
+                self.schedule_changed.notified().await;
+                continue;
+            }
+            tokio::select! {
+                _ = self.schedule_changed.notified() => continue,
+                _ = sleep(Duration::from_secs(60)) => {}
+            }
             let rules = self.automation.report();
             for (peer, r) in rules.as_object().unwrap() {
                 if r["allowed"] != true {
@@ -307,7 +315,7 @@ impl Node {
                 let Ok(id) = peer.parse::<EndpointId>() else {
                     continue;
                 };
-                if self.state.lock().unwrap().visible {
+                if self.announcing() {
                     let _ = timeout(Duration::from_secs(90), self.scan(id)).await;
                 }
             }

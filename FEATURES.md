@@ -74,3 +74,5 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 0.6 · Taiga Apps yerel WinGet sorgusu eklendi. listing_only, one_time_catalog, isolated_limits ve Clippy geçti. Windows sorgusu denenmedi. Paket değiştirme ve uzak kurulum yok.
 
 Platform · R8 için JNI koruması ve geçici şablon kontrolü eklendi. scripts/test-ui-bridge.py geçti. Yedi Kotlin dosyası Android API 35 ile geçici Flutter imza tanımları kullanılarak denetlendi. Gerçek Flutter, R8 ve JNI çalıştırılmadı.
+
+Yaşam döngüsü · Yeni kuyruk işi ve eşitleme görünürlük bekliyor. Gizlenince bekleyen davet, çaldırma ve liste onayları kaldırılır. foreground_queue_boundary iki uçta etkin kopyanın bitmesini, ikincinin görünür olana kadar beklemesini doğruladı. İşletim sistemi süreç sonu test edilmedi.
