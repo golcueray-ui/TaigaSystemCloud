@@ -148,6 +148,37 @@ class _RulesState extends State<Rules> with Operations<Rules> {
             ? 'Çevrimiçi çalışma alanları dakikada bir taranır. Kurallar yeni aktarımlara uygulanır. Android’de pil %20 altındayken ve şarj yokken eşitleme bekler.'
             : 'Varsayılan olarak yalnızca uzak sürümler alınır. Kaynakta Cihazlarım menüsünden eşitlemeye izin verin. Silmeler yayılmaz. Sürümler Dosyalar → Eşitlenen sürümler alanında saklanır. Ayrı yedek alın.',
       ),
+      if (widget.auto)
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.power_settings_new),
+            title: const Text('Yerel ağdan uyandır'),
+            subtitle: const Text('Wake-on-LAN açık bir ağ kartı gerekir.'),
+            onTap: busy
+                ? null
+                : () => run(() async {
+                    final mac = await ask(
+                      context,
+                      'Hedef MAC adresi (AA:BB:CC:DD:EE:FF)',
+                    );
+                    if (mac == null || !mounted) return;
+                    if (!await details(
+                      context,
+                      'Uyandırma paketi gönderilsin mi?',
+                      Text(
+                        '$mac adresi yerel ağda yayınlanacak. Yalnızca kendi cihazınız için kullanın.',
+                      ),
+                      accept: 'Gönder',
+                    ))
+                      return;
+                    await command('wakeLan', {
+                      'mac': mac.trim(),
+                      'confirm': true,
+                    });
+                    message('Paket gönderildi. Uyanma durumu doğrulanmadı.');
+                  }),
+          ),
+        ),
       status,
       if (widget.peers.isEmpty) const Text('Önce bir cihaz eşleştirin.'),
       for (final p in widget.peers) rule(p),

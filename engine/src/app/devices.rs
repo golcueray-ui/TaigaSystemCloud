@@ -141,3 +141,72 @@ async fn ring_requires_consent() -> Result<()> {
     }
     Ok(())
 }
+
+fn magic_packet(mac: &str) -> Result<[u8; 102]> {
+    let parts: Vec<_> = mac.split([':', '-']).collect();
+    ensure!(parts.len() == 6, "Altı baytlık MAC adresi gerekli");
+    let mut address = [0; 6];
+    for (byte, part) in address.iter_mut().zip(parts) {
+        ensure!(
+            part.len() == 2 && part.bytes().all(|v| v.is_ascii_hexdigit()),
+            "MAC adresi geçersiz"
+        );
+        *byte = u8::from_str_radix(part, 16)?;
+    }
+    ensure!(
+        address[0] & 1 == 0 && address != [0; 6],
+        "Tek cihaz adresi gerekli"
+    );
+    let mut packet = [255; 102];
+    for copy in packet[6..].chunks_exact_mut(6) {
+        copy.copy_from_slice(&address);
+    }
+    Ok(packet)
+}
+impl Node {
+    // Local dispatcher only, no user-defined address, port or arbitrary payload.
+    pub(super) fn wake_lan(&self, msg: &Value) -> Result<Value> {
+        ensure!(msg["confirm"] == true, "Onay gerekli");
+        let packet = magic_packet(field(msg, "mac")?)?;
+        let ip = *self.address().ip();
+        ensure!(ip.is_private(), "Yerel ağ gerekli");
+        let sock = std::net::UdpSocket::bind((ip, 0))?;
+        sock.set_broadcast(true)?;
+        sock.set_nonblocking(true)?;
+        let mut state = self.state.lock().unwrap();
+        ensure!(!state.offline && state.visible, "Ağ veya uygulama kapalı");
+        ensure!(
+            state
+                .last_wake
+                .is_none_or(|t| t.elapsed() >= Duration::from_secs(10)),
+            "Tekrar göndermeden önce bekleyin"
+        );
+        ensure!(
+            sock.send_to(&packet, (std::net::Ipv4Addr::BROADCAST, 9))? == packet.len(),
+            "Paket gönderilemedi"
+        );
+        state.last_wake = Some(Instant::now());
+        Ok(Value::Null)
+    }
+}
+
+#[test]
+fn wake_packet_scope() -> Result<()> {
+    let packet = magic_packet("02:ab:CD:00:11:22")?;
+    assert_eq!(&packet[..6], &[255; 6]);
+    assert!(
+        packet[6..]
+            .chunks_exact(6)
+            .all(|v| v == [2, 171, 205, 0, 17, 34])
+    );
+    for mac in [
+        "00:00:00:00:00:00",
+        "ff:ff:ff:ff:ff:ff",
+        "01-02-03-04-05-06",
+        "00:11:22:33:44",
+        "00:11:22:33:44:+1",
+    ] {
+        assert!(magic_packet(mac).is_err());
+    }
+    Ok(())
+}

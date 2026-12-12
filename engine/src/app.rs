@@ -93,6 +93,7 @@ struct State {
     offline: bool,
     notifications: Vec<Value>,
     ringing: Option<devices::Ring>,
+    last_wake: Option<Instant>,
     last_ring: Option<Instant>,
 }
 pub struct Node {
@@ -195,6 +196,7 @@ impl Node {
                 offline: false,
                 notifications: vec![],
                 ringing: None,
+                last_wake: None,
                 last_ring: None,
             }),
         });
@@ -646,6 +648,7 @@ impl Node {
                 self.network_changed.notify_one();
                 Ok(Value::Null)
             }
+            "wakeLan" => self.wake_lan(&msg),
             "rule" => self.rule(peer()?, &msg),
             "rules" => Ok(self.automation.report()),
             "power" => {

@@ -34,3 +34,5 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 0.5 · Android API 26+ SAF kalıcı salt okuma, izin kaldırma ve içe aktarma kaynağı. TreeAccess API 35 izole Kotlin ve Dart sözdizimi geçti. Linux folder_and_export çakışmada mevcut içeriği korudu. Sistem seçici ve Flutter köprüsü cihazda sınanmadı. Dizin başına 4096 öğe sınırı, geçici ikinci kopya için disk gerekir.
 
 0.5 · Otomatik Iroh ping hatalarında bekleme 15–120 saniye, ağ değişiminde erken deneme. Yerel ağ modülünün dört testi geçti. CGNAT, ISS geçişi ve özel relay fiziksel test bekliyor.
+
+0.5 · Otomasyon sayfasında elle onaylı Wake-on-LAN, özel IPv4 ağı ve 10 saniye sınırı. Paket ve hatalı adres testi geçti. Yayın gönderilmedi, fiziksel uyanma doğrulanmadı. Uzaktan güç komutu açılmadı.
