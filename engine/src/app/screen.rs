@@ -197,9 +197,12 @@ mod tests {
         invalid["ticket"] = get().await?["ticket"].clone();
         invalid["points"][0] = json!(10000);
         assert!(a.input(b.id, &invalid).is_err());
-        let mut text = json!({"kind":"text","ticket":get().await?["ticket"],"text":"Taiga"});
+        let mut text = json!({"kind":"text","ticket":get().await?["ticket"],"text":"Çığ şİöü"});
         assert!(a.input(b.id, &text).is_err());
         a.allow_pointer(b.id, true)?;
+        text["ticket"] = get().await?["ticket"].clone();
+        a.input(b.id, &text)?;
+        assert_eq!(a.take_input().unwrap()["text"], "Çığ şİöü");
         text["ticket"] = get().await?["ticket"].clone();
         a.input(b.id, &text)?;
         a.stop_screen();

@@ -20,6 +20,9 @@ class _ScreenRoomState extends State<ScreenRoom>
   Offset last = Offset.zero;
   double aspect = 1;
   Timer? timer;
+  bool expanded = false;
+  int interval = 600;
+  int lastBytes = 0;
   @override
   void initState() {
     super.initState();
@@ -55,6 +58,9 @@ class _ScreenRoomState extends State<ScreenRoom>
       interactive = false;
       origin = null;
       watching = null;
+      keyboard = false;
+      expanded = false;
+      interval = 600;
     });
   }
 
@@ -63,24 +69,56 @@ class _ScreenRoomState extends State<ScreenRoom>
       watching = peer;
       error = null;
     });
-    timer = Timer.periodic(const Duration(milliseconds: 600), (timer) async {
+    final clock = Stopwatch()..start();
+    int next = 0;
+    int failures = 0;
+    timer = Timer.periodic(const Duration(milliseconds: 200), (timer) async {
+      if (clock.elapsedMilliseconds < next) return;
       if (reading || watching == null || origin != null || busy) return;
       reading = true;
+      final started = clock.elapsedMilliseconds;
       try {
         final data = await command('view', {'peer': watching});
         if (!mounted || !timer.isActive) return;
         final pixels = base64Decode(data['image']);
+        if (pixels.length < 3 ||
+            pixels.length > 650000 ||
+            pixels[0] != 255 ||
+            pixels[1] != 216 ||
+            pixels[2] != 255) {
+          throw StateError('Geçersiz JPEG');
+        }
         final buffer = await ui.ImmutableBuffer.fromUint8List(pixels);
         late double ratio;
         try {
           final descriptor = await ui.ImageDescriptor.encoded(buffer);
-          ratio = descriptor.width / descriptor.height;
-          descriptor.dispose();
+          try {
+            if (descriptor.width < 1 ||
+                descriptor.height < 1 ||
+                descriptor.width > 1152 ||
+                descriptor.height > 1152) {
+              throw StateError('Kare boyutu desteklenmiyor');
+            }
+            ratio = descriptor.width / descriptor.height;
+          } finally {
+            descriptor.dispose();
+          }
         } finally {
           buffer.dispose();
         }
         if (!mounted || !timer.isActive) return;
         setState(() {
+          failures = 0;
+          lastBytes = pixels.length;
+          // Bound request frequency on a slow path. Never queue overlapping views.
+          interval = ((clock.elapsedMilliseconds - started) * 2)
+              .clamp(600, 3000)
+              .toInt();
+          next = started + interval;
+          if (aspect != ratio) {
+            origin = null;
+            interactive = false;
+          }
           image = pixels;
           ticket = data['ticket'];
           keyboard = data['keyboard'] == true;
@@ -88,14 +126,25 @@ class _ScreenRoomState extends State<ScreenRoom>
           error = null;
         });
       } catch (_) {
-        if (mounted && timer.isActive)
-          setState(() {
-            image = null;
-            ticket = null;
-            origin = null;
-            error =
-                'Güncel görüntü yok. Karşı cihazdaki paylaşımı kontrol edin.';
-          });
+        if (!mounted || !timer.isActive) return;
+        next = clock.elapsedMilliseconds + 1000;
+        if (++failures >= 3) {
+          stop();
+          setState(
+            () => error =
+                'İzleme durdu. Paylaşımı kontrol edip yeniden bağlanın.',
+          );
+          return;
+        }
+        setState(() {
+          keyboard = false;
+          interactive = false;
+          expanded = false;
+          image = null;
+          ticket = null;
+          origin = null;
+          error = 'Güncel görüntü yok. Karşı cihazdaki paylaşımı kontrol edin.';
+        });
       } finally {
         reading = false;
       }
@@ -153,7 +202,7 @@ class _ScreenRoomState extends State<ScreenRoom>
   Widget picture() {
     final content = Image.memory(
       image!,
-      cacheWidth: 960,
+
       fit: BoxFit.contain,
       gaplessPlayback: true,
       errorBuilder: (_, e, s) => const Text('Kare açılamadı'),
@@ -208,95 +257,140 @@ class _ScreenRoomState extends State<ScreenRoom>
     if (ok != true) throw StateError('Ekran paylaşımı onaylanmadı.');
   });
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      Text('Uzaktan erişim', style: Theme.of(context).textTheme.headlineSmall),
-      const Text(
-        'Görüntü paylaşımı · En fazla 2 kare/sn · Giriş ayrı onay gerektirir',
-      ),
-      if (widget.viewer != null)
-        Card(
-          child: ListTile(
-            title: Text('İzleyen · ${short(widget.viewer!)}'),
-            trailing: TextButton(
-              onPressed: () => run(() async {
-                await command('screenStop');
-                await channel.invokeMethod<void>('stopProjection');
-              }),
-              child: const Text('Durdur'),
-            ),
-          ),
-        ),
-      choosePeer(widget.peers, peer, (v) {
-        stop();
-        setState(() => peer = v);
-      }),
-      if (peer != null)
-        Wrap(
-          spacing: 10,
-          children: [
-            if ((Platform.isAndroid || Platform.isWindows) &&
-                widget.viewer == null)
-              OutlinedButton(
-                onPressed: busy ? null : share,
-                child: const Text('Ekranımı paylaş'),
-              ),
-            if ((Platform.isAndroid || Platform.isWindows) &&
-                widget.viewer == null)
-              OutlinedButton(
-                onPressed: busy ? null : grant,
-                child: Text(
-                  Platform.isWindows
-                      ? 'Tıklama ve metne izin ver'
-                      : 'Dokunma izniyle paylaş',
+  Widget build(BuildContext context) => expanded && image != null
+      ? SafeArea(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              picture(),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Küçült',
+                        icon: const Icon(Icons.fullscreen_exit),
+                        onPressed: () => setState(() => expanded = false),
+                      ),
+                      IconButton(
+                        tooltip: 'İzlemeyi bırak',
+                        icon: const Icon(Icons.stop),
+                        onPressed: stop,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            FilledButton(
-              onPressed: watching == null ? watch : stop,
-              child: Text(watching == null ? 'İzle' : 'İzlemeyi bırak'),
+            ],
+          ),
+        )
+      : ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              'Uzaktan erişim',
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
+            const Text(
+              'Görüntü paylaşımı · En fazla 2 kare/sn · Giriş ayrı onay gerektirir',
+            ),
+            if (widget.viewer != null)
+              Card(
+                child: ListTile(
+                  title: Text('İzleyen · ${short(widget.viewer!)}'),
+                  trailing: TextButton(
+                    onPressed: () => run(() async {
+                      await command('screenStop');
+                      await channel.invokeMethod<void>('stopProjection');
+                    }),
+                    child: const Text('Durdur'),
+                  ),
+                ),
+              ),
+            choosePeer(widget.peers, peer, (v) {
+              stop();
+              setState(() => peer = v);
+            }),
+            if (peer != null)
+              Wrap(
+                spacing: 10,
+                children: [
+                  if ((Platform.isAndroid || Platform.isWindows) &&
+                      widget.viewer == null)
+                    OutlinedButton(
+                      onPressed: busy ? null : share,
+                      child: const Text('Ekranımı paylaş'),
+                    ),
+                  if ((Platform.isAndroid || Platform.isWindows) &&
+                      widget.viewer == null)
+                    OutlinedButton(
+                      onPressed: busy ? null : grant,
+                      child: Text(
+                        Platform.isWindows
+                            ? 'Tıklama ve metne izin ver'
+                            : 'Dokunma izniyle paylaş',
+                      ),
+                    ),
+                  FilledButton(
+                    onPressed: watching == null ? watch : stop,
+                    child: Text(watching == null ? 'İzle' : 'İzlemeyi bırak'),
+                  ),
+                ],
+              ),
+            if (keyboard && ticket != null && watching != null)
+              OutlinedButton.icon(
+                icon: const Icon(Icons.keyboard),
+                label: const Text('Odaktaki alana yaz'),
+                onPressed: () async {
+                  final target = watching;
+                  final value = await ask(
+                    context,
+                    'Standart Windows metin alanı',
+                  );
+                  if (value == null || !mounted || target != watching) return;
+                  final nonce = ticket;
+                  if (nonce == null) {
+                    message('Güncel görüntü yok');
+                    return;
+                  }
+                  ticket = null;
+                  run(() async {
+                    await command('input', {
+                      'peer': target,
+                      'ticket': nonce,
+                      'kind': 'text',
+                      'text': value,
+                    });
+                  });
+                },
+              ),
+            if (ticket != null || interactive)
+              SwitchListTile(
+                value: interactive,
+                onChanged: (v) => setState(() {
+                  interactive = v;
+                  origin = null;
+                }),
+                title: const Text('Tıklama ve kaydırmayı gönder'),
+              ),
+            if (image != null)
+              TextButton.icon(
+                onPressed: () => setState(() => expanded = true),
+                icon: const Icon(Icons.fullscreen),
+                label: Text(
+                  'Genişlet · ${size(lastBytes)} / kare · $interval ms hedef',
+                ),
+              ),
+            status,
+            if (image != null)
+              SizedBox(
+                height: MediaQuery.sizeOf(context).height * 0.65,
+                child: picture(),
+              ),
           ],
-        ),
-      if (keyboard && ticket != null && watching != null)
-        OutlinedButton.icon(
-          icon: const Icon(Icons.keyboard),
-          label: const Text('Odaktaki alana yaz'),
-          onPressed: () async {
-            final target = watching;
-            final value = await ask(context, 'Standart Windows metin alanı');
-            if (value == null || !mounted || target != watching) return;
-            final nonce = ticket;
-            if (nonce == null) {
-              message('Güncel görüntü yok');
-              return;
-            }
-            ticket = null;
-            run(() async {
-              await command('input', {
-                'peer': target,
-                'ticket': nonce,
-                'kind': 'text',
-                'text': value,
-              });
-            });
-          },
-        ),
-      if (ticket != null || interactive)
-        SwitchListTile(
-          value: interactive,
-          onChanged: (v) => setState(() {
-            interactive = v;
-            origin = null;
-          }),
-          title: const Text('Tıklama ve kaydırmayı gönder'),
-        ),
-      status,
-      if (image != null)
-        SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.65,
-          child: picture(),
-        ),
-    ],
-  );
+        );
 }

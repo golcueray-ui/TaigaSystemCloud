@@ -26,6 +26,7 @@ class ProjectionService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val thread = HandlerThread("TaigaProjection")
     private var last = 0L
+    private var quality = 68
     private var granted = false
     private var pointer = false
     private var sizeConfirmed = false
@@ -131,7 +132,17 @@ class ProjectionService : Service() {
                             pixels.rewind()
                             bitmap.copyPixelsFromBuffer(pixels)
                             val jpeg = ByteArrayOutputStream()
-                            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 68, jpeg))
+                            while (true) {
+                                jpeg.reset()
+                                check(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, jpeg))
+                                if (jpeg.size() <= 650_000 || quality <= 32) break
+                                quality = max(32, quality - 18)
+                            }
+                            quality = when {
+                                jpeg.size() > 180_000 -> max(32, quality - 8)
+                                jpeg.size() < 90_000 -> minOf(76, quality + 2)
+                                else -> quality
+                            }
                             check(frame(jpeg.toByteArray()))
                         } finally { bitmap.recycle() }
                     }

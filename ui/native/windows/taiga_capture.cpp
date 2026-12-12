@@ -120,6 +120,7 @@ struct Capture {
   DWORD pid{};
   bool live = false;
   ULONGLONG last = 0;
+  ULONG quality = 68;
   ULONG_PTR gdip{};
   com_ptr<ID3D11Device> gpu;
   com_ptr<ID3D11DeviceContext> context;
@@ -173,11 +174,24 @@ struct Capture {
     }
     const CLSID jpeg_id = {0x557cf401,0x1a04,0x11d3,{0x9a,0x73,0x00,0x00,0xf8,0x1e,0xf3,0x2e}};
     com_ptr<IStream> stream;
-    check_hresult(CreateStreamOnHGlobal(nullptr, TRUE, stream.put()));
-    if (dst.Save(stream.get(), &jpeg_id, nullptr) != Gdiplus::Ok) return false;
     STATSTG info{};
-    check_hresult(stream->Stat(&info, STATFLAG_NONAME));
-    if (info.cbSize.QuadPart > 650000) return false;
+    Gdiplus::EncoderParameters options{};
+    options.Count = 1;
+    options.Parameter[0].Guid = Gdiplus::EncoderQuality;
+    options.Parameter[0].Type = Gdiplus::EncoderParameterValueTypeLong;
+    options.Parameter[0].NumberOfValues = 1;
+    options.Parameter[0].Value = &quality;
+    for (;;) {
+      stream = nullptr;
+      check_hresult(CreateStreamOnHGlobal(nullptr, TRUE, stream.put()));
+      if (dst.Save(stream.get(), &jpeg_id, &options) != Gdiplus::Ok) return false;
+      check_hresult(stream->Stat(&info, STATFLAG_NONAME));
+      if (info.cbSize.QuadPart <= 650000) break;
+      if (quality <= 32) return false;
+      quality = std::max(32UL, quality - 18UL);
+    }
+    if (info.cbSize.QuadPart > 180000) quality = std::max(32UL, quality - 8UL);
+    else if (info.cbSize.QuadPart < 90000) quality = std::min(76UL, quality + 2UL);
     HGLOBAL block{};
     check_hresult(GetHGlobalFromStream(stream.get(), &block));
     void* pixels = GlobalLock(block);

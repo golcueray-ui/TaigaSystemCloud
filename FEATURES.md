@@ -36,3 +36,5 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 0.5 · Otomatik Iroh ping hatalarında bekleme 15–120 saniye, ağ değişiminde erken deneme. Yerel ağ modülünün dört testi geçti. CGNAT, ISS geçişi ve özel relay fiziksel test bekliyor.
 
 0.5 · Otomasyon sayfasında elle onaylı Wake-on-LAN, özel IPv4 ağı ve 10 saniye sınırı. Paket ve hatalı adres testi geçti. Yayın gönderilmedi, fiziksel uyanma doğrulanmadı. Uzaktan güç komutu açılmadı.
+
+0.5 · Kare boyutuna göre JPEG kalitesi, gecikmeye bağlı izleme aralığı, geniş görünüm ve hata halinde giriş sıfırlama kaynakta. viewer_scope Türkçe metin ve giriş iptali dahil geçti. Kotlin API 35 izole kontrolü ve Dart sözdizimi geçti. Windows C++ ve gerçek paylaşım bekliyor. Üst sınır 2 kare/sn.
