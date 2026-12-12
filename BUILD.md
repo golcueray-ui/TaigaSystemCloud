@@ -81,3 +81,7 @@ Flutter istemcisi eklenince manuel iki ayrı hedef kullan. SDK sürümünü ve y
 Windows paylaşım kaynağı ui/native/windows/taiga_capture.cpp, hazırlama betiğiyle runner içine taşınır. Visual Studio C++ masaüstü, C++/WinRT ve güncel Windows SDK gerekir. Windows 10 1903+ CreateForWindow desteğini, D3D11, yazılımsal WARP, görünür durdurma düğmesini, kilitlenme ve DPI değişimini ayrıca sınayın. Bu kod platformda derlenmedi.
 
 `python3 scripts/test-ui-bridge.py` geçici şablonda hazırlama betiğini, Windows kanca metnini, Android manifestini ve JNI isimlerini denetler. Hazırlama betiği R8 için ui/android/app/taiga-jni.pro dosyasını build türlerine ekler. Bu test Gradle, C++ veya Flutter çalıştırmaz. Gerçek şablonda ayrıca R8 küçültmeli kurulum ile görüntü almayı sınamak gerekir.
+
+### Windows video seçeneği
+
+Henüz doğrulanmadı. Flutter taşıyıcısı hazırlanırken başlıklar kopyalanır. Windows CMake yapılandırması sırasında TAIGA_FFMPEG_ROOT tanımlı değilse video seçenekleri kapalıdır. Tanımlıysa yalnız doğrulanmış, güvenilir konumda tutulan x64 MSVC uyumlu FFmpeg 7.1 paylaşımlı geliştirme kiti kullanılmalı. include altında başlıklar, lib altında avcodec.lib, avutil.lib, swscale.lib **içe aktarma** kitaplıkları ve bin altında avcodec-61.dll, avutil-59.dll, swscale-8.dll gerekir. Betik ağdan kitaplık indirmez. Çalışma zamanı bağımlılıkları ayrıca doğrulanmalı. LGPL yapılandırmasını ve her kodeğin lisansını doğrulamadan dağıtma. GPL, nonfree veya statik SDK kullanma. FFmpeg'in libx264 ve libx265 seçenekleri yalnız Linux test ortamına aittir.

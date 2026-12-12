@@ -1,4 +1,4 @@
-// Developed by TaigaLabs. Windows 10 1903+ window capture, no desktop fallback.
+// Developed by TaigaLabs. Windows 10 1903+ explicit window or monitor choice.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -24,6 +24,13 @@ using std::max;
 #include <string>
 #include <vector>
 
+#ifdef TAIGA_FFMPEG
+#include <atomic>
+#include <mutex>
+#include <thread>
+#include <chrono>
+#include "taiga_codec.h"
+#endif
 namespace {
 using namespace winrt;
 using namespace winrt::Windows::Graphics::Capture;
@@ -42,6 +49,11 @@ template<class F> F entry(const char* name) {
   std::memcpy(&f, &proc, sizeof(f));
   return f;
 }
+}
+#ifdef TAIGA_FFMPEG
+#include "taiga_video.h"
+#endif
+namespace {
 bool eligible(HWND w) {
   DWORD pid = 0, cloaked = 0, protection = 0;
   GetWindowThreadProcessId(w, &pid);
@@ -133,8 +145,75 @@ struct Capture {
   uint8_t (*frame)(const void*, size_t) = entry<decltype(frame)>("taiga_cast_frame");
   int (*poll)(Action*) = entry<decltype(poll)>("taiga_cast_poll");
   void (*stop)() = entry<decltype(stop)>("taiga_cast_stop");
+  int fps=0;
+  HMONITOR monitor{};
+#ifdef TAIGA_FFMPEG
+  std::thread worker;
+  std::atomic<bool> running{false};
+  int limit=720;
+  bool hevc=false;
+  unsigned vendor=0;
+  std::unique_ptr<taiga::Encoder> encoder;
+  uint8_t (*packet)(const void*,size_t)=entry<decltype(packet)>("taiga_video_packet");
+  int (*feedback)()=entry<decltype(feedback)>("taiga_video_feedback");
+
+  void stream() noexcept {
+    try {
+      winrt::init_apartment(winrt::apartment_type::multi_threaded);
+      auto start=GetTickCount64(),last_viewer=start,check=start;
+      bool joined=false,force=false;
+      int pressure=0;
+      auto next=std::chrono::steady_clock::now();
+      while (running) {
+        const auto now=GetTickCount64();
+        if (now-check>=500) {
+          int status=feedback();
+          if (status<0) break;
+          if (status>0) last_viewer=now;
+          if (now-last_viewer>=30000) break;
+          if (status>0 && !joined) force=true;
+          joined=status>0;
+          if (status==2) {pressure=std::min(pressure+1,3); force=true;}
+          else if (pressure>0 && status==1) --pressure;
+          check=now;
+        }
+        if (!encoder->ready && now-start>8000) break;
+        if (joined || !encoder->ready) {
+          auto fresh=pool.TryGetNextFrame();
+          if (fresh) {
+            if (auto newer=pool.TryGetNextFrame()) fresh=newer;
+            if (fresh.ContentSize().Width!=width || fresh.ContentSize().Height!=height) break;
+            copy(fresh);
+          }
+          // A static desktop may not produce another frame when a viewer joins.
+          if (staging && (fresh || force || now-last>=250)) {
+            D3D11_MAPPED_SUBRESOURCE pixels{};
+            check_hresult(context->Map(staging.get(),0,D3D11_MAP_READ,0,&pixels));
+            try {
+              encoder->encode(static_cast<const uint8_t*>(pixels.pData),int(pixels.RowPitch),height,force,
+                [this](const auto& bytes) { taiga::require(running && packet(bytes.data(),bytes.size())); });
+            } catch (...) { context->Unmap(staging.get(),0); throw; }
+            context->Unmap(staging.get(),0);
+            last=now; force=false;
+          }
+        }
+        auto delay=std::chrono::microseconds(1000000*(1+pressure)/fps);
+        next=std::max(next+delay,std::chrono::steady_clock::now());
+        std::this_thread::sleep_until(next);
+      }
+    } catch (...) {}
+    encoder.reset();
+    running=false;
+  }
+#endif
   ~Capture() {
+#ifdef TAIGA_FFMPEG
+    running=false;
+#endif
     if (live) stop();
+#ifdef TAIGA_FFMPEG
+    if (worker.joinable()) worker.join();
+#endif
     if (banner) DestroyWindow(banner);
     try { if (session) session.Close(); if (pool) pool.Close(); } catch (...) {}
     if (gdip) Gdiplus::GdiplusShutdown(gdip);
@@ -145,7 +224,8 @@ struct Capture {
     Gdiplus::GdiplusStartupInput startup;
     if (Gdiplus::GdiplusStartup(&gdip, &startup, nullptr) != Gdiplus::Ok) throw hresult_error(E_FAIL);
     auto factory = get_activation_factory<GraphicsCaptureItem, IGraphicsCaptureItemInterop>();
-    check_hresult(factory->CreateForWindow(w, guid_of<GraphicsCaptureItem>(), put_abi(item)));
+    if (monitor) check_hresult(factory->CreateForMonitor(monitor,guid_of<GraphicsCaptureItem>(),put_abi(item)));
+    else check_hresult(factory->CreateForWindow(w, guid_of<GraphicsCaptureItem>(), put_abi(item)));
     const auto size = item.Size();
     width = size.Width; height = size.Height;
     if (width < 1 || height < 1 || width > 8192 || height > 8192) throw hresult_error(E_INVALIDARG);
@@ -155,6 +235,17 @@ struct Capture {
     }
     if (!gpu) throw hresult_error(E_FAIL);
     auto dxgi = gpu.as<IDXGIDevice>();
+#ifdef TAIGA_FFMPEG
+    if (fps) {
+      com_ptr<IDXGIAdapter> adapter;
+      DXGI_ADAPTER_DESC desc{};
+      check_hresult(dxgi->GetAdapter(adapter.put()));
+      check_hresult(adapter->GetDesc(&desc));
+      vendor=desc.VendorId;
+      encoder=std::make_unique<taiga::Encoder>();
+      encoder->begin(width,height,limit,fps,hevc,vendor);
+    }
+#endif
     com_ptr<::IInspectable> inspectable;
     check_hresult(CreateDirect3D11DeviceFromDXGIDevice(dxgi.get(), inspectable.put()));
     pool = Direct3D11CaptureFramePool::CreateFreeThreaded(inspectable.as<Device>(),
@@ -200,21 +291,7 @@ struct Capture {
     GlobalUnlock(block);
     return accepted;
   }
-  bool tick() {
-    DWORD current{};
-    GetWindowThreadProcessId(target, &current);
-    if (pid != current || !eligible(target) || !IsWindowVisible(banner)) return false;
-    Action action{};
-    const auto status = poll(&action);
-    if (status < 0) return false;
-    if (status == 1) apply(target, action, width, height);
-    if (GetTickCount64() - last < 500) return true;
-    last = GetTickCount64();
-    auto next = pool.TryGetNextFrame();
-    if (!next) return true;
-    // Prefer the newest buffered frame.
-    if (auto newer = pool.TryGetNextFrame()) next = newer;
-    if (next.ContentSize().Width != width || next.ContentSize().Height != height) return false;
+  void copy(const Direct3D11CaptureFrame& next) {
     auto access = next.Surface().as<::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
     com_ptr<ID3D11Texture2D> source;
     check_hresult(access->GetInterface(__uuidof(ID3D11Texture2D), source.put_void()));
@@ -227,6 +304,34 @@ struct Capture {
       check_hresult(gpu->CreateTexture2D(&d, nullptr, staging.put()));
     }
     context->CopyResource(staging.get(), source.get());
+  }
+  bool tick() {
+    DWORD current{};
+    GetWindowThreadProcessId(target, &current);
+    if (!IsWindowVisible(banner)) return false;
+    if (monitor) {
+      MONITORINFO m{};
+      m.cbSize=sizeof(m);
+      if (!GetMonitorInfoW(monitor,&m)) return false;
+    } else if (pid != current || !eligible(target)) return false;
+    HDESK desktop=OpenInputDesktop(0,FALSE,DESKTOP_READOBJECTS);
+    if (!desktop) return false;
+    CloseDesktop(desktop);
+    Action action{};
+    const auto status = poll(&action);
+    if (status < 0) return false;
+    if (status == 1) apply(target, action, width, height);
+#ifdef TAIGA_FFMPEG
+    if (fps) return running;
+#endif
+    if (GetTickCount64() - last < 500) return true;
+    last = GetTickCount64();
+    auto next = pool.TryGetNextFrame();
+    if (!next) return true;
+    // Prefer the newest buffered frame.
+    if (auto newer = pool.TryGetNextFrame()) next = newer;
+    if (next.ContentSize().Width != width || next.ContentSize().Height != height) return false;
+    copy(next);
     D3D11_MAPPED_SUBRESOURCE map{};
     check_hresult(context->Map(staging.get(), 0, D3D11_MAP_READ, 0, &map));
     const bool ok = jpeg(map);
@@ -246,11 +351,26 @@ LRESULT CALLBACK banner_proc(HWND w, UINT msg, WPARAM a, LPARAM b, UINT_PTR, DWO
   }
   return DefSubclassProc(w, msg, a, b);
 }
-bool start(HWND owner, const std::string& peer, bool interactive) {
+bool start(HWND owner, const std::string& peer, bool interactive, const flutter::EncodableMap& args) {
   if (current || peer.size() != 64 || !GraphicsCaptureSession::IsSupported()) return false;
-  HWND target = choose(owner);
-  if (!target || !eligible(target)) return false;
   auto c = std::make_unique<Capture>();
+  const auto rate=args.find(Value("fps"));
+  if (rate!=args.end()) c->fps=std::get<int32_t>(rate->second);
+  if (c->fps) {
+#ifdef TAIGA_FFMPEG
+    if (interactive) return false;
+    c->limit=std::get<int32_t>(args.at(Value("resolution")));
+    c->hevc=std::get<bool>(args.at(Value("hevc")));
+    if (std::get<bool>(args.at(Value("monitor")))) {
+      c->monitor=MonitorList{}.choose(owner);
+      if (!c->monitor) return false;
+    }
+#else
+    return false;
+#endif
+  }
+  HWND target = c->monitor?nullptr:choose(owner);
+  if (!c->monitor && (!target || !eligible(target))) return false;
   c->setup(target);
   std::wstring title = interactive ? L"TaigaLabs · Kontrol · " : L"TaigaLabs · İzleme · ";
   title += to_hstring(peer.substr(0, 10)).c_str();
@@ -263,6 +383,12 @@ bool start(HWND owner, const std::string& peer, bool interactive) {
   c->live = c->begin(peer.data(), interactive ? 1 : 0) != 0;
   if (!c->live) return false;
   c->session.StartCapture();
+#ifdef TAIGA_FFMPEG
+  if (c->fps) {
+    c->running=true;
+    c->worker=std::thread(&Capture::stream,c.get());
+  }
+#endif
   current = std::move(c);
   return true;
 }
@@ -273,13 +399,24 @@ void RegisterTaigaCapture(flutter::BinaryMessenger* messenger, HWND owner) {
                                       &flutter::StandardMethodCodec::GetInstance());
   channel.SetMethodCallHandler([owner](const auto& call, auto result) {
     try {
-      if (call.method_name() == "stopProjection") {
+      if (call.method_name() == "videoAvailable") {
+#ifdef TAIGA_FFMPEG
+        result->Success(Value(true));
+#else
+        result->Success(Value(false));
+#endif
+#ifdef TAIGA_FFMPEG
+      } else if (call.method_name()=="viewVideo" && call.arguments()) {
+        const auto& args=std::get<flutter::EncodableMap>(*call.arguments());
+        result->Success(Value(watch_video(owner,std::get<std::string>(args.at(Value("peer"))))));
+#endif
+      } else if (call.method_name() == "stopProjection") {
         current.reset();
         result->Success();
       } else if (call.method_name() == "project" && call.arguments()) {
         const auto& args = std::get<flutter::EncodableMap>(*call.arguments());
         result->Success(Value(start(owner, std::get<std::string>(args.at(Value("peer"))),
-                                    std::get<bool>(args.at(Value("pointer"))))));
+                                    std::get<bool>(args.at(Value("pointer"))),args)));
       } else result->NotImplemented();
     } catch (...) { result->Error("capture", "Pencere paylaşılamadı"); }
   });

@@ -13,7 +13,20 @@ class _ScreenRoomState extends State<ScreenRoom>
   static const channel = MethodChannel('taiga/platform');
   String? peer, watching;
   int fps = 30, resolution = 720;
-  bool hevc = false;
+  bool hevc = false, monitor = false;
+  bool videoAvailable = Platform.isAndroid;
+
+  Future<void> checkVideo() async {
+    try {
+      final enabled = await channel.invokeMethod<bool>('videoAvailable');
+      if (mounted) setState(() => videoAvailable = enabled == true);
+    } on PlatformException {
+      if (mounted) setState(() => error = 'Video bileşeni denetlenemedi');
+    } on MissingPluginException {
+      if (mounted) setState(() => error = 'Windows köprüsü bulunamadı');
+    }
+  }
+
   Uint8List? image;
   bool reading = false, interactive = false;
   String? ticket;
@@ -28,6 +41,7 @@ class _ScreenRoomState extends State<ScreenRoom>
   @override
   void initState() {
     super.initState();
+    if (Platform.isWindows) checkVideo();
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -244,6 +258,8 @@ class _ScreenRoomState extends State<ScreenRoom>
             Platform.isWindows
                 ? (pointer
                       ? '$target\nSeçeceğiniz pencereyi 5 dakika görebilir. Yalnızca pencere öndeyken tıklama ve standart metin alanına yazma izni verilir. Hassas pencere seçmeyin. Üstteki DURDUR düğmesini kullanın.'
+                      : video && monitor
+                      ? '$target\nSeçeceğiniz monitörün tamamı ve özel bilgiler dahil görünen her şey en fazla 5 dakika paylaşılır. DURDUR düğmesinden kapatın.'
                       : '$target\nSeçilen pencere 5 dakika paylaşılır. DURDUR düğmesinden kapatın.')
                 : pointer
                 ? '$target\nBu cihaz 5 dakika boyunca tüm ekranınızı görebilir, açık uygulamalarda dokunma ve kaydırma yapabilir. Hassas uygulamaları kapatın. Bildirimden durdurabilirsiniz.'
@@ -258,6 +274,7 @@ class _ScreenRoomState extends State<ScreenRoom>
       'fps': video ? fps : 0,
       'resolution': resolution,
       'hevc': hevc,
+      'monitor': video && monitor,
     });
     if (ok != true) throw StateError('Ekran paylaşımı onaylanmadı.');
   });
@@ -301,7 +318,7 @@ class _ScreenRoomState extends State<ScreenRoom>
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const Text(
-              'Android video · Yalnız izleme. JPEG uyumluluk modu en fazla 2 kare/sn. Giriş ayrı onay gerektirir.',
+              'Video · Yalnız izleme. JPEG uyumluluk modu en fazla 2 kare/sn. Giriş ayrı onay gerektirir.',
             ),
             if (widget.viewer != null)
               Card(
@@ -320,7 +337,9 @@ class _ScreenRoomState extends State<ScreenRoom>
               stop();
               setState(() => peer = v);
             }),
-            if (Platform.isAndroid &&
+            if (Platform.isWindows && !videoAvailable)
+              const Text('Bu oturumda Windows video bileşeni kullanılamıyor.'),
+            if (videoAvailable &&
                 peer != null &&
                 widget.viewer == null &&
                 watching == null)
@@ -330,7 +349,20 @@ class _ScreenRoomState extends State<ScreenRoom>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Android → Android · Deneysel video'),
+                      const Text('Canlı video · H.264 / H.265'),
+                      if (Platform.isWindows)
+                        SwitchListTile(
+                          title: const Text('Monitörün tamamını paylaş'),
+                          subtitle: Text(
+                            monitor
+                                ? 'Seçilen monitördeki tüm içerikler görünür.'
+                                : 'Yalnızca seçilen pencere.',
+                          ),
+                          value: monitor,
+                          onChanged: busy
+                              ? null
+                              : (v) => setState(() => monitor = v),
+                        ),
                       const Text(
                         'Çözünürlük üst sınırdır. Gerçek kare hızı kodek ve ağa bağlıdır. İzleyici 30 saniye boyunca bağlı değilse paylaşım kapanır. Yön değişiminde yeniden izin verin.',
                       ),

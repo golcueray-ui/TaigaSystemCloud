@@ -47,6 +47,8 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/taiga_lan.dll"
     cmake.write_text(config, encoding="utf-8")
     native = windows / "runner/taiga_capture.cpp"
     shutil.copyfile(source / "native/windows/taiga_capture.cpp", native)
+    for header in ("taiga_codec.h", "taiga_video.h"):
+        shutil.copyfile(source / "native/windows" / header, native.parent / header)
     window = windows / "runner/flutter_window.cpp"
     host = window.read_text(encoding="utf-8")
     hook = "RegisterPlugins(flutter_controller_->engine());"
@@ -61,6 +63,24 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/taiga_lan.dll"
 target_sources(${BINARY_NAME} PRIVATE "taiga_capture.cpp")
 target_link_libraries(${BINARY_NAME} PRIVATE windowsapp d3d11 dxgi dwmapi gdiplus comctl32 ole32)
 set_source_files_properties(taiga_capture.cpp PROPERTIES COMPILE_OPTIONS "/utf-8;/EHsc")
+# Use a reviewed local shared SDK only. No downloads, PATH lookup or static linkage.
+if(DEFINED ENV{TAIGA_FFMPEG_ROOT})
+  file(TO_CMAKE_PATH "$ENV{TAIGA_FFMPEG_ROOT}" TAIGA_AV)
+  if(NOT IS_ABSOLUTE "${TAIGA_AV}")
+    message(FATAL_ERROR "TAIGA_FFMPEG_ROOT must be absolute")
+  endif()
+  target_include_directories(${BINARY_NAME} SYSTEM PRIVATE "${TAIGA_AV}/include")
+  target_compile_definitions(${BINARY_NAME} PRIVATE TAIGA_FFMPEG=1)
+  foreach(pair IN ITEMS avcodec-61 avutil-59 swscale-8)
+    string(REGEX REPLACE "-[0-9]+$" "" lib "${pair}")
+    if(NOT EXISTS "${TAIGA_AV}/lib/${lib}.lib" OR NOT EXISTS "${TAIGA_AV}/bin/${pair}.dll")
+      message(FATAL_ERROR "Incomplete shared SDK: ${pair}")
+    endif()
+    target_link_libraries(${BINARY_NAME} PRIVATE "${TAIGA_AV}/lib/${lib}.lib")
+    add_custom_command(TARGET ${BINARY_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND}
+      -E copy_if_different "${TAIGA_AV}/bin/${pair}.dll" "$<TARGET_FILE_DIR:${BINARY_NAME}>")
+  endforeach()
+endif()
 """)
     runner = windows / "runner/main.cpp"
     runner.write_text(runner.read_text(encoding="utf-8").replace(

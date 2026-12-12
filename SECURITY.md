@@ -83,3 +83,7 @@ Video kodlayıcı izleyici yokken kareleri JNI üzerinden kopyalamaz. İlk bağl
 ### Uygulamalar ve bildirimler
 
 Yerel WinGet sorgusu dışarıdan komut veya paket adı almaz. WinGet, sistemdeki kaynaklara ve App Installer kurulumuna güvenmeyi gerektirir. Uzaktaki eşin tek kullanımlık liste isteği yalnız yerelde incelenip seçilmiş en çok 20 ad ve sürümü alabilir. Kayıt defterinden kaldırma dizesi çalıştırılmaz. Destek rolüne erişim kapalıdır. Son 50 uygulama içi bildirim süreç belleğinde kalır. Gelen metnin türü hedefte İleti olarak atanır. İşlem özetlerine yol, bağlantı, parola veya kurtarma anahtarı eklenmez. Android ve Windows sistem bildirimleri toplanmaz.
+
+### Windows video önkoşulları
+
+Monitör paylaşımı tüm masaüstünü ve bildirimleri gösterebilir. Tek pencere varsayılandır. Paylaşan kişi seçimi yaptıktan sonra izleme oturumu açılır. Video girişi kendiliğinden etkinleştirmez. WGC erişim kaybı, boyut değişikliği, iptal, görüntüleme süresinin bitmesi ve izleyicisiz 30 saniye yakalamayı sonlandırır. Beklenen davranış cihazda sınanmalıdır. Kod çözme güvenilmeyen girdiyi işler. Güncel ve doğrulanmış FFmpeg paylaşımlı kütüphaneleri ve güncel sürücüler gereklidir. Üst sınırlar 2 MiB birim ve 2560×1440 ya da dikey karşılığıdır.
