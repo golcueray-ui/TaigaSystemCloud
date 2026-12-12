@@ -144,6 +144,30 @@ class UpdatePanel extends StatefulWidget {
 
 class _UpdatePanelState extends State<UpdatePanel>
     with Operations<UpdatePanel> {
+  String? source;
+  void readRelease() => run(() async {
+    final id = source;
+    if (id == null) return;
+    final info = await command('peerUpdate', {'peer': id});
+    if (!mounted ||
+        !await details(
+          context,
+          'İmza geçerli · ${info["version"]}',
+          SelectableText(
+            'Kaynak · $id\nBoyut · ${size(info["bytes"])}\n\n${info["changes"]}\n\nOnaylarsanız paket Gelen kutusu klasörüne alınır. İndirme sonrasında içerik doğrulanır. Kurulum yapılmaz.',
+          ),
+          accept: 'İndirme kuyruğuna ekle',
+        ) ||
+        !mounted)
+      return;
+    final result = await command('peerUpdate', {
+      'peer': id,
+      'review': info['review'],
+      'confirm': true,
+    });
+    message('Aktarımlar · #${result["job"]} kuyruğa alındı');
+  });
+
   void check() => run(() async {
     final args = <String, dynamic>{};
     for (final item in [
@@ -183,12 +207,41 @@ class _UpdatePanelState extends State<UpdatePanel>
           'Otomatik kontrol ve indirme kapalı. Eş sürümü için Cihazlarım menüsünden bağlantı teşhisini seçin.',
         ),
       ),
-      if (widget.data['updateKey'] == true)
+      if (widget.data['updateKey'] == true) ...[
         FilledButton(
           onPressed: busy ? null : check,
           child: const Text('Yerel paketin imzasını doğrula'),
-        )
-      else
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Eş cihazdan güncelleme',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const Text(
+          'Yalnızca seçtiğiniz cihazdaki izinli klasörün yayın bilgileri okunur. İndirmeye ayrıca onay verirsiniz.',
+        ),
+        choosePeer(
+          (widget.data['peers'] as List)
+              .where((p) => p['support'] != true)
+              .toList(),
+          source,
+          (v) {
+            if (!busy) setState(() => source = v);
+          },
+        ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.verified_outlined),
+          onPressed:
+              busy ||
+                  source == null ||
+                  !(widget.data['peers'] as List).any(
+                    (p) => p['id'] == source && p['support'] != true,
+                  )
+              ? null
+              : readRelease,
+          label: const Text('Yayın bilgilerini doğrula'),
+        ),
+      ] else
         const Text(
           'Bu geliştirme sürümünde yayın anahtarı yapılandırılmadı. Güncelleme kabul edilmez.',
         ),

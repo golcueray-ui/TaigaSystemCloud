@@ -119,3 +119,5 @@ Cihaz sağlığı için iki Linux uç arasında info izni öncesi ret, izinli so
 
 ### Belge ve oynatıcı
 `cargo test --offline --locked --features app --lib -- media_dispatch_scope media_addresses` ile sınır, işlem değiştirme, eski paylaşım, dosya değişimi ve iptal testleri geçti. Ayrı süreçte `cargo test --offline --locked --features app --lib -- seek_over_native_bridge --ignored` gerçek C ABI üzerinden iki Iroh ucu arasında 600017 baytlık sentetik dizide sondan başa, ileri, geri ve kısa son parça okumalarını doğruladı. 256 KiB üzeri istek ve erişim iptalinden sonraki okuma reddedildi. Test medya kod çözücüsü çalıştırmaz. Kotlin API 35 geçici tür kontrolü, library.dart sözdizimi ve runner dosya kopyalama denetimi geçti.
+
+`cargo test --offline --locked --features app --lib -- app::update app::jobs` altı test geçti. peer_release iki yerel Iroh ucu ve geçici anahtar kullanır. İzin öncesi, yanlış anahtar, onay sırasında değişen imzalı manifest ve farklı içerik reddedildi. İzinli sabit örnek Iroh Blobs ile kuyruğa alınıp teslim edildi. Kurulum dosyası üretilmedi.

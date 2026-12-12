@@ -169,3 +169,5 @@ Cihaz sağlığı · İzinli Iroh raporu, Android ısıl eşitleme koşulu, Wind
 Windows PDF sayfalama ve Android ±10 sn arama kaynakta. media_dispatch_scope ve iki Iroh uçlu media_addresses testleri geçti. PDF, görsel ve medya oynatımı cihaz doğrulaması bekliyor.
 
 Windows oynatıcı · WinRT MediaPlayer, D3D11, ses, duraklatma ve atlama dosya ekranına bağlandı. Gerçek C ABI ile Iroh aralık okuma ve iptal sınandı. Windows oynatma ve kodek uyumluluğu doğrulanmadı.
+
+Taiga Update · Elle eş denetimi, imza ve sürüm kontrolü, inceleme sonrası tekrar doğrulama ve özete bağlı Iroh kuyruğu. İki uçlu Linux testi geçti. Gerçek yayın anahtarı ve işletim sistemi kurulumu yok.

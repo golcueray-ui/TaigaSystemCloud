@@ -891,6 +891,7 @@ impl Node {
                 }
                 Ok(Value::Null)
             }
+            "peerUpdate" => self.peer_update(peer()?, &msg).await,
             "checkUpdate" => {
                 let _slot = self.backups.try_acquire().context("Motor meşgul")?;
                 tokio::task::spawn_blocking(move || update::check(&msg)).await?

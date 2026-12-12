@@ -56,3 +56,5 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 - Yerel ve uzak PDF dosyasında sayfa değiştir, yakınlaştır, yüklenirken kapat. Bozuk, büyük ve parola korumalı PDF ile hatayı kontrol et. Android MediaPlayer ile son 10 saniyeye ve başa git, aramayı desteklemeyen kaynakta düğmeleri kontrol et. İzni iptal et, aynı dosyayı yeniden paylaş. Eski görünüm yeni bayt okuyamamalı.
 
 - Windows Dosyalar görünümünde yerel ve izinli uzak MP4, WebM, MP3 ve FLAC deneyin. Kodek olmayan sistemde hatayı, boşlukla duraklatmayı, ok tuşlarıyla aramayı, Esc ile kapatmayı, pencere boyutu ve portre oranlarını, ağ kopmasını ve izin iptalinden sonra yeni okuma engelini sınayın. WARP ve donanımlı görüntüyü ayrı ölçün. Pencere kapanınca ses ve yeni ağ istekleri durmalı.
+
+- Taiga Update için yayıncı anahtarı bulunmayan istemcide tüm paket kabul yolları kapalı olmalı. İzole test anahtarı bulunan geliştirme ortamında [eş paylaşım biçimini](SECURITY.md) zararsız veriyle sınayın. Onay öncesinde yalnız metadata okunmalı. Onaydan sonra duraklatma, sürdürme, kaynak değişimi, yer yetersizliği ve imza reddini deneyin. Dosya açılmamalı.

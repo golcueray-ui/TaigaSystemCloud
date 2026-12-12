@@ -93,3 +93,6 @@ Tether [d3d11/decoder.rs](https://github.com/nchapman/tether/blob/25415d8cb631ff
 
 ### Windows yerel ve uzak medya
 `ui/native/windows/taiga_player.h` ile Windows.Media.Core.MediaSource, Windows.Media.Playback.MediaPlayer ve D3D11 kullanılır. Sistem çözücüsü Direct3D donanım aygıtı açılamazsa WARP çizimini dener. `taiga_document.h` salt okunur akışının kopyaları aynı aktarım kilidini paylaşır. FFmpeg masaüstü oturumunda kalır. Oynatıcıda ikinci aktarım motoru, harici adres veya yerel HTTP sunucusu yok. Fiziksel oynatım testi yapılmadı.
+
+### Eş cihazdan yayın alma
+`engine/src/app/update.rs`, `jobs.rs` ve `ui/lib/phase.dart` mevcut Iroh Ed25519, semver, BLAKE3 ve Iroh Blobs kuyruğunu paylaşır. Yeni bir güncelleme servisi kurulmadı. Gerçek iki yerel uçla geçici imzalı veri doğrulandı. Kurulum ve dağıtım yapılmadı.

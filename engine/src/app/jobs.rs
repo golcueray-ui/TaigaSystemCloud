@@ -129,6 +129,17 @@ impl Queue {
         name: &str,
         epoch: Option<&str>,
     ) -> Result<u64> {
+        self.add_pinned(peer, path, source, name, epoch, None)
+    }
+    pub(super) fn add_pinned(
+        &self,
+        peer: EndpointId,
+        path: &str,
+        source: &str,
+        name: &str,
+        epoch: Option<&str>,
+        pin: Option<(Hash, u64)>,
+    ) -> Result<u64> {
         files::filename(name)?;
         for p in path.split('/') {
             files::filename(p)?;
@@ -156,8 +167,8 @@ impl Queue {
                 source: source.into(),
                 name: name.into(),
                 status: Status::Waiting,
-                hash: None,
-                bytes: None,
+                hash: pin.map(|(hash, _)| hash.to_hex()),
+                bytes: pin.map(|(_, bytes)| bytes),
                 stamp: epoch.map(str::to_owned),
                 tree: false,
                 batch: None,
