@@ -315,6 +315,16 @@ impl Node {
                     },
                     result=self.fetch_job(peer,&job.path,Some(&job))=>result
                 };
+                let warning = if let Ok(ref result) = result
+                    && self.queue.active(id)
+                {
+                    field(result, "hash")
+                        .and_then(|hash| self.merge_download(&job, hash))
+                        .err()
+                        .map(|e| e.to_string())
+                } else {
+                    None
+                };
                 let online = self
                     .state
                     .lock()
@@ -327,7 +337,10 @@ impl Node {
                     .update(id, |j| {
                         if j.status == Status::Running {
                             match result {
-                                Ok(_) => j.status = Status::Done,
+                                Ok(_) => {
+                                    j.status = Status::Done;
+                                    j.error = warning;
+                                }
                                 Err(e) => {
                                     j.status = if online {
                                         Status::Failed

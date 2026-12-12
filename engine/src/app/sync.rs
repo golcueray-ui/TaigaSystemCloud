@@ -12,6 +12,12 @@ struct Rule {
     last: u64,
     alert: bool,
     baseline: BTreeMap<String, String>,
+    #[serde(default)]
+    merge: bool,
+    #[serde(default)]
+    rescan: bool,
+    #[serde(default)]
+    applied: BTreeMap<String, String>,
 }
 type Rules = BTreeMap<String, Rule>;
 #[derive(Default)]
@@ -99,7 +105,7 @@ impl Automation {
         let power = self.power.lock().unwrap();
         let mut result = json!({});
         for (id, r) in &*rules {
-            result[id] = json!({"enabled":r.enabled,"wifi":r.wifi,"charging":r.charging,"media":r.media,"last":r.last,"alert":r.alert,"count":r.baseline.len(),"allowed":power.permits(r)});
+            result[id] = json!({"enabled":r.enabled,"wifi":r.wifi,"charging":r.charging,"media":r.media,"merge":r.merge,"last":r.last,"alert":r.alert,"count":r.baseline.len(),"allowed":power.permits(r)});
         }
         result
     }
@@ -119,6 +125,29 @@ fn suspicious(old: &BTreeMap<String, String>, new: &BTreeMap<String, String>) ->
     changed >= 25 && changed * 4 >= old.len()
 }
 impl Node {
+    pub(super) fn merge_download(&self, j: &jobs::Job, hash: &str) -> Result<()> {
+        if j.source != "mirrorGet" {
+            return Ok(());
+        }
+        let previous = {
+            let rules = self.automation.rules.lock().unwrap();
+            let Some(rule) = rules
+                .get(&j.peer)
+                .filter(|r| r.enabled && r.merge && !r.alert)
+            else {
+                return Ok(());
+            };
+            rule.applied.get(&j.path).cloned()
+        };
+        self.lease(j.peer.parse()?)?;
+        self.apply_version(j, hash, &j.path, previous.as_deref())?;
+        self.automation.edit(|rules| {
+            if let Some(rule) = rules.get_mut(&j.peer) {
+                rule.applied.insert(j.path.clone(), hash.to_string());
+            }
+            Ok(())
+        })
+    }
     pub(super) fn rule(&self, id: EndpointId, v: &Value) -> Result<Value> {
         self.lease(id)?;
         self.automation.edit(|rules| {
@@ -136,6 +165,12 @@ impl Node {
                 r.wifi = v["wifi"] == true;
                 r.charging = v["charging"] == true;
                 r.media = v["media"] == true;
+                let merge = v["merge"] == true;
+                if merge && !r.merge {
+                    ensure!(v["confirmMerge"] == true, "Çalışma alanı için onay gerekli");
+                    r.rescan = true;
+                }
+                r.merge = merge;
             }
             Ok(())
         })?;
@@ -219,6 +254,7 @@ impl Node {
                 !lease.is_cancelled()
                     && r.enabled
                     && r.media == rule.media
+                    && r.merge == rule.merge
                     && self.automation.power.lock().unwrap().permits(r),
                 "Kural değişti"
             );
@@ -226,8 +262,23 @@ impl Node {
                 r.enabled = false;
                 r.alert = true;
             } else {
-                if r.baseline != files {
-                    added = self.queue.mirror(id, files.clone())?;
+                if r.baseline != files || r.rescan {
+                    let changes = files
+                        .iter()
+                        .filter(|(p, s)| r.rescan || r.baseline.get(*p) != Some(*s))
+                        .map(|(p, s)| {
+                            (
+                                p.clone(),
+                                if r.merge {
+                                    format!("apply:{s}")
+                                } else {
+                                    s.clone()
+                                },
+                            )
+                        })
+                        .collect();
+                    added = self.queue.mirror(id, changes)?;
+                    r.rescan = false;
                 }
                 r.baseline = files;
                 r.last = jobs::now();
@@ -319,4 +370,63 @@ mod tests {
         }
         Ok(())
     }
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn conflict_keeps_both() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let a = super::tests::device(tmp.path().join("a")).await?;
+    let b = super::tests::device(tmp.path().join("b")).await?;
+    for (x, y) in [(&a, &b), (&b, &a)] {
+        x.remember(y.id)?;
+        x.hint(y.id, y.address());
+        x.command(
+            json!({"op":"permission","kind":"mirror","peer":y.id.to_string(),"enabled":true}),
+        )
+        .await?;
+        assert!(x.rule(y.id, &json!({"enabled":true,"merge":true})).is_err());
+        x.rule(
+            y.id,
+            &json!({"enabled":true,"merge":true,"confirmMerge":true}),
+        )?;
+    }
+    async fn pull(x: &Node, y: &Node) -> Result<()> {
+        x.scan(y.id).await?;
+        timeout(Duration::from_secs(8), async {
+            while x
+                .queue
+                .snapshot()
+                .iter()
+                .any(|j| j.status != jobs::Status::Done)
+            {
+                sleep(Duration::from_millis(30)).await;
+            }
+        })
+        .await?;
+        Ok(())
+    }
+    let left = a.area("workspace")?;
+    let right = b.area("workspace")?;
+    left.write("file", "bir")?;
+    pull(&b, &a).await?;
+    assert_eq!(right.read_to_string("file")?, "bir");
+    pull(&a, &b).await?;
+    right.write("file", "ikinci")?;
+    pull(&a, &b).await?;
+    assert_eq!(left.read_to_string("file")?, "ikinci");
+    left.write("file", "sol")?;
+    right.write("file", "sağ")?;
+    pull(&a, &b).await?;
+    assert_eq!(left.read_to_string("file")?, "sol");
+    let j = a.queue.snapshot().pop().unwrap();
+    assert!(j.error.unwrap().contains("Çakışma"));
+    a.command(json!({"op":"saveVersion","id":j.id,"dest":"other"}))
+        .await?;
+    assert_eq!(left.read_to_string("other")?, "sağ");
+    for n in [a, b] {
+        n.endpoint().close().await;
+        n.store.shutdown().await?;
+    }
+    Ok(())
 }

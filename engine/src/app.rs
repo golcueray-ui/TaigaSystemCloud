@@ -676,6 +676,22 @@ impl Node {
                 let (_, v) = self.trusted(peer()?, msg, WAIT).await?;
                 Ok(v)
             }
+            "saveVersion" => {
+                let job_id = msg["id"].as_u64().context("Sürüm gerekli")?;
+                let j = self
+                    .queue
+                    .snapshot()
+                    .into_iter()
+                    .find(|j| j.id == job_id && j.status == jobs::Status::Done)
+                    .context("Tamamlanmış sürüm yok")?;
+                self.apply_version(
+                    &j,
+                    j.hash.as_deref().context("Özet yok")?,
+                    field(&msg, "dest")?,
+                    None,
+                )?;
+                Ok(Value::Null)
+            }
             "jobs" => Ok(json!(self.queue.snapshot())),
             "enqueue" => {
                 let id = peer()?;

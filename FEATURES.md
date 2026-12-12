@@ -52,3 +52,5 @@ Ekran girişi · İki uçta tek kullanımlık bilet ve izin sınırları test ed
 Windows ekran kaynağı ve sınırlı giriş · Geliştiriliyor. Standart Edit metni ve tek pencere, ekran içi durdurma düğmesi. C++ ve gerçek cihazlar doğrulanmadı.
 
 Cloud · Yerel ve üçüncü cihazdan izinli sürüm çoğaltma Linux döngü ağında test edildi. Aynı boyutta bozuk içerik reddedilir. Üç fiziksel cihaz ve otomatik çoğaltma bekliyor.
+
+Senkronizasyon · İki tarafta izin verilirse karşılıklı uygulama Linux testinden geçti. Silme yayılmaz. Aynı dosyada çakışmada yerel içerik ve gelen sürüm korunur.

@@ -170,6 +170,88 @@ pub(super) fn preview(root: &Dir, path: &str) -> Result<Value> {
 }
 
 impl Node {
+    // Keep an independently verified version even if merging is refused.
+    // Only the exact previously applied hash may be moved out of the way.
+    pub(super) fn apply_version(
+        &self,
+        j: &jobs::Job,
+        hash: &str,
+        target: &str,
+        previous: Option<&str>,
+    ) -> Result<()> {
+        let _guard = self.edits.lock().unwrap();
+        ensure!(j.source == "mirrorGet", "Sürüm gerekli");
+        j.peer.parse::<EndpointId>()?;
+        let versions = self.area("mirrors")?;
+        let relative = format!("{}/{}", j.peer, j.id);
+        let src = versions.open_dir(files::relative(&versions, &relative)?)?;
+        ensure!(
+            digest(&src, &j.name)?.to_hex().as_str() == hash,
+            "Kayıtlı sürüm bozuk"
+        );
+        let mut dst = self.area("workspace")?;
+        let mut parts = target.split('/').peekable();
+        let name = loop {
+            let part = parts.next().context("Geçersiz dosya")?;
+            files::filename(part)?;
+            if parts.peek().is_none() {
+                break part;
+            }
+            if let Err(e) = dst.create_dir(part)
+                && e.kind() != std::io::ErrorKind::AlreadyExists
+            {
+                return Err(e.into());
+            }
+            dst = dst.open_dir(files::relative(&dst, part)?)?;
+        };
+        let replacing = match dst.symlink_metadata(name) {
+            Ok(meta) => {
+                ensure!(meta.is_file(), "Hedef bir klasör");
+                let current = digest(&dst, name)?;
+                if current.to_hex().as_str() == hash {
+                    return Ok(());
+                }
+                ensure!(
+                    Some(current.to_hex().as_str()) == previous,
+                    "Çakışma. Yerel dosya korundu, uzak sürümü farklı adla kaydedin."
+                );
+                true
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+            Err(e) => return Err(e.into()),
+        };
+        let stage = self.area("merge-stage")?;
+        use chacha20poly1305::aead::{OsRng, rand_core::RngCore};
+        let mut unique = [0; 16];
+        OsRng
+            .try_fill_bytes(&mut unique)
+            .map_err(|_| anyhow::anyhow!("Geçici ad üretilemedi"))?;
+        let temp = data_encoding::HEXLOWER.encode(&unique);
+        copy_contents(&src, &j.name, &stage, &temp, 0)?;
+        let trash = self.area("trash")?;
+        let old = format!("{}-{}-{}", jobs::now(), j.id, name);
+        let publish_result = (|| -> Result<()> {
+            ensure!(
+                digest(&stage, &temp)?.to_hex().as_str() == hash,
+                "Sürüm değişti"
+            );
+            if replacing {
+                publish(&dst, name, &trash, &old)?;
+            }
+            if let Err(e) = publish(&stage, &temp, &dst, name) {
+                if replacing {
+                    publish(&trash, &old, &dst, name).context("Önceki sürüm çöp kutusunda")?;
+                }
+                return Err(e);
+            }
+            Ok(())
+        })();
+        if publish_result.is_err() {
+            let _ = stage.remove_file(temp);
+        }
+        publish_result
+    }
+
     pub(super) async fn walk(
         &self,
         id: Option<EndpointId>,

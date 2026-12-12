@@ -34,6 +34,18 @@ class _RulesState extends State<Rules> with Operations<Rules> {
   void change(String id, String field, bool value) => run(() async {
     final Map old = rules[id] ?? {};
     final confirm = old['alert'] == true;
+    final merge = field == 'merge' && value;
+    if (merge &&
+        !await details(
+          context,
+          'Çalışma alanına uygula?',
+          Text(
+            'Bu cihazın çalışma alanına yeni dosyalar eklenir. Önceden eşitlenmiş ve değişmemiş yerel kopyalar güncellenir. Bu dosyalar çalışma alanına erişebilen diğer eşlere de görünür.\n$id',
+          ),
+          accept: 'İzin ver',
+        ))
+      return;
+    if (!mounted) return;
     if (confirm &&
         !await details(
           context,
@@ -50,6 +62,8 @@ class _RulesState extends State<Rules> with Operations<Rules> {
       'wifi': old['wifi'] ?? Platform.isAndroid,
       'charging': old['charging'] == true,
       'media': old['media'] == true,
+      'merge': old['merge'] == true,
+      'confirmMerge': merge,
       field: value,
       'confirm': confirm,
     });
@@ -102,6 +116,15 @@ class _RulesState extends State<Rules> with Operations<Rules> {
             ),
           ],
           if (active && !widget.auto)
+            SwitchListTile(
+              title: const Text('Çalışma alanına uygula'),
+              subtitle: const Text(
+                'İki yön için iki cihazda da açın. Çakışan sürümler Aktarımlar bölümündedir.',
+              ),
+              value: r['merge'] == true,
+              onChanged: (v) => change(id, 'merge', v),
+            ),
+          if (active && !widget.auto)
             TextButton.icon(
               onPressed: () => scan(id),
               icon: const Icon(Icons.sync),
@@ -123,7 +146,7 @@ class _RulesState extends State<Rules> with Operations<Rules> {
       Text(
         widget.auto
             ? 'Çevrimiçi çalışma alanları dakikada bir taranır. Kurallar yeni aktarımlara uygulanır. Android’de pil %20 altındayken ve şarj yokken eşitleme bekler.'
-            : 'Uzak çalışma alanını bu cihaza tek yönlü alın. Kaynakta Cihazlarım menüsünden eşitlemeye izin verin. Silmeler yayılmaz. Sürümler Dosyalar → Eşitlenen sürümler alanında saklanır. Ayrı yedek alın.',
+            : 'Varsayılan olarak yalnızca uzak sürümler alınır. Kaynakta Cihazlarım menüsünden eşitlemeye izin verin. Silmeler yayılmaz. Sürümler Dosyalar → Eşitlenen sürümler alanında saklanır. Ayrı yedek alın.',
       ),
       status,
       if (widget.peers.isEmpty) const Text('Önce bir cihaz eşleştirin.'),

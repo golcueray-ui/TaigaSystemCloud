@@ -59,3 +59,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.14 Windows.Graphics.Capture, Flutter kanalı, Rust C ABI ve odağa bağlı işaretçi/metin kaynakları hazır. Rust veri düzeni testi ve örnek runner dönüşümü geçti. Windows SDK derlemesi ve fiziksel test yok.
 
 0.4.15 Cloud yerel yükleme, eski sürümü Gelenlere alma, izinli cihazlar arası doğrudan çoğaltma. Üç düğüm ve sürüm testleri geçti. Farklı ağlarda aktarım bekliyor.
+
+0.4.16 İki uçta çalışma alanına uygula seçeneği ile karşılıklı eşitleme ve çakışmada farklı adla kurtarma eklendi. İki Linux testi geçti. Çökme aralığı SECURITY.md içinde.

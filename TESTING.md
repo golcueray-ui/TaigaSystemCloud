@@ -46,3 +46,5 @@ viewer_scope kontrolünde gerçek iki Iroh düğümü ve test kare baytları kul
 windows_input_layout Linux Rust testinde C giriş yapısı boyutu, Türkçe UTF-16, sonlandırıcı ve kontrol karakteri reddi geçti. C++ tarafı ve Flutter platform kanalı derlenmedi. Örnek şablonda Python dönüşümü, Dart biçim ayrıştırması ve Rust Clippy geçti.
 
 three_device_copy ve versions_and_dedup geçti. Üç gerçek yerel Iroh düğümünde önce yetki reddi, sonra doğrudan kopya, başlatan cihazda boş katalog, yerel sürümün dışarı alınması, hedef çakışması ve aynı boyutta bozulmuş nesnenin reddi sınandı.
+
+conflict_keeps_both ve pull_versions geçti. Karşılıklı uygulamada ilk aktarım, ters yönde güncelleme, iki tarafta ayrışan içerik ve uzak sürümü başka adla kurtarma sınandı. Büyük ağaç ve taşıma sırasında kapanma bekliyor.

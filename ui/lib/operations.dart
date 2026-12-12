@@ -164,7 +164,29 @@ class _TransfersState extends State<Transfers> with Operations<Transfers> {
               subtitle: Text(
                 "${short(j['peer'])} · ${labels[j['status']]} · ${stamp(j['updated'])}\n${j['error'] ?? j['path']}",
               ),
-              trailing: ['done', 'cancelled'].contains(j['status'])
+              trailing: j['source'] == 'mirrorGet' && j['status'] == 'done'
+                  ? IconButton(
+                      tooltip: 'Sürümü farklı adla kaydet',
+                      icon: Icon(
+                        j['error'] == null
+                            ? Icons.save_alt
+                            : Icons.warning_amber,
+                      ),
+                      onPressed: () => run(() async {
+                        final dest = await ask(
+                          context,
+                          'Çalışma alanındaki yeni yol',
+                          j['path'],
+                        );
+                        if (dest == null) return;
+                        await command('saveVersion', {
+                          'id': j['id'],
+                          'dest': dest,
+                        });
+                        message('Sürüm çalışma alanına kaydedildi');
+                      }),
+                    )
+                  : ['done', 'cancelled'].contains(j['status'])
                   ? null
                   : PopupMenuButton<String>(
                       onSelected: (op) => run(() async {
