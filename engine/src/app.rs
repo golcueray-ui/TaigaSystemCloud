@@ -1,3 +1,4 @@
+mod cache;
 mod cloud;
 mod jobs;
 mod library;
@@ -98,7 +99,7 @@ pub struct Node {
     schedule: Mutex<recovery::Schedule>,
     cloud_write: Semaphore,
     replication: Semaphore,
-    queue: jobs::Queue,
+    queue: Arc<jobs::Queue>,
     automation: sync::Automation,
     screen: screen::Screen,
 }
@@ -143,7 +144,13 @@ impl Node {
         let link = network::Link::open(session.key().clone(), ip, relay.clone()).await?;
         let home = home.canonicalize()?;
         let access = session.peers().map(|id| (id, Access::default())).collect();
-        let store = FsStore::load(home.join("cache")).await?;
+        let queue = Arc::new(jobs::Queue::open(&home)?);
+        let store = cache::open(
+            home.join("cache"),
+            queue.clone(),
+            Duration::from_secs(12 * 3600),
+        )
+        .await?;
         let node = Arc::new(Self {
             id: session.id(),
             link: std::sync::RwLock::new(link),
@@ -158,7 +165,7 @@ impl Node {
             schedule: Mutex::default(),
             cloud_write: Semaphore::new(1),
             replication: Semaphore::new(1),
-            queue: jobs::Queue::open(&home)?,
+            queue,
             automation: sync::Automation::open(&home)?,
             screen: Default::default(),
             state: Mutex::new(State {
@@ -531,6 +538,7 @@ impl Node {
                     );
                     self.queue.pin(job.id, hash, bytes)?;
                 }
+                let _protect = self.store.tags().temp_tag(hash).await?;
                 let start = Instant::now();
                 let base = self.store.remote().local(hash).await?.local_bytes();
                 let result = files::receive(&self.store, conn.clone(), hash, bytes, |done| {

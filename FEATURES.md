@@ -58,3 +58,5 @@ Senkronizasyon · İki tarafta izin verilirse karşılıklı uygulama Linux test
 Ağ · Son seçilmiş doğrudan/relay yolu ve QUIC RTT ölçülüyor. Yerel sinyal testi geçti. Gerçek relay, CGNAT ve Wi-Fi/mobil geçiş sınanmadı.
 
 Kurtarma · Temiz Linux profilinde ayrı anahtar kopyasıyla tek dosya geri getirildi. Başka dosya yazılmadı. Disk ön kontrolü ve Windows kayıtlı program listesi kaynakta. Otomatik kurulum yok.
+
+Önbellek · Iroh GC, sıradaki ve duraklatılmış hash koruması, kesintiden sonra depo açma otomatik test edildi. Gerçek süreç ölümü ve güç kesintisi bekliyor.

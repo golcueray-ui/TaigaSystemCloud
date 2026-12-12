@@ -65,3 +65,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.17 Iroh yol ve RTT ölçümü, dört eşle sınırlı paralel ping ve Android ağ değişimi sinyali eklendi. observe_path yerel testi geçti.
 
 0.4.18 Restic ağaç seçimi, yedek öncesi disk uyarısı, temiz profilden seçili dosya kurtarma testi. Windows yerel program listesi JSON dışa aktarımı ve Flutter kaynakları platform bekliyor.
+
+0.4.19 Iroh Blobs önbellek temizliği ve kesintide kayıt eklendi. 8 MiB aktarımda kuyruk ve depo yeniden açılıp parça korunarak bitirildi. Hedefli iki test ve Clippy geçti.

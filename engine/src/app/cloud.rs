@@ -76,6 +76,7 @@ impl Node {
         let object = dir.join(hash.to_hex());
         if !object.try_exists()? {
             ensure!(fs2::available_space(&dir)? >= bytes, "Cloud alanı yetersiz");
+            let _protect = self.store.tags().temp_tag(hash).await?;
             files::receive(&self.store, conn, hash, bytes, |_| {}).await?;
             self.can_store(id)?;
             files::publish(&self.store, hash, bytes, &object).await?;

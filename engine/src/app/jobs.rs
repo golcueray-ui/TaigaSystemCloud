@@ -309,6 +309,7 @@ impl Node {
                 };
                 let result = tokio::select! {biased;
                     _=stop=>{
+                        let _=self.store.sync_db().await;
                         self.state.lock().unwrap().transfer=Value::Null;
                         let _=self.queue.update(id,|j|{if j.status==Status::Running{j.status=Status::Waiting;}Ok(())});
                         continue

@@ -150,17 +150,22 @@ pub async fn receive(
     let have = store.remote().local(hash).await?.local_bytes().min(bytes);
     progress(have);
     let mut stream = std::pin::pin!(store.remote().fetch(conn, hash).stream());
-    while let Some(item) = timeout(Duration::from_secs(60), stream.next()).await? {
-        match item {
-            GetProgressItem::Progress(n) => progress(have.saturating_add(n).min(bytes)),
-            GetProgressItem::Done(_) => {
-                store.sync_db().await?;
-                return Ok(());
+    let result = async {
+        while let Some(item) = timeout(Duration::from_secs(60), stream.next()).await? {
+            match item {
+                GetProgressItem::Progress(n) => progress(have.saturating_add(n).min(bytes)),
+                GetProgressItem::Done(_) => {
+                    return Ok(());
+                }
+                GetProgressItem::Error(err) => return Err(err.into()),
             }
-            GetProgressItem::Error(err) => return Err(err.into()),
         }
+        bail!("Eksik aktarım")
     }
-    bail!("Eksik aktarım")
+    .await;
+    // Commit verified ranges on a connection error or timeout as well.
+    store.sync_db().await?;
+    result
 }
 
 pub async fn publish(store: &FsStore, hash: Hash, size: u64, dest: &Path) -> Result<()> {

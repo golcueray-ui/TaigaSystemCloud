@@ -52,3 +52,5 @@ conflict_keeps_both ve pull_versions geçti. Karşılıklı uygulamada ilk aktar
 observe_path gerçek iki yerel Iroh uç noktasında ağ değişimi sinyalinin öncesinde ve sonrasında seçili doğrudan yolu ve QUIC gidiş-dönüş süresini gördü. Bu sinyal fiziksel ağ değişimi, STUN veya relay kanıtı sağlamaz.
 
 Restic 0.20.0 ile restore_real_file genişletildi ve geçti. Kaynak dalı yeniden adlandırıldı. Eski uygulama verisi bulunmayan farklı bir dizinden, ayrı bir konuma kopyalanmış kurtarma anahtarı ve depo ile sürümler listelendi. ls ile iki öğe görüldü, geniş joker reddedildi, ilk sürümden yalnız seçilen dosya geri geldi. Bu test Windows formatı veya fiziksel disk arızası simülasyonu değildir. Windows program listesi çalıştırılmadı.
+
+cache_retains_resumable_jobs ve reopen_partial_blob geçti. Boşaltma işleminde sabitlenmiş duraklatılmış iş ve yayımlanan dosya kaldı, kullanılmayan geçici nesne silindi. İki yerel Iroh uç noktası arasında 8 MiB akış kesildi, kuyruk ve FsStore kapatılıp açıldı, eksik olmayan önbellek parçası saptandı, devam edildi ve çıktı bayt bayt karşılaştırıldı. İşletim sistemi süreç öldürmesi veya ani güç kesintisi sınanmadı.
