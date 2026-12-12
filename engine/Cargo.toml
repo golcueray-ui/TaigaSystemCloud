@@ -26,7 +26,7 @@ iroh = { version = "=1.7.0", default-features = false, features = ["tls-ring"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 anyhow = "1"
 argon2 = { version = "0.5", features = ["zeroize"] }
-chacha20poly1305 = "0.10"
+chacha20poly1305 = {version="=0.10.1",features=["stream"]}
 tempfile = "3"
 rpassword = "7"
 zeroize = "1"

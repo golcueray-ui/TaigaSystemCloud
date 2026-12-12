@@ -5,6 +5,7 @@ mod jobs;
 mod library;
 mod media;
 mod network;
+mod personal;
 mod places;
 mod recovery;
 mod screen;
@@ -684,6 +685,7 @@ impl Node {
                 self.network_changed.notify_one();
                 Ok(Value::Null)
             }
+            "vault" => self.personal(msg).await,
             "wakeLan" => self.wake_lan(&msg),
             "rule" => self.rule(peer()?, &msg),
             "rules" => Ok(self.automation.report()),

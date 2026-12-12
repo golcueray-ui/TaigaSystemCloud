@@ -19,7 +19,7 @@ use zeroize::Zeroizing;
 const VERSION: &[u8; 4] = b"TSC1";
 const MAX_BYTES: u64 = 1024 * 1024;
 
-fn cipher(pass: &str, salt: &[u8]) -> Result<XChaCha20Poly1305> {
+pub(crate) fn cipher(pass: &str, salt: &[u8]) -> Result<XChaCha20Poly1305> {
     let mut key = Zeroizing::new([0u8; 32]);
     let params = Params::new(65536, 3, 1, Some(32)).expect("fixed Argon2id parameters");
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)

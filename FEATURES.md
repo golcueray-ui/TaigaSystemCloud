@@ -48,3 +48,5 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 0.6 · Yerel yönetici kurulumu, parola, dönen kurtarma kodu, şifreli TSC2 eş rolleri. admin_isolation ve persistent_trust_and_lock geçti. Flutter giriş ve rol menüsü kaynakta. Platform geçişi ve bağımsız kullanıcı hesapları bekliyor.
 
 0.6 · Gizli boş uç kapanma ve açılma, ağ modülü, çift yönlü aktarım, eşitleme ve gerçek Restic kurtarma geçti. Sürekli eş pingi ve yedek zamanlayıcısı kaldırıldı. İşletim sistemi süreç sonu bekleniyor.
+
+0.6 · Taiga Vault tek dosya RustCrypto STREAM, şifreli ad ve parola başına işlem. vault_stream yanlış parola, kesinti, geri açma ve çakışmada geçti. Windows UI doğrulanmadı, Android güvenli giriş çıkış bekliyor.

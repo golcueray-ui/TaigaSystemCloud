@@ -1,6 +1,6 @@
 part of 'main.dart';
 
-const tabs = [
+final tabs = [
   ('Ana sayfa', Icons.dashboard_rounded),
   ('Cihazlarım', Icons.devices),
   ('Dosyalar', Icons.folder_open),
@@ -14,11 +14,18 @@ const tabs = [
   ('Senkronizasyon', Icons.sync),
   ('Otomasyon', Icons.schedule),
   ('Uzaktan erişim', Icons.screen_share_outlined),
+  ('Taiga Vault', Icons.lock_outline),
 ];
 Widget tools(int i, Map state, String? peer, VoidCallback theme) {
   final List peers = state['peers'];
   final List notes = state['notes'];
   final transfer = state['transfer'];
+  if (i == 13)
+    return Platform.isWindows
+        ? const PersonalVault()
+        : const Center(
+            child: Text('Android güvenli dosya aktarımı henüz kullanılamıyor.'),
+          );
   if (i == 12) return ScreenRoom(peers, state["viewer"]);
   if (i == 10 || i == 11) return Rules(peers, i == 11);
   if (i == 2) return Explorer(peers, peer);
