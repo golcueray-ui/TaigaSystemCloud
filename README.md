@@ -1,8 +1,8 @@
 # TaigaSystemCloud
 
-## 0.3.0-dev
+## 0.4.0-dev · geliştirme sürümü
 
-Yeni [Rust motoru](engine/src/app.rs) imzalı tek kullanımlık eşleştirme, izinli klasör listeleme ve kesintiye dayanıklı dosya indirme içerir. İki uç da paylaşabilir. [Flutter kaynakları](ui/lib/main.dart) henüz platformlarla derlenmedi. Bu sürüm için indirilebilir paket yok. [Kapsam](FEATURES.md) ve [testler](TESTING.md).
+[Rust motoru](engine/src/app.rs) Iroh eşleştirmesi, izinli dosya yönetimi, kalıcı aktarım, sürümlü Cloud ve eşitleme sunar. Restic ile temiz profilden kurtarma Linux üzerinde denendi. Ekran ve giriş bağdaştırıcıları cihaz doğrulaması bekliyor. [Flutter kaynakları](ui/lib/main.dart) henüz platformlarla derlenmedi. Bu sürüm için indirilebilir paket yok. [Kapsam](FEATURES.md) ve [testler](TESTING.md).
 
 **Developed by TaigaLabs** · Personal Device Ecosystem
 

@@ -60,3 +60,5 @@ ring_requires_consent gerçek Iroh çiftinde izin yokken ret, izinli talepte yer
 navigation_privacy geçti. Bilinmeyen eş ve geçersiz yol reddedildi, geçmiş varsayılan olarak kapalı kaldı, tekrarlanan konum tekilleştirildi ve güven iptali sonrası eşe ait favori yüklenmedi.
 
 archive_scope testinde UTF-8 dosya adları, boş alt klasör, ZIP oluşturma/açma, hedef çakışması ve gerçek üst dizin kaçış girdili arşivin reddi geçti. Büyük arşiv, cihaz yetersiz alanı ve Windows özel yol testleri bekliyor.
+
+Son ZIP entegrasyonu sonrasında önceki app::tests::paired_transfer tekrar geçti. Cargo fmt --check ve Linux app kitaplığı/testleri için Clippy -D warnings temiz. Bu oturumun hedefli testleri tam uygulama, Flutter, platform, tam test paketi veya paketleme çalışması değildir.

@@ -1,34 +1,15 @@
 # Devam noktası · 0.4.0-dev · 2026-12-12
-## 0.4 kaynak geliştirmesi
+## Güncel durum · feature/bootstrap
 
-Son aşamalar aşağıda. 0.3 notları tarihsel. Kullanıcı evine dönene kadar tam uygulama ve paket derlemesi, çapraz derleme, Actions ve release yok.
+Son çalışma 6c662ad üzerindeki dört kaydedilmemiş ağ değişikliğinden başladı. Ağ durdurma 288b89c ile kaydedildi. Sonraki kod ve kanıtlar aşağıda. 0.4.1–0.4.22 ifadeleri tek geliştirme sürümünün çalışma adımlarıdır. Yayın yapılmadı. main korunuyor. Kullanıcı yeniden izin verene kadar tam derleme, paket, çapraz derleme, Actions, release ve ücretli işlem yok. Rust + Flutter kalıcı mimari. Java/Swing tarihsel.
 
-## 0.3 başlangıç noktası
+- Önce [gerçek durumları](FEATURES.md), [test günlüğünü](TESTING.md) ve ilgili [güvenlik sınırlarını](SECURITY.md) oku. Çalışan modülü baştan yazma. Yeni oturumda Git durumunu kontrol et.
+- Son hedefli kontrollerden biri, mevcut imzalı eşleştirme ve çift yönlü aktarım testiydi. Son kaynakta geçti. Yerel Iroh düğümleriyle güven, kesintiden devam, üç cihazlı kopya ve çakışma koruması sınandı. Temiz bir Linux uygulama dizininden yalnız seçilen eski dosya Restic ile kurtarıldı.
+- Kaynak geliştirmede sıradaki iş, Android belge ağacına kalıcı SAF erişimi ve önizleme/medya akışı. İzin değişimi, cihaz iptali ve eski paylaşım köküne ait bekleyen işlerin davranışını ayrıca test et. Arka plan ömrü ve güç kesintisinde iki aşamalı sürüm değiştirmeyi güçlendir.
+- Derleme izni geldiğinde [BUILD.md](BUILD.md) başındaki izole Flutter taşıyıcı akışını doğrula. Flutter pub kilidi, analiz ve widget testleri, Windows SDK/C++ kayıt noktası, DLL, Android JNI, gerçek Keystore/DPAPI yeniden açma, iki fiziksel cihazda QR ve giriş reddi/durdurma ilk sırada. Windows uygulamasında Restic çalıştırılabilir dosyası henüz paketli değil.
+- Özel relay ve REST sunucusu yok. Gerçek CGNAT/ağ değişimi ve append-only testini kendi izinli ortamında yap. Veri kaybına karşı fiziksel olarak ayrı yedek ve çevrimdışı anahtarla geri dönüş denemesi yapılmadan format önerme.
 
-GitHub dalı feature/bootstrap. main korunuyor. Rust + Flutter. Java ve Swing referansına özellik ekleme. Kullanıcı evine dönene ve talimatı değiştirene kadar yalnız kaynak geliştirme ve küçük kontroller. APK, EXE, MSI, JAR, kurulum paketi, çapraz derleme, tam build, Actions ve release yok. Ücretli servis kullanma. Önceki araştırmaları veya tam bağımlılık taramalarını tekrarlama.
-
-- engine/src/session.rs mevcut TSC1 kasasını ortaklaştırdı. Eski CLI korunuyor. Yeni bağlantı yüzeyi Cargo app özelliğiyle açılıyor. İmzalı davet, ikinci cihaz onayı, imzalı yerel keşif, eş yönetimi, salt okunur yetki, Iroh Blobs ve BLAKE3 mevcut. Rust kütüphane testleri 8/8. Gerçek QUIC loopback, iki yönlü dosya ve 8 MiB kesinti testi geçti. TESTING.md sınırlarına bak.
-- ui/ Flutter kaynakları, Kotlin Keystore → JNI, Windows kullanıcı DPAPI ve Dart FFI kaynakları eklendi. Flutter SDK yok. Dart yalnız sözdizimi kontrolünden geçti. Platform bağdaştırıcıları derlenmedi. Paket ve fiziksel cihaz testi yapılmadı.
-- Sonraki dar görev, kullanıcı hâlâ uzaktaysa, oturum durdurma ve ağ değişiminde yeniden bağlanmayı sağlamlaştırmak. Android arka planında duyuruyu kes, IP değişiminde endpoint'i yeniden bağla, aktarım sırasında iptal ve süreç yeniden başlatma testlerini ekle. Ardından güvenli önbellek temizliği ve gelen dosyalar için Android SAF dışa aktarması.
-- Derleme izni geldiğinde Flutter platform dosyalarını mevcut Kotlin/manifest ve Dart kaynaklarını koruyarak tamamla. Native kütüphane yükleme, Keystore ve DPAPI yeniden başlatma, anahtar kaybı, kamera, Windows güvenlik duvarı, S23 ile iki cihaz testi ve çok büyük dosya doğrulaması bekliyor.
-
-## Önceki çalışma · 0.2
-
-GitHub feature/bootstrap dalında devam et. main birleştirilmedi. engine/ Rust 1.94.0 + Iroh 1.7.0. CLI'da şifreli kalıcı kimlik, elle doğrulanan iki açık anahtarla eşleştirme, liste, iptal, doğrudan QUIC ve iki yönlü ping çalıştı. BUILD.md komutları ve TESTING.md sonuçlarına bak. Motor Windows x64 ve Android ARM64 için çapraz derlendi. Sadece Linux'ta çalıştırıldı. Aynı makinenin iki özel adresi fiziksel cihaz testinin yerini tutmaz. chrono bakım uyarısı izlenecek.
-
-Java/Swing ve Android 0.1 referanslarını koru. Yeni ekranları Flutter'da hedefle. Rust tek bağlantı motoru, Kotlin işletim sistemi adaptörü. Karar ve kanıtlar DECISIONS.md sonunda. Flutter SDK indirme alanı bu ortamda 403 verdi. Flutter derlemesi ve Actions çalıştırılmadı. Ücretli iş başlatma.
-
-**0.2 sonundaki hedef (tarihsel):** CLI'daki eş politikası ve kasa işlemlerini test edilebilir ortak Rust oturum yöneticisine çıkar. Anahtar sağlayıcı sınırı ve Android Keystore sarmalama adaptörüyle başla. Yeni kimlik oluşturma, yeniden başlatma ve anahtar kaybını doğrula. Ardından Windows DPAPI ve Flutter kimlik/eşleştirme ekranını aynı motora bağla. Ham anahtarı Dart'a verme. QR, keşif, dosya aktarımı, masaüstü kontrolü ve yedek henüz yok.
-
-## Önceki çalışma · 0.1
-
-TaigaSystemCloud / TaigaLabs. İlk kaynaklar GitHub feature/bootstrap dalına gönderildi. Başlangıç main commit'i ecc567d yalnız README içeriyordu. Yeni oturumda önce dalı kontrol et. Ana dalda birleştirme veya yayın bu oturumda yapılmadı. Actions yalnız varsayılan dala girdikten sonra manuel kullanılabilir.
-
-Aşama 0 ön incelemesi ve aşama 1'in yerel doğrulama dilimi yapıldı. DEPENDENCIES.md 21 adayı kapsıyor. Harici motor eklenmedi. Java ortak çekirdek, Android SDK ve Swing kararı DECISIONS.md içinde. BUILD.md ve TESTING.md ile devam et. Bulut araçları build/toolchain altındaysa source scripts/env.sh yeterli. Test APK'sı ve JAR build altında, Git dışında. Android cihaz, Windows EXE ve gerçek kullanıcı testi bekliyor.
-
-**0.1 sonundaki hedef (tarihsel):** Ağ açmadan kalıcı cihaz kimliği. Önce cihaz açık anahtarı kimliği, sürümlü yetenek modeli ve anahtar sağlayıcı arayüzü. Android Keystore ve Windows kullanıcıya bağlı CNG sağlayıcısının kullanılabilirliğini kontrol et. Düz metin yedek anahtara düşme. Aynı cihaz yeniden başlatıldığında kimlik korunmalı, iki kurulum farklı olmalı, yanlış anahtar reddedilmeli, anahtar kaybında sessiz güven devri olmamalı. JVM sözleşme testleri ve platform testlerini ayır. Ardından iki uçlu LAN eşleşme deneyi.
-
-Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap. Referans cihazlar Galaxy S23 ve Windows 11 Ryzen 5 5500, RTX 3060 Ti, 16 GB, 1440p. Donanımı veya disk kapasitesini sabit varsayma. Gizlilik, ücretsiz kullanım, tek paket ve format güvenliği öncelikli.
+## 0.4 çalışma adımları
 
 0.4.1 Kaydedilen işler, düzenlenebilir çalışma alanı ve önizleme komutları Rust içinde. Normal disk paylaşımları salt okunur kalır. UI ve ağ katmanları sırada.
 
@@ -73,3 +54,30 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.21 Favoriler, isteğe bağlı son 12 konum ve eş iptali temizliği eklendi. navigation_privacy testi geçti.
 
 0.4.22 zip 9.9.0 ile yerel ZIP oluşturma/açma, UTF-8 içerik ve dizin kaçışı reddi geçti. Sadece ek bağımlılıklar incelendi. Flutter platform testi yok.
+
+## 0.3 başlangıç noktası
+
+GitHub dalı feature/bootstrap. main korunuyor. Rust + Flutter. Java ve Swing referansına özellik ekleme. Kullanıcı evine dönene ve talimatı değiştirene kadar yalnız kaynak geliştirme ve küçük kontroller. APK, EXE, MSI, JAR, kurulum paketi, çapraz derleme, tam build, Actions ve release yok. Ücretli servis kullanma. Önceki araştırmaları veya tam bağımlılık taramalarını tekrarlama.
+
+- engine/src/session.rs mevcut TSC1 kasasını ortaklaştırdı. Eski CLI korunuyor. Yeni bağlantı yüzeyi Cargo app özelliğiyle açılıyor. İmzalı davet, ikinci cihaz onayı, imzalı yerel keşif, eş yönetimi, salt okunur yetki, Iroh Blobs ve BLAKE3 mevcut. Rust kütüphane testleri 8/8. Gerçek QUIC loopback, iki yönlü dosya ve 8 MiB kesinti testi geçti. TESTING.md sınırlarına bak.
+- ui/ Flutter kaynakları, Kotlin Keystore → JNI, Windows kullanıcı DPAPI ve Dart FFI kaynakları eklendi. Flutter SDK yok. Dart yalnız sözdizimi kontrolünden geçti. Platform bağdaştırıcıları derlenmedi. Paket ve fiziksel cihaz testi yapılmadı.
+- Sonraki dar görev, kullanıcı hâlâ uzaktaysa, oturum durdurma ve ağ değişiminde yeniden bağlanmayı sağlamlaştırmak. Android arka planında duyuruyu kes, IP değişiminde endpoint'i yeniden bağla, aktarım sırasında iptal ve süreç yeniden başlatma testlerini ekle. Ardından güvenli önbellek temizliği ve gelen dosyalar için Android SAF dışa aktarması.
+- Derleme izni geldiğinde Flutter platform dosyalarını mevcut Kotlin/manifest ve Dart kaynaklarını koruyarak tamamla. Native kütüphane yükleme, Keystore ve DPAPI yeniden başlatma, anahtar kaybı, kamera, Windows güvenlik duvarı, S23 ile iki cihaz testi ve çok büyük dosya doğrulaması bekliyor.
+
+## Önceki çalışma · 0.2
+
+GitHub feature/bootstrap dalında devam et. main birleştirilmedi. engine/ Rust 1.94.0 + Iroh 1.7.0. CLI'da şifreli kalıcı kimlik, elle doğrulanan iki açık anahtarla eşleştirme, liste, iptal, doğrudan QUIC ve iki yönlü ping çalıştı. BUILD.md komutları ve TESTING.md sonuçlarına bak. Motor Windows x64 ve Android ARM64 için çapraz derlendi. Sadece Linux'ta çalıştırıldı. Aynı makinenin iki özel adresi fiziksel cihaz testinin yerini tutmaz. chrono bakım uyarısı izlenecek.
+
+Java/Swing ve Android 0.1 referanslarını koru. Yeni ekranları Flutter'da hedefle. Rust tek bağlantı motoru, Kotlin işletim sistemi adaptörü. Karar ve kanıtlar DECISIONS.md sonunda. Flutter SDK indirme alanı bu ortamda 403 verdi. Flutter derlemesi ve Actions çalıştırılmadı. Ücretli iş başlatma.
+
+**0.2 sonundaki hedef (tarihsel):** CLI'daki eş politikası ve kasa işlemlerini test edilebilir ortak Rust oturum yöneticisine çıkar. Anahtar sağlayıcı sınırı ve Android Keystore sarmalama adaptörüyle başla. Yeni kimlik oluşturma, yeniden başlatma ve anahtar kaybını doğrula. Ardından Windows DPAPI ve Flutter kimlik/eşleştirme ekranını aynı motora bağla. Ham anahtarı Dart'a verme. QR, keşif, dosya aktarımı, masaüstü kontrolü ve yedek henüz yok.
+
+## Önceki çalışma · 0.1
+
+TaigaSystemCloud / TaigaLabs. İlk kaynaklar GitHub feature/bootstrap dalına gönderildi. Başlangıç main commit'i ecc567d yalnız README içeriyordu. Yeni oturumda önce dalı kontrol et. Ana dalda birleştirme veya yayın bu oturumda yapılmadı. Actions yalnız varsayılan dala girdikten sonra manuel kullanılabilir.
+
+Aşama 0 ön incelemesi ve aşama 1'in yerel doğrulama dilimi yapıldı. DEPENDENCIES.md 21 adayı kapsıyor. Harici motor eklenmedi. Java ortak çekirdek, Android SDK ve Swing kararı DECISIONS.md içinde. BUILD.md ve TESTING.md ile devam et. Bulut araçları build/toolchain altındaysa source scripts/env.sh yeterli. Test APK'sı ve JAR build altında, Git dışında. Android cihaz, Windows EXE ve gerçek kullanıcı testi bekliyor.
+
+**0.1 sonundaki hedef (tarihsel):** Ağ açmadan kalıcı cihaz kimliği. Önce cihaz açık anahtarı kimliği, sürümlü yetenek modeli ve anahtar sağlayıcı arayüzü. Android Keystore ve Windows kullanıcıya bağlı CNG sağlayıcısının kullanılabilirliğini kontrol et. Düz metin yedek anahtara düşme. Aynı cihaz yeniden başlatıldığında kimlik korunmalı, iki kurulum farklı olmalı, yanlış anahtar reddedilmeli, anahtar kaybında sessiz güven devri olmamalı. JVM sözleşme testleri ve platform testlerini ayır. Ardından iki uçlu LAN eşleşme deneyi.
+
+Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap. Referans cihazlar Galaxy S23 ve Windows 11 Ryzen 5 5500, RTX 3060 Ti, 16 GB, 1440p. Donanımı veya disk kapasitesini sabit varsayma. Gizlilik, ücretsiz kullanım, tek paket ve format güvenliği öncelikli.

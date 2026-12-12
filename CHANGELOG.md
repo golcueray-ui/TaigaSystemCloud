@@ -25,3 +25,9 @@ Kalıcı kuyruk, çalışma alanı, izinli Cloud, Restic kurtarma, tek yönlü e
 ## 0.4 kaynak geliştirmesi
 
 Aktarım kuyruğu, duraklatma, iptal, kaynak özeti sabitleme ve çevrimdışı bekleme. Kısıtlı ortak çalışma alanında dosya işlemleri ve geri alınabilir çöp kutusu.
+
+### 0.4 kaynak geliştirmesinin devamı · 2026-12-12
+
+- Klasör ağacı, yerel ZIP, favoriler, önbellek, seçili Iroh yolu ve izin kapatma.
+- Üç cihazda Cloud kopyası, çakışma korumalı karşılıklı eşitleme, Restic içerik seçimi ve ön kontrol.
+- Süreli pencere paylaşımı ve giriş, cihaz ölçümleri ve telefon çaldırma kaynakları. Platformlar henüz doğrulanmadı.

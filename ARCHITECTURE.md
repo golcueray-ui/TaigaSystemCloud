@@ -1,5 +1,20 @@
 # Mimari · TaigaLabs
 
+## 0.4 uygulama akışı
+
+Flutter → yerel JSON FFI → Rust Node → kimliği doğrulanan Iroh QUIC bağlantısı. Yerel komut kümesi uzak protokolden daha geniştir. Uzak taraf özelleştirilmiş bir komut listesiyle sınırlıdır. Eş olmanın ötesinde Cloud, çoğaltma, çalışma alanı, eşitleme, sağlık, sesli çağrı ve ekran girişine ayrı izin gerekir. Eşleme özel IPv4 üzerinden başlar. İnternet erişimi için iki cihaz da aynı kullanıcı denetimindeki HTTPS Iroh relay adresini seçer. Varsayılan dış relay yok.
+
+| Veri | Kaynak ve yaşam döngüsü |
+|---|---|
+| Canlı erişim | Kullanıcının seçtiği harici kök salt okunur. Yazmalar yalnız yönetilen workspace içinde. Çöp ve sahneleme ayrı tutulur. |
+| Aktarım | jobs.json atomik kuyruk, FsStore alıcı önbelleği, son hedef inbox. Gönderim yalnız yetkili tek dosyayı sunar. |
+| Cloud | cloud.json sürüm indeksi ve cloud altında BLAKE3 nesneleri. İzinli üç düğümlü kopyada başlatan yalnızca talep iletir. |
+| Eşitleme | mirrors-v1.json koşullar ve son uygulanmış özetler. mirrors içinde bağımsız sürümler. Çift yön için iki tarafta da yerel uygulama izni gerekir. |
+| Bağımsız yedek | Restic v2 deposu ve ayrı kurtarma anahtarı. Uygulama kataloglarından bağımsızdır. Otomatik zamanlama oturumla sona erer. |
+| Ekran | Android MediaProjection veya Windows.Graphics.Capture → yerel Rust belleğinde son JPEG → izinli izleyici. Giriş tek kullanımlık kare biletiyle ayrı kuyruğa alınır. Android JNI ve Windows C ABI uygulayıcıları yalnızca yerel paylaşım süresince tüketir. |
+
+Yapılandırma ve çalışma dizinleri kullanıcı hesabı ve cihaz disk korumasına dayanır. Uygulama anahtarları Dart'a taşınmaz. Önizleme ve dışa aktarma için dosya parçaları, izleyici için görüntü kareleri taşınır. JSON kayıtları bağımsız atomik güncellenir, dosyalar arası işlem garantisi yoktur. Eski notlar sürüm tarihçesidir.
+
 ## 0.3 ortak oturum ve uygulama katmanı
 
 Session TSC1 kilidini, açık kimliği ve güven listesini sahiplenir. CLI manuel ALPN ile devam eder. app özelliği yeni taigalabs/session/3 ALPN üzerinden Node, tek Tokio çalışma zamanı ve kısıtlı JSON komutları sağlar. Yeni dosya protokolü eski CLI ile konuşmaz.
