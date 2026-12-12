@@ -77,3 +77,5 @@ Rustup ile `rustup target add aarch64-linux-android x86_64-pc-windows-gnullvm`. 
 ### Flutter için CI kararı
 
 Flutter istemcisi eklenince manuel iki ayrı hedef kullan. SDK sürümünü ve yükleyici eyleminin SHA'sını sabitle. [flutter-action](https://github.com/subosito/flutter-action) veya doğrulanmış resmî SDK arşivi, pubspec.lock ve Cargo.lock kullan. Linux'ta Android SDK/NDK, Rust ABI kütüphanesi, flutter analyze, flutter test ve flutter build apk. Windows runner'da C++ Desktop iş yükü, MSVC Rust DLL ve flutter build windows. Önbelleği platform, SDK ve kilit dosyalarına bağla. Dağıtım anahtarını test işlerine verme. Flutter projesi henüz eklenmediğinden çalışmayan Flutter işi tanımlanmadı.
+
+Windows paylaşım kaynağı ui/native/windows/taiga_capture.cpp, hazırlama betiğiyle runner içine taşınır. Visual Studio C++ masaüstü, C++/WinRT ve güncel Windows SDK gerekir. Windows 10 1903+ CreateForWindow desteğini, D3D11, yazılımsal WARP, görünür durdurma düğmesini, kilitlenme ve DPI değişimini ayrıca sınayın. Bu kod platformda derlenmedi.

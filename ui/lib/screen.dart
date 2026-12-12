@@ -15,6 +15,7 @@ class _ScreenRoomState extends State<ScreenRoom>
   Uint8List? image;
   bool reading = false, interactive = false;
   String? ticket;
+  bool keyboard = false;
   Offset? origin;
   Offset last = Offset.zero;
   double aspect = 1;
@@ -82,6 +83,7 @@ class _ScreenRoomState extends State<ScreenRoom>
         setState(() {
           image = pixels;
           ticket = data['ticket'];
+          keyboard = data['keyboard'] == true;
           aspect = ratio;
           error = null;
         });
@@ -188,7 +190,11 @@ class _ScreenRoomState extends State<ScreenRoom>
           context,
           pointer ? 'Ekran ve dokunma izni ver?' : 'Ekranı paylaş?',
           Text(
-            pointer
+            Platform.isWindows
+                ? (pointer
+                      ? '$target\nSeçeceğiniz pencereyi 5 dakika görebilir. Yalnızca pencere öndeyken tıklama ve standart metin alanına yazma izni verilir. Hassas pencere seçmeyin. Üstteki DURDUR düğmesini kullanın.'
+                      : '$target\nSeçilen pencere 5 dakika paylaşılır. DURDUR düğmesinden kapatın.')
+                : pointer
                 ? '$target\nBu cihaz 5 dakika boyunca tüm ekranınızı görebilir, açık uygulamalarda dokunma ve kaydırma yapabilir. Hassas uygulamaları kapatın. Bildirimden durdurabilirsiniz.'
                 : '$target\nBu cihaz ekranınızı ve görünen hassas bilgileri en fazla 5 dakika izleyebilir. Android bildiriminden paylaşımı durdurabilirsiniz.',
           ),
@@ -230,21 +236,51 @@ class _ScreenRoomState extends State<ScreenRoom>
         Wrap(
           spacing: 10,
           children: [
-            if (Platform.isAndroid && widget.viewer == null)
+            if ((Platform.isAndroid || Platform.isWindows) &&
+                widget.viewer == null)
               OutlinedButton(
                 onPressed: busy ? null : share,
                 child: const Text('Ekranımı paylaş'),
               ),
-            if (Platform.isAndroid && widget.viewer == null)
+            if ((Platform.isAndroid || Platform.isWindows) &&
+                widget.viewer == null)
               OutlinedButton(
                 onPressed: busy ? null : grant,
-                child: const Text('Dokunma izniyle paylaş'),
+                child: Text(
+                  Platform.isWindows
+                      ? 'Tıklama ve metne izin ver'
+                      : 'Dokunma izniyle paylaş',
+                ),
               ),
             FilledButton(
               onPressed: watching == null ? watch : stop,
               child: Text(watching == null ? 'İzle' : 'İzlemeyi bırak'),
             ),
           ],
+        ),
+      if (keyboard && ticket != null && watching != null)
+        OutlinedButton.icon(
+          icon: const Icon(Icons.keyboard),
+          label: const Text('Odaktaki alana yaz'),
+          onPressed: () async {
+            final target = watching;
+            final value = await ask(context, 'Standart Windows metin alanı');
+            if (value == null || !mounted || target != watching) return;
+            final nonce = ticket;
+            if (nonce == null) {
+              message('Güncel görüntü yok');
+              return;
+            }
+            ticket = null;
+            run(() async {
+              await command('input', {
+                'peer': target,
+                'ticket': nonce,
+                'kind': 'text',
+                'text': value,
+              });
+            });
+          },
         ),
       if (ticket != null || interactive)
         SwitchListTile(

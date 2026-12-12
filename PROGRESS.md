@@ -55,3 +55,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.12 Çalışma alanında klasör kopyalama, atomik taşıma ve geri alma. Üç Linux dosya testi geçti. Android renameat2 ve Windows MoveFileExW cihaz doğrulaması bekliyor.
 
 0.4.13 Giriş biletleri, Android sistem onayı ve Flutter dokunma arayüzü eklendi. İki uçlu giriş testi geçti. Android ve Windows gerçek cihaz kontrolü doğrulanmadı.
+
+0.4.14 Windows.Graphics.Capture, Flutter kanalı, Rust C ABI ve odağa bağlı işaretçi/metin kaynakları hazır. Rust veri düzeni testi ve örnek runner dönüşümü geçti. Windows SDK derlemesi ve fiziksel test yok.

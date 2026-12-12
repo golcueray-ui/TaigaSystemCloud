@@ -269,3 +269,109 @@ pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_pollGesture(
     .flatten()
     .unwrap_or(std::ptr::null_mut())
 }
+
+// Only the in-process Windows capture adapter calls this ABI. No peer request
+// can open a sharing session or read the local input queue.
+#[cfg(any(windows, test))]
+mod desktop_capture {
+    use super::*;
+    #[repr(C)]
+    pub struct Action {
+        points: [i32; 4],
+        text: [u16; 257],
+    }
+    pub(super) fn action(event: &Value) -> Option<Action> {
+        let mut out = Action {
+            points: [0; 4],
+            text: [0; 257],
+        };
+        if let Some(text) = event["text"].as_str() {
+            if text.len() > 256 || text.is_empty() || text.chars().any(char::is_control) {
+                return None;
+            }
+            for (out, ch) in out.text.iter_mut().zip(text.encode_utf16()) {
+                *out = ch;
+            }
+        } else {
+            for (i, point) in out.points.iter_mut().enumerate() {
+                let value = event["points"][i].as_u64()?;
+                if !(1..10000).contains(&value) {
+                    return None;
+                }
+                *point = value as i32;
+            }
+        }
+        Some(out)
+    }
+    /// # Safety
+    /// The caller supplies exactly 64 readable bytes of hexadecimal endpoint id.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn taiga_cast_begin(peer: *const u8, interactive: u8) -> u8 {
+        std::panic::catch_unwind(|| -> Option<()> {
+            if peer.is_null() {
+                return None;
+            }
+            let id = std::str::from_utf8(unsafe { std::slice::from_raw_parts(peer, 64) })
+                .ok()?
+                .parse()
+                .ok()?;
+            let node = NODE.get()?;
+            node.start_screen(id).ok()?;
+            if interactive == 1 {
+                node.allow_pointer(id, true).ok()?;
+            }
+            Some(())
+        })
+        .is_ok_and(|v| v.is_some()) as u8
+    }
+    /// # Safety
+    /// data must reference a readable JPEG buffer of len bytes during this call.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn taiga_cast_frame(data: *const u8, len: usize) -> u8 {
+        std::panic::catch_unwind(|| -> Option<()> {
+            if data.is_null() || len > 650_000 {
+                return None;
+            }
+            NODE.get()?
+                .screen_image(unsafe { std::slice::from_raw_parts(data, len) }.to_vec())
+                .ok()
+        })
+        .is_ok_and(|v| v.is_some()) as u8
+    }
+    /// # Safety
+    /// out must be an aligned writable Action. -1 stops capture immediately.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn taiga_cast_poll(out: *mut Action) -> i32 {
+        std::panic::catch_unwind(|| {
+            let Some(node) = NODE.get() else {
+                return -1;
+            };
+            if out.is_null() || node.viewer().is_none() {
+                return -1;
+            }
+            let Some(event) = node.take_input().and_then(|v| action(&v)) else {
+                return 0;
+            };
+            unsafe { out.write(event) };
+            1
+        })
+        .unwrap_or(-1)
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn taiga_cast_stop() {
+        let _ = std::panic::catch_unwind(|| {
+            if let Some(node) = NODE.get() {
+                node.stop_screen()
+            }
+        });
+    }
+    #[test]
+    fn windows_input_layout() {
+        assert_eq!(std::mem::size_of::<Action>(), 532);
+        assert!(action(&json!({"text":"a\nb"})).is_none());
+        let a = action(&json!({"text":"Türkçe"})).unwrap();
+        assert_eq!(String::from_utf16(&a.text[..6]).unwrap(), "Türkçe");
+        assert_eq!(a.text[6], 0);
+        assert!(action(&json!({"points":[120,0,90,400]})).is_none());
+    }
+}

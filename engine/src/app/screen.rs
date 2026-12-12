@@ -57,7 +57,7 @@ impl Node {
             cast.stop.cancel();
         }
     }
-    pub(super) fn viewer(&self) -> Option<String> {
+    pub(crate) fn viewer(&self) -> Option<String> {
         self.screen
             .0
             .lock()

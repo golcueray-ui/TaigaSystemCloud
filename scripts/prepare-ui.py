@@ -37,6 +37,23 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/taiga_lan.dll"
   DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
 '''
     cmake.write_text(config, encoding="utf-8")
+    native = windows / "runner/taiga_capture.cpp"
+    shutil.copyfile(source / "native/windows/taiga_capture.cpp", native)
+    window = windows / "runner/flutter_window.cpp"
+    host = window.read_text(encoding="utf-8")
+    hook = "RegisterPlugins(flutter_controller_->engine());"
+    if host.count(hook) != 1:
+        raise ValueError("Pencere eklenti kaydı bulunamadı")
+    host = host.replace(hook, hook + """
+  extern void RegisterTaigaCapture(flutter::BinaryMessenger*, HWND);
+  RegisterTaigaCapture(flutter_controller_->engine()->messenger(), GetHandle());""")
+    window.write_text(host, encoding="utf-8")
+    with (windows / "runner/CMakeLists.txt").open("a", encoding="utf-8") as target:
+        target.write("""
+target_sources(${BINARY_NAME} PRIVATE "taiga_capture.cpp")
+target_link_libraries(${BINARY_NAME} PRIVATE windowsapp d3d11 dxgi dwmapi gdiplus comctl32 ole32)
+set_source_files_properties(taiga_capture.cpp PROPERTIES COMPILE_OPTIONS "/utf-8;/EHsc")
+""")
     runner = windows / "runner/main.cpp"
     runner.write_text(runner.read_text(encoding="utf-8").replace(
         'L"cloud"', 'L"TaigaSystemCloud"'), encoding="utf-8")

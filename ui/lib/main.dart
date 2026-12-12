@@ -123,7 +123,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       return;
     try {
       await command('network', {'offline': offline});
-      if (offline && Platform.isAndroid)
+      if (offline && (Platform.isAndroid || Platform.isWindows))
         await const MethodChannel(
           'taiga/platform',
         ).invokeMethod<void>('stopProjection');

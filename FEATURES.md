@@ -48,3 +48,5 @@ Ağ durdurma · Linux testi geçti. Flutter düğmesi ve gerçek Wi-Fi geçişi 
 Klasör düzenleme · Linux testinde iç içe boş klasör, kopya doğrulama, hedef çakışması, sembolik bağ reddi ve çöp kutusundan dönüş geçti. Uzak Flutter menüsü izin sorguluyor.
 
 Ekran girişi · İki uçta tek kullanımlık bilet ve izin sınırları test edildi. Android dokunma/kaydırma hizmeti kaynakta. Fiziksel giriş ve klavye cihaz testi yok.
+
+Windows ekran kaynağı ve sınırlı giriş · Geliştiriliyor. Standart Edit metni ve tek pencere, ekran içi durdurma düğmesi. C++ ve gerçek cihazlar doğrulanmadı.

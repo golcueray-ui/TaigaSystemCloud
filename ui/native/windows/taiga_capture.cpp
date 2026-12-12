@@ -1,0 +1,272 @@
+// Developed by TaigaLabs. Windows 10 1903+ window capture, no desktop fallback.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <algorithm>
+using std::min;
+using std::max;
+#include <commctrl.h>
+#include <d3d11.h>
+#include <dwmapi.h>
+#include <gdiplus.h>
+#include <windows.graphics.capture.interop.h>
+#include <windows.graphics.directx.direct3d11.interop.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Graphics.Capture.h>
+#include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace {
+using namespace winrt;
+using namespace winrt::Windows::Graphics::Capture;
+using namespace winrt::Windows::Graphics::DirectX;
+using Device = winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
+using Value = flutter::EncodableValue;
+struct Action { int32_t points[4]; wchar_t text[257]; };
+static_assert(sizeof(Action) == 532);
+template<class F> F entry(const char* name) {
+  auto module = GetModuleHandleW(L"taiga_lan.dll");
+  if (!module) throw hresult_error(E_FAIL);
+  const auto proc = GetProcAddress(module, name);
+  if (!proc) throw hresult_error(E_FAIL);
+  F f{};
+  static_assert(sizeof(f) == sizeof(proc));
+  std::memcpy(&f, &proc, sizeof(f));
+  return f;
+}
+bool eligible(HWND w) {
+  DWORD pid = 0, cloaked = 0, protection = 0;
+  GetWindowThreadProcessId(w, &pid);
+  return pid && pid != GetCurrentProcessId() && IsWindowVisible(w) && !IsIconic(w)
+      && GetWindowTextLengthW(w) && GetAncestor(w, GA_ROOT) == w
+      && SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked)))
+      && !cloaked && (!GetWindowDisplayAffinity(w, &protection) || !protection);
+}
+BOOL CALLBACK collect(HWND w, LPARAM ptr) {
+  auto& list = *reinterpret_cast<std::vector<HWND>*>(ptr);
+  if (eligible(w) && list.size() < 100) list.push_back(w);
+  return TRUE;
+}
+HWND choose(HWND owner) {
+  std::vector<HWND> list;
+  list.reserve(100);
+  EnumWindows(collect, reinterpret_cast<LPARAM>(&list));
+  HMENU menu = CreatePopupMenu();
+  if (!menu) return nullptr;
+  for (size_t i = 0; i < list.size(); ++i) {
+    wchar_t title[160]{};
+    GetWindowTextW(list[i], title, 160);
+    AppendMenuW(menu, MF_STRING, i + 1, title);
+  }
+  POINT p{};
+  GetCursorPos(&p);
+  const UINT n = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, p.x, p.y, 0, owner, nullptr);
+  DestroyMenu(menu);
+  return n && n <= list.size() ? list[n - 1] : nullptr;
+}
+
+// Only standard controls belonging to the chosen foreground window. Never
+// inject global input, shortcuts, control characters or elevated commands.
+void apply(HWND w, const Action& a, int width, int height) {
+  if (GetForegroundWindow() != w || !eligible(w) || !IsWindowEnabled(w)) return;
+  if (a.text[0]) {
+    GUITHREADINFO gui{};
+    gui.cbSize = sizeof(gui);
+    if (!GetGUIThreadInfo(GetWindowThreadProcessId(w, nullptr), &gui)) return;
+    const HWND edit = gui.hwndFocus;
+    wchar_t name[32]{};
+    if (!edit || !IsChild(w, edit) || !GetClassNameW(edit, name, 32) ||
+        _wcsicmp(name, L"Edit") != 0 ||
+        (GetWindowLongPtrW(edit, GWL_STYLE) & (ES_PASSWORD | ES_READONLY))) return;
+    for (const auto ch : a.text) {
+      if (!ch || ch < 32 || GetForegroundWindow() != w || !IsChild(w, edit)) break;
+      PostMessageW(edit, WM_CHAR, static_cast<WPARAM>(ch), 1);
+    }
+    return;
+  }
+  RECT bounds{};
+  if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &bounds, sizeof(bounds))) ||
+      bounds.right - bounds.left != width || bounds.bottom - bounds.top != height) return;
+  auto point = [&](int i) {
+    return POINT{bounds.left + MulDiv(width, a.points[i], 10000),
+                 bounds.top + MulDiv(height, a.points[i+1], 10000)};
+  };
+  POINT start = point(0), end = point(2);
+  HWND child = WindowFromPoint(start);
+  if (!child || WindowFromPoint(end) != child || GetAncestor(child, GA_ROOT) != w) return;
+  DWORD owner = 0, target = 0;
+  GetWindowThreadProcessId(w, &owner);
+  GetWindowThreadProcessId(child, &target);
+  if (owner != target) return;
+  RECT client{};
+  if (!GetClientRect(child, &client) || !ScreenToClient(child, &start) ||
+      !ScreenToClient(child, &end) || !PtInRect(&client, start) || !PtInRect(&client, end)) return;
+  PostMessageW(child, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(start.x, start.y));
+  if (start.x != end.x || start.y != end.y)
+    PostMessageW(child, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(end.x, end.y));
+  PostMessageW(child, WM_LBUTTONUP, 0, MAKELPARAM(end.x, end.y));
+}
+
+struct Capture {
+  HWND target{}, banner{};
+  DWORD pid{};
+  bool live = false;
+  ULONGLONG last = 0;
+  ULONG_PTR gdip{};
+  com_ptr<ID3D11Device> gpu;
+  com_ptr<ID3D11DeviceContext> context;
+  com_ptr<ID3D11Texture2D> staging;
+  GraphicsCaptureItem item{nullptr};
+  Direct3D11CaptureFramePool pool{nullptr};
+  GraphicsCaptureSession session{nullptr};
+  int width{}, height{};
+  uint8_t (*begin)(const char*, uint8_t) = entry<decltype(begin)>("taiga_cast_begin");
+  uint8_t (*frame)(const void*, size_t) = entry<decltype(frame)>("taiga_cast_frame");
+  int (*poll)(Action*) = entry<decltype(poll)>("taiga_cast_poll");
+  void (*stop)() = entry<decltype(stop)>("taiga_cast_stop");
+  ~Capture() {
+    if (live) stop();
+    if (banner) DestroyWindow(banner);
+    try { if (session) session.Close(); if (pool) pool.Close(); } catch (...) {}
+    if (gdip) Gdiplus::GdiplusShutdown(gdip);
+  }
+  void setup(HWND w) {
+    target = w;
+    GetWindowThreadProcessId(w, &pid);
+    Gdiplus::GdiplusStartupInput startup;
+    if (Gdiplus::GdiplusStartup(&gdip, &startup, nullptr) != Gdiplus::Ok) throw hresult_error(E_FAIL);
+    auto factory = get_activation_factory<GraphicsCaptureItem, IGraphicsCaptureItemInterop>();
+    check_hresult(factory->CreateForWindow(w, guid_of<GraphicsCaptureItem>(), put_abi(item)));
+    const auto size = item.Size();
+    width = size.Width; height = size.Height;
+    if (width < 1 || height < 1 || width > 8192 || height > 8192) throw hresult_error(E_INVALIDARG);
+    for (auto driver : {D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP}) {
+      if (SUCCEEDED(D3D11CreateDevice(nullptr, driver, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+          nullptr, 0, D3D11_SDK_VERSION, gpu.put(), nullptr, context.put()))) break;
+    }
+    if (!gpu) throw hresult_error(E_FAIL);
+    auto dxgi = gpu.as<IDXGIDevice>();
+    com_ptr<::IInspectable> inspectable;
+    check_hresult(CreateDirect3D11DeviceFromDXGIDevice(dxgi.get(), inspectable.put()));
+    pool = Direct3D11CaptureFramePool::CreateFreeThreaded(inspectable.as<Device>(),
+        DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, size);
+    session = pool.CreateCaptureSession(item);
+  }
+  bool jpeg(const D3D11_MAPPED_SUBRESOURCE& map) {
+    Gdiplus::Bitmap src(width, height, static_cast<int>(map.RowPitch),
+                        PixelFormat32bppRGB, static_cast<BYTE*>(map.pData));
+    const double scale = std::min(1.0, 1152.0 / std::max(width, height));
+    int x = std::max(1, static_cast<int>(width * scale));
+    int y = std::max(1, static_cast<int>(height * scale));
+    Gdiplus::Bitmap dst(x, y, PixelFormat24bppRGB);
+    {
+      Gdiplus::Graphics draw(&dst);
+      if (draw.DrawImage(&src, 0, 0, x, y) != Gdiplus::Ok) return false;
+    }
+    const CLSID jpeg_id = {0x557cf401,0x1a04,0x11d3,{0x9a,0x73,0x00,0x00,0xf8,0x1e,0xf3,0x2e}};
+    com_ptr<IStream> stream;
+    check_hresult(CreateStreamOnHGlobal(nullptr, TRUE, stream.put()));
+    if (dst.Save(stream.get(), &jpeg_id, nullptr) != Gdiplus::Ok) return false;
+    STATSTG info{};
+    check_hresult(stream->Stat(&info, STATFLAG_NONAME));
+    if (info.cbSize.QuadPart > 650000) return false;
+    HGLOBAL block{};
+    check_hresult(GetHGlobalFromStream(stream.get(), &block));
+    void* pixels = GlobalLock(block);
+    if (!pixels) return false;
+    const bool accepted = frame(pixels, info.cbSize.LowPart) != 0;
+    GlobalUnlock(block);
+    return accepted;
+  }
+  bool tick() {
+    DWORD current{};
+    GetWindowThreadProcessId(target, &current);
+    if (pid != current || !eligible(target) || !IsWindowVisible(banner)) return false;
+    Action action{};
+    const auto status = poll(&action);
+    if (status < 0) return false;
+    if (status == 1) apply(target, action, width, height);
+    if (GetTickCount64() - last < 500) return true;
+    last = GetTickCount64();
+    auto next = pool.TryGetNextFrame();
+    if (!next) return true;
+    // Prefer the newest buffered frame.
+    if (auto newer = pool.TryGetNextFrame()) next = newer;
+    if (next.ContentSize().Width != width || next.ContentSize().Height != height) return false;
+    auto access = next.Surface().as<::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
+    com_ptr<ID3D11Texture2D> source;
+    check_hresult(access->GetInterface(__uuidof(ID3D11Texture2D), source.put_void()));
+    if (!staging) {
+      D3D11_TEXTURE2D_DESC d{};
+      source->GetDesc(&d);
+      d.Usage = D3D11_USAGE_STAGING;
+      d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+      d.BindFlags = d.MiscFlags = 0;
+      check_hresult(gpu->CreateTexture2D(&d, nullptr, staging.put()));
+    }
+    context->CopyResource(staging.get(), source.get());
+    D3D11_MAPPED_SUBRESOURCE map{};
+    check_hresult(context->Map(staging.get(), 0, D3D11_MAP_READ, 0, &map));
+    const bool ok = jpeg(map);
+    context->Unmap(staging.get(), 0);
+    return ok;
+  }
+};
+
+std::unique_ptr<Capture> current;
+LRESULT CALLBACK banner_proc(HWND w, UINT msg, WPARAM a, LPARAM b, UINT_PTR, DWORD_PTR) {
+  if (current && w == current->banner) {
+    if (msg == WM_CLOSE || msg == WM_LBUTTONDOWN) { current.reset(); return 0; }
+    if (msg == WM_TIMER) {
+      try { if (!current->tick()) current.reset(); } catch (...) { current.reset(); }
+      return 0;
+    }
+  }
+  return DefSubclassProc(w, msg, a, b);
+}
+bool start(HWND owner, const std::string& peer, bool interactive) {
+  if (current || peer.size() != 64 || !GraphicsCaptureSession::IsSupported()) return false;
+  HWND target = choose(owner);
+  if (!target || !eligible(target)) return false;
+  auto c = std::make_unique<Capture>();
+  c->setup(target);
+  std::wstring title = interactive ? L"TaigaLabs · Kontrol · " : L"TaigaLabs · İzleme · ";
+  title += to_hstring(peer.substr(0, 10)).c_str();
+  title += L" · DURDUR";
+  c->banner = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+      L"BUTTON", title.c_str(), WS_POPUP | WS_VISIBLE | BS_PUSHBUTTON, 20, 20, 420, 48,
+      nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+  if (!c->banner || !SetWindowSubclass(c->banner, banner_proc, 1, 0) ||
+      !SetTimer(c->banner, 1, 100, nullptr)) return false;
+  c->live = c->begin(peer.data(), interactive ? 1 : 0) != 0;
+  if (!c->live) return false;
+  c->session.StartCapture();
+  current = std::move(c);
+  return true;
+}
+} // namespace
+
+void RegisterTaigaCapture(flutter::BinaryMessenger* messenger, HWND owner) {
+  flutter::MethodChannel<Value> channel(messenger, "taiga/platform",
+                                      &flutter::StandardMethodCodec::GetInstance());
+  channel.SetMethodCallHandler([owner](const auto& call, auto result) {
+    try {
+      if (call.method_name() == "stopProjection") {
+        current.reset();
+        result->Success();
+      } else if (call.method_name() == "project" && call.arguments()) {
+        const auto& args = std::get<flutter::EncodableMap>(*call.arguments());
+        result->Success(Value(start(owner, std::get<std::string>(args.at(Value("peer"))),
+                                    std::get<bool>(args.at(Value("pointer"))))));
+      } else result->NotImplemented();
+    } catch (...) { result->Error("capture", "Pencere paylaşılamadı"); }
+  });
+}
