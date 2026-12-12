@@ -74,3 +74,7 @@ video.rs aynı Iroh oturumunda QUIC datagramı kullanır. İki uçlu ses izni ve
 ### WinGet · hedef cihazda değişiklik
 
 microsoft/winget-cli 8605cb3b715965f0634659cf73a1ed6da89794e4 MIT · src/AppInstallerCLICore/Commands altındaki ShowCommand.cpp, InstallCommand.cpp, UpgradeCommand.cpp ve UninstallCommand.cpp parametreleri doğrulandı. Kod kopyalanmadı. Windows üzerinde kayıtlı App Installer komut satırı engine/src/app/catalog.rs tarafından doğrudan çağrılır. Tekil kimlik, inceleme, etkileşim ve oturum yetkileri Rust ile sınandı. Android AppCatalog.kt mevcut görünür paket için mağaza ve sistem ayarlarını açar.
+
+### Android telefon ve bildirim özeti
+
+Yeni GPL kodu alınmadı. PhoneHandoff.kt yalnız resmi ACTION_DIAL, ACTION_SENDTO ve NotificationListenerService API'lerini kullanır. engine/src/app/phone.rs mevcut NectarLink kökenli otp.rs ve ratelimit.rs, Iroh ve yerel yetkilendirme ile çalışır. Mesaj, arama kaydı, rehber ve bildirim gövdesi eşitlemesi yok.

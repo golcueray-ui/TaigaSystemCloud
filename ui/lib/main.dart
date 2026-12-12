@@ -18,6 +18,7 @@ part 'phase.dart';
 part 'dashboard.dart';
 part 'clipboard.dart';
 part 'deck.dart';
+part 'phone.dart';
 
 void main() => runApp(const TaigaApp());
 
@@ -432,6 +433,25 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         )) {
           await command('share', {...args, 'workspace': true, 'confirm': true});
         }
+      } else if (action == 'draftSms' || action == 'draftDial') {
+        final sms = action == 'draftSms';
+        final number = await ask(context, 'Telefon numarası · 7–15 rakam');
+        if (number == null || !mounted) return;
+        final text = sms ? await ask(context, 'SMS taslağı · Tek satır') : '';
+        if (text == null || !mounted) return;
+        if (!await confirm(
+          'Telefona istek gönder?',
+          '$id\n$number\n$text\nHedef cihazda Bildirimler bölümünden onay gerekir.',
+        ))
+          return;
+        await command('phoneDraft', {
+          ...args,
+          'number': number,
+          'kind': sms ? 'sms' : 'dial',
+          'text': text,
+          'confirm': true,
+        });
+        notify('Taslak ulaştı. Telefonda 60 saniye içinde inceleyin.');
       } else if (action == 'ringNow') {
         await command('ring', args);
         notify('Cihaz zil sesini başlattı');
@@ -496,6 +516,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     "web": "Onay bekleyen HTTPS indirme isteği gönderme",
     'mirror': 'Çalışma alanından eşitleme',
     'notes': 'İleti alımı',
+    'phone': 'Arama ve SMS taslaklarını inceleme',
+    'alerts': 'Bildirim sayısı özeti alımı',
     'media': 'Onay gerektiren medya istekleri',
     'ring': 'Uygulama öndeyken 12 saniyeye kadar çaldırma',
     'info': 'Sistem ve disk bilgisi paylaşımı',
@@ -554,6 +576,16 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 value: 'infoView',
                 child: Text('Cihaz bilgisi al'),
               ),
+              if (device['canPhone'] == true && online) ...[
+                const PopupMenuItem(
+                  value: 'draftDial',
+                  child: Text('Telefona numara gönder'),
+                ),
+                const PopupMenuItem(
+                  value: 'draftSms',
+                  child: Text('SMS taslağı gönder'),
+                ),
+              ],
               if (device['canRing'] == true && online)
                 const PopupMenuItem(
                   value: 'ringNow',
@@ -565,7 +597,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 child: Text('Çalışma alanını düzenlemeye aç'),
               ),
               for (final g in grants.entries)
-                if ((g.key != 'ring' || Platform.isAndroid) &&
+                if ((!const {'ring', 'phone'}.contains(g.key) ||
+                        Platform.isAndroid) &&
                     (g.key != 'delegate' || device['cloud'] == true))
                   CheckedPopupMenuItem(
                     value: g.key,

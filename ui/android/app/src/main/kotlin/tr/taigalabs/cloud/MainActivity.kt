@@ -95,6 +95,10 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "taiga/platform").setMethodCallHandler { call, result ->
+            if (call.method == "phoneCompose" || call.method == "publicCounts" || call.method == "alertSettings") {
+                if (started) phoneHandoff(call, result) else result.error("phone", "Oturum gerekli", null)
+                return@setMethodCallHandler
+            }
             if (call.method == "vaultDocument") {
                 val pass = call.argument<ByteArray>("password") ?: byteArrayOf()
                 val encrypt = call.argument<Boolean>("encrypt")
@@ -308,6 +312,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() { super.onResume(); enableDiscovery() }
     override fun onPause() {
+        PublicCounts.cancel()
         viewer?.close()
         viewer = null
         reader?.close()

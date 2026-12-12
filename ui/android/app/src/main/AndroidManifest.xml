@@ -11,6 +11,10 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
     <application android:label="TaigaSystemCloud" android:allowBackup="false" android:usesCleartextTraffic="false">
+        <service android:name="tr.taigalabs.cloud.PublicCounts" android:label="TaigaSystemCloud · İstek üzerine bildirim sayısı"
+            android:exported="false" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+        </service>
         <service android:name="tr.taigalabs.cloud.GestureService" android:label="TaigaSystemCloud · Dokunma"
             android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>

@@ -11,6 +11,7 @@ mod media;
 mod network;
 mod otp;
 mod personal;
+mod phone;
 mod places;
 #[cfg(any(test, windows, target_os = "android"))]
 mod playback;
@@ -76,6 +77,9 @@ struct Access {
     notes: bool,
     ring: bool,
     can_ring: bool,
+    phone: bool,
+    can_phone: bool,
+    alerts: bool,
     mirror: bool,
     cloud: bool,
     delegate: bool,
@@ -101,6 +105,9 @@ impl Default for Access {
             notes: false,
             ring: false,
             can_ring: false,
+            phone: false,
+            can_phone: false,
+            alerts: false,
             mirror: false,
             cloud: false,
             delegate: false,
@@ -119,6 +126,7 @@ struct State {
     visible: bool,
     offline: bool,
     media_pending: Option<deck::Request>,
+    draft: Option<phone::Draft>,
     #[cfg(any(test, windows))]
     reviewed: Option<(String, Instant)>,
     notifications: Vec<Value>,
@@ -253,6 +261,7 @@ impl Node {
                 visible: true,
                 offline: false,
                 media_pending: None,
+                draft: None,
                 #[cfg(any(test, windows))]
                 reviewed: None,
                 notifications: vec![],
@@ -348,7 +357,8 @@ impl Node {
         let class = match op {
             "ping" | "info" => Some(Read),
             "note" => Some(Write),
-            "mediaRequest" | "clip" | "apps" | "webOffer" | "ring" => Some(Sensitive),
+            "phoneDraft" | "alertCounts" | "mediaRequest" | "clip" | "apps" | "webOffer"
+            | "ring" => Some(Sensitive),
             _ => None,
         };
         if let Some(bucket) = class {
@@ -445,6 +455,10 @@ impl Node {
                 self.metrics()
             } else if op == "ring" {
                 self.ring(id).await?
+            } else if op == "phoneDraft" {
+                self.propose_phone(id, &req)?
+            } else if op == "alertCounts" {
+                self.incoming_counts(id, &req)?
             } else if op == "mediaRequest" {
                 self.request_media(id, &req)?
             } else if op == "clip" {
@@ -463,7 +477,7 @@ impl Node {
                 json!(true)
             } else if op == "ping" {
                 let state = self.state.lock().unwrap();
-                json!({"version":concat!(env!("CARGO_PKG_VERSION"),"-dev"),"ring":cfg!(target_os="android")&&state.visible&&state.access.get(&id).is_some_and(|a|a.ring)})
+                json!({"version":concat!(env!("CARGO_PKG_VERSION"),"-dev"),"phone":cfg!(target_os="android")&&state.visible&&state.access.get(&id).is_some_and(|a|a.phone),"ring":cfg!(target_os="android")&&state.visible&&state.access.get(&id).is_some_and(|a|a.ring)})
             } else {
                 let (root, epoch) = self
                     .state
@@ -588,6 +602,7 @@ impl Node {
                         if let Ok((conn, caps)) = node.trusted(id, json!({"op":"ping"}), WAIT).await
                         {
                             if let Some(a) = node.state.lock().unwrap().access.get_mut(&id) {
+                                a.can_phone = caps["phone"] == true;
                                 a.can_ring = caps["ring"] == true;
                             }
                             node.queue.wake.notify_one();
@@ -813,6 +828,8 @@ impl Node {
                 ))
             }
             "profiles" => self.profiles(&msg),
+            "phoneDraft" | "alertCounts" => self.send_phone_data(peer()?, &msg).await,
+            "phoneDecision" => self.decide_phone(&msg),
             "decideMedia" => self.decide_media(&msg),
             "mediaRequest" => Ok(self.trusted(peer()?, msg, WAIT).await?.1),
             "offerClip" => self.offer_clip(peer()?, &msg),
@@ -890,6 +907,7 @@ impl Node {
                     }
                     s.pending = None;
                     s.gate = Gate::default();
+                    s.draft = None;
                     s.media_pending = None;
                     s.ringing = None;
                     for access in s.access.values_mut() {
@@ -968,12 +986,17 @@ impl Node {
                             a.lease = CancellationToken::new();
                         }
                     }
+                    "phone" if cfg!(any(test, target_os = "android")) => a.phone = enabled,
+                    "alerts" => a.alerts = enabled,
                     "media" => a.media = enabled,
                     "notes" => a.notes = msg["enabled"] == true,
                     _ => bail!("Yetki tanımsız"),
                 }
                 if kind == "ring" && !enabled {
                     s.ringing.take_if(|r| r.id == id);
+                }
+                if kind == "phone" && !enabled {
+                    s.draft.take_if(|d| d.id == id);
                 }
                 if kind == "media" && !enabled {
                     s.media_pending.take_if(|r| r.id == id);
@@ -1129,8 +1152,9 @@ impl Node {
                     a.catalog
                         .take_if(|(at, _)| at.elapsed() >= Duration::from_secs(90));
                 }
+                let phone = s.phone_prompt();
                 let media = s.media_prompt();
-                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"support":s.session.support(*id),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"route":a.route,"last":a.last_time,"info":a.info,"mirror":a.mirror,"ring":a.ring,"canRing":a.can_ring,"web":a.web,"media":a.media,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
+                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"support":s.session.support(*id),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"route":a.route,"last":a.last_time,"info":a.info,"mirror":a.mirror,"ring":a.ring,"canRing":a.can_ring,"canPhone":a.can_phone,"phone":a.phone,"alerts":a.alerts,"web":a.web,"media":a.media,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
                 let nearby: Vec<_> = s
                     .hints
                     .iter()
@@ -1139,7 +1163,7 @@ impl Node {
                     .collect();
                 Ok(
                     json!({"id":self.id.to_string(),"peers":peers,"nearby":nearby,"updateKey":update::configured(),"standby":s.standby,"version":concat!(env!("CARGO_PKG_VERSION"),"-dev"),"offline":s.offline,"viewer":self.viewer(),"needsPower":need_power,"transfer":s.transfer,
-                    "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"ring":s.ringing.as_ref().filter(|r|s.visible&&!r.answer.is_closed()&&s.access.get(&r.id).is_some_and(|a|a.ring)).map(|r|r.id.to_string()),"restic":self.restic_present,"relay":self.relay.is_some(),"media":media,"notes":s.notifications}),
+                    "pending":s.pending.as_ref().map(|p|p.peer.to_string()),"discovery":s.discovering,"ring":s.ringing.as_ref().filter(|r|s.visible&&!r.answer.is_closed()&&s.access.get(&r.id).is_some_and(|a|a.ring)).map(|r|r.id.to_string()),"restic":self.restic_present,"relay":self.relay.is_some(),"media":media,"phoneDraft":phone,"notes":s.notifications}),
                 )
             }
             "invite" => {
@@ -1400,6 +1424,9 @@ async fn admin_isolation() -> Result<()> {
         "clip",
         "mediaRequest",
         "localPackage",
+        "phoneDraft",
+        "phoneDecision",
+        "alertCounts",
         "profiles",
         "history",
         "download",

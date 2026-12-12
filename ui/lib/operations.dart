@@ -53,8 +53,13 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
           'Bu kurulumda Restic motoru yok. Yedek alınmadı. Format öncesinde ayrı fiziksel depolama, çevrimdışı anahtar ve doğrulanmış geri yükleme gereklidir.',
         ),
       if (i == 6) ...[
+        if (Platform.isAndroid)
+          PhoneRoom(
+            peers.where((p) => p['support'] != true).toList(),
+            state['phoneDraft'],
+          ),
         const Text(
-          'İşlem sonuçları ve izinli Taiga iletileri. Sistem bildirimleri toplanmaz. Son 50 kayıt oturum boyunca tutulur.',
+          'İşlem sonuçları ve izinli Taiga iletileri. Sistem bildirim metinleri aktarılmaz. Son 50 kayıt oturum boyunca tutulur.',
         ),
         if (notes.isNotEmpty)
           Wrap(
@@ -116,6 +121,8 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
                   if (p['cloud']) 'Cloud',
                   if (p['delegate'] == true) 'Kopya başlatma',
                   if (p['notes']) 'İleti',
+                  if (p['phone'] == true) 'Telefon taslağı',
+                  if (p['alerts'] == true) 'Bildirim özeti',
                   if (p['ring'] == true) 'Çaldırma',
                   if (p['info']) 'Sistem bilgisi',
                   'Şifreli bağlantı',

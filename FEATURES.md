@@ -100,3 +100,5 @@ Android kasa · Sistem belge seçimi, anonim geçici çıktı, süreli tek kulla
 Sistem sesi · Tether tamponu ve dönüşümü, Iroh datagramları, Windows WASAPI ve Android Playback Capture, Flutter çift onayı kaynakta. 25 hedefli test ve FFmpeg döngüsü geçti. Cihaz sesi, hız ve platform bağlaması doğrulanmadı.
 
 Taiga Apps · WinGet tek paket inceleme, sahip parolası, etkileşimli kurulum, güncelleme ve kaldırma ile görünür Android paketi için mağaza bağlantısı eklendi. Beş yetki testi geçti. Windows ve Android çalışma zamanı bekleniyor.
+
+Telefon · Android kullanıcı onaylı SMS taslağı ve çevirici, elle seçilen herkese açık uygulama sayaçları Flutter ve Iroh üzerinden bağlandı. İki motor testi geçti. Sistem izinleri cihaz bekliyor.

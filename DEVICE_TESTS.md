@@ -38,3 +38,6 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 - [ ] İki yönde pano, OTP engeli, geçmiş kapalı varsayılan, silme, şifreli geçmişin yeniden açılması, arka planda ve destek rolünde paylaşım reddi.
 
 - [ ] Windows izole test hesabında güvenilir tek WinGet paketini incele. Uygulamayı gizleme, yanlış parola ve vazgeçme değişiklik başlatmamalı. Kurulum, güncelleme ve kaldırmada görünür Windows onaylarını, yetkisiz isteği ve gerçek çıkış kodlarını doğrula. Android mağazası olmayan profilde dürüst hata.
+
+- [ ] Telefon taslağında geçersiz, kısa ve çoklu alıcı, süre, ekran kilidi, destek, yetki iptali, paylaşım sırasında engel ve Android seçim ekranı. Testte arama başlatma veya SMS gönderme.
+- [ ] Bildirim erişimi reddi/iptali, iş profili, kilit, gizli içerik, SMS, banka, filtreler ve kullanıcı seçimlerini doğrula. Android dinleyicisi tek okuma sonrası ayrılmalı. Boşta bağlantı ve metin aktarımı olmamalı.
