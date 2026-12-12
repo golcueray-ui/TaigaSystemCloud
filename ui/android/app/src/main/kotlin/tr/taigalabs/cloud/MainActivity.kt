@@ -32,6 +32,7 @@ class MainActivity : FlutterActivity() {
         tone = null
     }
 
+    private val apps by lazy { AppCatalog(this) }
     private val trees by lazy { TreeAccess(applicationContext) }
     private var treeResult: MethodChannel.Result? = null
     private var pointer = false
@@ -86,6 +87,19 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "taiga/platform").setMethodCallHandler { call, result ->
+            if (call.method == "apps" || call.method == "appDetails") {
+                if (!started || isFinishing || isDestroyed) {
+                    result.error("apps", "Cihaz kapalı", null)
+                } else if (call.method == "appDetails") {
+                    result.success(runCatching { apps.details(requireNotNull(call.argument<String>("package"))) }.isSuccess)
+                } else worker.execute {
+                    val rows = runCatching { apps.list() }
+                    runOnUiThread {
+                        rows.fold({ result.success(it) }, { result.error("apps", "Liste alınamadı", null) })
+                    }
+                }
+                return@setMethodCallHandler
+            }
             if (call.method == "tree") {
                 val op = call.argument<String>("op").orEmpty()
                 val index = call.argument<Int>("index") ?: 0

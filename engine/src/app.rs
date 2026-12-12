@@ -1,4 +1,5 @@
 mod cache;
+mod catalog;
 mod cloud;
 mod devices;
 mod jobs;
@@ -58,6 +59,7 @@ struct Access {
     route: Option<&'static str>,
     info: bool,
     web: bool,
+    catalog: Option<(Instant, Value)>,
     notes: bool,
     ring: bool,
     can_ring: bool,
@@ -79,6 +81,7 @@ impl Default for Access {
             route: None,
             info: false,
             web: false,
+            catalog: None,
             notes: false,
             ring: false,
             can_ring: false,
@@ -368,6 +371,8 @@ impl Node {
                 self.metrics()
             } else if op == "ring" {
                 self.ring(id).await?
+            } else if op == "apps" {
+                self.consume_catalog(id)?
             } else if op == "webOffer" {
                 self.propose(id, &req)?
             } else if op == "note" {
@@ -379,7 +384,7 @@ impl Node {
                     s.notifications.remove(0);
                 }
                 s.notifications
-                    .push(json!({"id":id.to_string(),"at":jobs::now(),"text":text}));
+                    .push(json!({"id":id.to_string(),"at":jobs::now(),"text":text,"read":false}));
                 json!(true)
             } else if op == "ping" {
                 let state = self.state.lock().unwrap();
@@ -694,6 +699,26 @@ impl Node {
                     self.endpoint().close().await;
                 }
                 self.network_changed.notify_one();
+                Ok(Value::Null)
+            }
+            #[cfg(windows)]
+            "localApps" => {
+                let _slot = self.backups.try_acquire().context("Yerel motor meşgul")?;
+                Ok(json!(
+                    tokio::task::spawn_blocking(recovery::programs).await??
+                ))
+            }
+            "shareApps" => self.share_catalog(peer()?, &msg),
+            "apps" => Ok(self.trusted(peer()?, msg, WAIT).await?.1),
+            "readNotes" | "clearNotes" => {
+                let mut s = self.state.lock().unwrap();
+                if op == "clearNotes" {
+                    s.notifications.clear()
+                } else {
+                    for n in &mut s.notifications {
+                        n["read"] = json!(true);
+                    }
+                }
                 Ok(Value::Null)
             }
             "checkUpdate" => {

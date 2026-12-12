@@ -70,3 +70,6 @@ media_addresses geçti. Aynı bulut makinesindeki iki özel IPv4 adresine bağla
 2026-12-12 · 11 farklı hedefli Rust testi geçti. Ağ modülünde opt_in, bounded_backoff, offline_resets_access ve observe_path. Diğerleri media_addresses, folder_and_export, durable_pause_and_pin, viewer_scope, wake_packet_scope, restore_space ve restore_real_file. Sonuncusu geçici Linux deposunda gerçek Restic 0.20.0 kullandı. Format kontrolü ve Linux app kitaplık/test Clippy (-D warnings) geçti. Tüm test takımı çalıştırılmadı.
 
 TreeAccess, MediaReader ve ProjectionService + GestureService ayrı API 35 Kotlin kontrollerinden geçti. Değişen Dart dosyaları dart_fmt ile ayrıştırıldı. Flutter analiz, MainActivity köprüsü, C++, medya codec ve gerçek donanım sonuçları yok. [Cihaz listesi](DEVICE_TESTS.md).
+
+## 0.6 · kurtarılan çalışma
+Linux üzerinde one_time_catalog testi iki Iroh ucu arasında izinsiz listeleme, onaysız paylaşma, fazladan alanların çıkarılması, tek kullanımlık izin ve iptali doğruladı. AppCatalog.kt Android API 35 tek dosya Kotlin denetimini geçti. Dart kaynakları dart_fmt ile ayrıştırıldı. Windows kayıt defteri, Android kullanıcı arayüzü ve Flutter köprüsü cihaz testi bekliyor.

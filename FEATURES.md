@@ -54,3 +54,5 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 0.6 · Taiga Update yerel sürüm ve imza doğrulaması. signed_release sahte anahtar, geçersiz imza, eski sürüm, yanlış mimari ve farklı içerik reddini doğruladı. Gerçek yayın anahtarı ve kurulum yok.
 
 0.6 · İndirme için iki uçta izin, onay ve iptal testi ile URL, IP, ad ve kuyruk sınırı testi geçti. HTTP içerik akışı, Range, hız ve mobil TLS henüz doğrulanmadı. Uygulama yeniden başlatılınca sürdürme yok.
+
+0.6 · Kaydedilmemiş dört dosya korundu. Taiga Apps yerel arama, Android ayarları, 20 kayıtlık tek kullanımlık 90 saniye paylaşım ve ileti okundu/temizle eklendi. one_time_catalog geçti. Kurulum, kaldırma ve sistem bildirimi eşitlemesi yok.

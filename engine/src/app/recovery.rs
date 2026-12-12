@@ -497,6 +497,20 @@ pub(super) fn inventory(home: &Path, msg: &Value) -> Result<Value> {
     ensure!(msg["confirm"] == true, "Yerel onay gerekli");
     let dst = folder(field(msg, "directory")?)?;
     apart(&dst, home)?;
+    let programs = programs()?;
+    let mut tmp = tempfile::NamedTempFile::new_in(&dst)?;
+    serde_json::to_writer_pretty(
+        &mut tmp,
+        &json!({"format":1,"time":jobs::now(),"programs":programs}),
+    )?;
+    tmp.as_file().sync_all()?;
+    let file = dst.join(format!("TaigaLabs-Programs-{}.json", jobs::now()));
+    tmp.persist_noclobber(&file)?;
+    Ok(json!({"count":programs.len(),"file":file}))
+}
+
+#[cfg(windows)]
+pub(super) fn programs() -> Result<Vec<Value>> {
     let shell = PathBuf::from(std::env::var_os("SystemRoot").context("Windows dizini yok")?)
         .join("System32/WindowsPowerShell/v1.0/powershell.exe");
     let script = r#"
@@ -517,13 +531,5 @@ ConvertTo-Json -InputObject $apps -Compress
     ensure!(output.status.success(), "Program listesi okunamadı");
     let programs: Vec<Value> = serde_json::from_slice(&output.stdout)?;
     ensure!(!programs.is_empty(), "Kayıt bulunamadı");
-    let mut tmp = tempfile::NamedTempFile::new_in(&dst)?;
-    serde_json::to_writer_pretty(
-        &mut tmp,
-        &json!({"format":1,"time":jobs::now(),"programs":programs}),
-    )?;
-    tmp.as_file().sync_all()?;
-    let file = dst.join(format!("TaigaLabs-Programs-{}.json", jobs::now()));
-    tmp.persist_noclobber(&file)?;
-    Ok(json!({"count":programs.len(),"file":file}))
+    Ok(programs)
 }

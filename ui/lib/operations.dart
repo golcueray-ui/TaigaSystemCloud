@@ -17,11 +17,14 @@ final tabs = [
   ('Taiga Vault', Icons.lock_outline),
   ('Taiga Update', Icons.system_update),
   ('Taiga Download', Icons.download_outlined),
+  ('Taiga Apps', Icons.apps),
 ];
 Widget tools(int i, Map state, String? peer, VoidCallback theme) {
   final List peers = state['peers'];
   final List notes = state['notes'];
   final transfer = state['transfer'];
+  if (i == 16)
+    return AppList(peers.where((p) => p['support'] != true).toList());
   if (i == 15)
     return Downloads(peers.where((p) => p["support"] != true).toList());
   if (i == 14) return UpdatePanel(state);
@@ -50,10 +53,41 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
           'Bu kurulumda Restic motoru yok. Yedek alınmadı. Format öncesinde ayrı fiziksel depolama, çevrimdışı anahtar ve doğrulanmış geri yükleme gereklidir.',
         ),
       if (i == 6) ...[
+        const Text(
+          'Yalnız Taiga içi iletiler. Sistem bildirimleri toplanmaz. Son 50 kayıt oturum boyunca tutulur.',
+        ),
+        if (notes.isNotEmpty)
+          Wrap(
+            children: [
+              TextButton(
+                onPressed: () => command('readNotes'),
+                child: const Text('Tümünü okundu işaretle'),
+              ),
+              Builder(
+                builder: (ctx) => TextButton(
+                  onPressed: () async {
+                    if (await details(
+                      ctx,
+                      'İletileri temizle?',
+                      const Text('Bu oturumun ileti geçmişi kaldırılır.'),
+                      accept: 'Temizle',
+                    ))
+                      await command('clearNotes');
+                  },
+                  child: const Text('Temizle'),
+                ),
+              ),
+            ],
+          ),
         if (notes.isEmpty) const Text('Bu oturumda ileti yok.'),
         for (final n in notes.reversed)
           Card(
             child: ListTile(
+              leading: Icon(
+                n['read'] == true
+                    ? Icons.drafts_outlined
+                    : Icons.mark_email_unread_outlined,
+              ),
               title: SelectableText(n['text']),
               trailing: IconButton(
                 tooltip: 'Panoya kopyala',

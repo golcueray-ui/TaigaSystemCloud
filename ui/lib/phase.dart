@@ -345,3 +345,176 @@ class _DownloadsState extends State<Downloads> with Operations<Downloads> {
     ],
   );
 }
+
+class AppList extends StatefulWidget {
+  final List peers;
+  const AppList(this.peers, {super.key});
+  @override
+  State<AppList> createState() => _AppListState();
+}
+
+class _AppListState extends State<AppList> with Operations<AppList> {
+  static const channel = MethodChannel('taiga/platform');
+  String source = '', target = '', query = '';
+  List rows = [];
+  final selected = <int>{};
+  void refreshList() => run(() async {
+    rows = [];
+    selected.clear();
+    final result = source.isNotEmpty
+        ? await command('apps', {'peer': source})
+        : Platform.isAndroid
+        ? await channel.invokeMethod('apps')
+        : await command('localApps');
+    if (result is! List ||
+        result.length > 4096 ||
+        result.any((r) => r is! Map || r['DisplayName'] is! String))
+      throw StateError('Liste okunamadı');
+    rows = result;
+  });
+  void share(bool cancel) => run(() async {
+    final list = [
+      for (final i in selected)
+        {
+          'DisplayName': rows[i]['DisplayName'],
+          'DisplayVersion': rows[i]['DisplayVersion'] ?? '',
+        },
+    ];
+    if (!cancel &&
+        !await details(
+          context,
+          'Tek kullanımlık uygulama listesi',
+          Text(
+            '$target\n90 saniye içinde yalnızca bir kez alabilir.\n\n${list.map((r) => r["DisplayName"]).join("\n")}',
+          ),
+          accept: 'İzin ver',
+        ))
+      return;
+    await command('shareApps', {
+      'peer': target,
+      'confirm': true,
+      'rows': list,
+      'cancel': cancel,
+    });
+    message(
+      cancel
+          ? 'Bekleyen izin kaldırıldı'
+          : 'Seçilen kayıtlar 90 saniye erişime açık',
+    );
+  });
+  @override
+  Widget build(BuildContext context) {
+    final indices = [
+      for (var i = 0; i < rows.length; i++)
+        if (rows[i]['DisplayName'].toString().toLowerCase().contains(
+          query.toLowerCase(),
+        ))
+          i,
+    ];
+    return Column(
+      children: [
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: indices.length + 1,
+            itemBuilder: (ctx, k) {
+              if (k == 0)
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Taiga Apps',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const Text(
+                      'Yalnız isteğiniz üzerine listelenir. Uzak cihazın önce seçili kayıtları paylaşması gerekir.',
+                    ),
+                    choosePeer(widget.peers, source, (v) {
+                      if (!busy)
+                        setState(() {
+                          source = v ?? '';
+                          rows = [];
+                          selected.clear();
+                        });
+                    }, local: 'Bu cihaz'),
+                    FilledButton.icon(
+                      onPressed: busy ? null : refreshList,
+                      icon: const Icon(Icons.refresh),
+                      label: Text(
+                        source.isEmpty
+                            ? 'Uygulamaları listele'
+                            : 'İzinli listeyi al',
+                      ),
+                    ),
+                    TextField(
+                      decoration: const InputDecoration(
+                        labelText: 'Uygulama ara',
+                      ),
+                      onChanged: (v) => setState(() => query = v),
+                    ),
+                    if (source.isEmpty && widget.peers.isNotEmpty) ...[
+                      const Text('Seçili ad ve sürümleri paylaş · en fazla 20'),
+                      choosePeer(widget.peers, target, (v) {
+                        if (!busy) setState(() => target = v ?? '');
+                      }),
+                      Wrap(
+                        children: [
+                          TextButton(
+                            onPressed:
+                                busy || target.isEmpty || selected.isEmpty
+                                ? null
+                                : () => share(false),
+                            child: Text('Paylaş (${selected.length})'),
+                          ),
+                          TextButton(
+                            onPressed: busy || target.isEmpty
+                                ? null
+                                : () => share(true),
+                            child: const Text('İzni kaldır'),
+                          ),
+                        ],
+                      ),
+                    ],
+                    status,
+                  ],
+                );
+              final i = indices[k - 1];
+              final row = rows[i];
+              return ListTile(
+                title: Text(row['DisplayName']),
+                subtitle: Text('${row["DisplayVersion"] ?? "—"}'),
+                leading: source.isEmpty
+                    ? Checkbox(
+                        value: selected.contains(i),
+                        onChanged: busy
+                            ? null
+                            : (v) => setState(() {
+                                if (v == true && selected.length < 20) {
+                                  selected.add(i);
+                                } else {
+                                  selected.remove(i);
+                                }
+                              }),
+                      )
+                    : null,
+                trailing: source.isEmpty && Platform.isAndroid
+                    ? IconButton(
+                        icon: const Icon(Icons.settings),
+                        tooltip: 'Android uygulama bilgileri',
+                        onPressed: () => run(() async {
+                          if (await channel.invokeMethod('appDetails', {
+                                'package': row['package'],
+                              }) !=
+                              true)
+                            throw StateError('Ayarlar açılamadı');
+                        }),
+                      )
+                    : null,
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
