@@ -16,11 +16,14 @@ final tabs = [
   ('Uzaktan erişim', Icons.screen_share_outlined),
   ('Taiga Vault', Icons.lock_outline),
   ('Taiga Update', Icons.system_update),
+  ('Taiga Download', Icons.download_outlined),
 ];
 Widget tools(int i, Map state, String? peer, VoidCallback theme) {
   final List peers = state['peers'];
   final List notes = state['notes'];
   final transfer = state['transfer'];
+  if (i == 15)
+    return Downloads(peers.where((p) => p["support"] != true).toList());
   if (i == 14) return UpdatePanel(state);
   if (i == 13)
     return Platform.isWindows

@@ -11,6 +11,7 @@ mod recovery;
 mod screen;
 mod sync;
 mod update;
+mod web;
 use crate::{
     discovery, files,
     invite::{Gate, Invite},
@@ -56,6 +57,7 @@ struct Access {
     latency: Option<u64>,
     route: Option<&'static str>,
     info: bool,
+    web: bool,
     notes: bool,
     ring: bool,
     can_ring: bool,
@@ -76,6 +78,7 @@ impl Default for Access {
             latency: None,
             route: None,
             info: false,
+            web: false,
             notes: false,
             ring: false,
             can_ring: false,
@@ -116,6 +119,8 @@ pub struct Node {
     places_lock: Mutex<()>,
     backups: Semaphore,
     incoming: Arc<Semaphore>,
+    web: Mutex<web::Intake>,
+    web_slot: Semaphore,
     uploads: Semaphore,
     cloud_write: Semaphore,
     replication: Semaphore,
@@ -185,6 +190,8 @@ impl Node {
             places_lock: Mutex::default(),
             backups: Semaphore::new(1),
             incoming: Arc::new(Semaphore::new(8)),
+            web: Default::default(),
+            web_slot: Semaphore::new(1),
             uploads: Semaphore::new(1),
             cloud_write: Semaphore::new(1),
             replication: Semaphore::new(1),
@@ -361,6 +368,8 @@ impl Node {
                 self.metrics()
             } else if op == "ring" {
                 self.ring(id).await?
+            } else if op == "webOffer" {
+                self.propose(id, &req)?
             } else if op == "note" {
                 let text = field(&req, "text")?;
                 ensure!(!text.is_empty() && text.len() <= 2048, "İleti boyutu");
@@ -680,6 +689,7 @@ impl Node {
                     }
                 }
                 if offline {
+                    self.web.lock().unwrap().stop_all();
                     self.stop_screen();
                     self.endpoint().close().await;
                 }
@@ -690,6 +700,13 @@ impl Node {
                 let _slot = self.backups.try_acquire().context("Motor meşgul")?;
                 tokio::task::spawn_blocking(move || update::check(&msg)).await?
             }
+            "webOffer" if msg["peer"].is_null() => self.propose(self.id, &msg),
+            "webOffer" => Ok(self.trusted(peer()?, msg, WAIT).await?.1),
+            "webRun" => self.web_run(msg).await,
+            "webPause" | "webCancel" => {
+                self.web_control(msg["id"].as_u64().context("İş numarası")?, op)
+            }
+            "webList" => Ok(self.web.lock().unwrap().report()),
             "vault" => self.personal(msg).await,
             "wakeLan" => self.wake_lan(&msg),
             "rule" => self.rule(peer()?, &msg),
@@ -768,6 +785,13 @@ impl Node {
                         a.mirror = msg["enabled"] == true;
                     }
                     "ring" => a.ring = msg["enabled"] == true,
+                    "web" => {
+                        a.web = msg["enabled"] == true;
+                        if !a.web {
+                            a.lease.cancel();
+                            a.lease = CancellationToken::new();
+                        }
+                    }
                     "notes" => a.notes = msg["enabled"] == true,
                     _ => bail!("Yetki tanımsız"),
                 }
@@ -886,7 +910,7 @@ impl Node {
                 {
                     s.pending = None;
                 }
-                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"support":s.session.support(*id),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"route":a.route,"last":a.last_time,"info":a.info,"mirror":a.mirror,"ring":a.ring,"canRing":a.can_ring,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
+                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"support":s.session.support(*id),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"route":a.route,"last":a.last_time,"info":a.info,"mirror":a.mirror,"ring":a.ring,"canRing":a.can_ring,"web":a.web,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
                 let nearby: Vec<_> = s
                     .hints
                     .iter()

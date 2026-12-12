@@ -70,3 +70,7 @@ Taşınabilir ikili biçim TAIGAV01, 16 bayt rastgele tuz, 19 bayt rastgele STRE
 ## Taiga Update · çevrimdışı denetim
 
 TAIGA_RELEASE_PUBLIC_KEY derleme ortamında tanımlanmış, yalnız sürüm imzası için ayrılmış Ed25519 açık anahtarıdır. Özel anahtar repoya veya istemciye girmez. Bu sürümde pin tanımlanmadı. Yokluğunda kontrol kapalıdır. İmza 64 ham bayt ve girdi en çok 16 KiB özgün UTF-8 JSON baytlarıdır. Alanlar product (TaigaSystemCloud), version (kararlı SemVer), platform ve arch (Rust OS ve ARCH), bytes, blake3 (hex), changes. Paket çalıştırılmaz. Dağıtım öncesinde yeniden doğrulama, işletim sistemi imzası, anahtar döndürme, kalıcı geri sürüm koruması ve kurtarma gereklidir.
+
+## HTTPS indirme kuyruğu
+
+Yalnız HTTPS 443 ve genel IPv4 alan adı. DNS sonucundan tek adres sabitlenir. Yönlendirme ve proxy kapalı. Yerel kullanıcı her indirme ve sürdürme için göndereni, bağlantıyı, adı ve BLAKE3 değerini denetler. Gönderenin verdiği özet kaynağın güvenilirliğini kanıtlamaz. Gizli URL göndermeyin. İçerik çalıştırılmaz. İndirme alanı yönetilen gelen kutusudur. Kuyruk 12 kayıtla ve gönderen başına 4 kayıtla sınırlı, tek etkin görev, hedef hız 4 MiB/sn. İptal veya oturum sonu kısmi veriyi kaybettirebilir. Zorla süreç sonlandırmada geçici dosyaların temizliği bekliyor. TLS için mevcut ring sağlayıcısının kuantum sonrası anahtar değişimi desteği yok.

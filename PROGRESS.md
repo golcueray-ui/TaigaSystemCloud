@@ -107,3 +107,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.6 · Taiga Vault tek dosya RustCrypto STREAM, şifreli ad ve parola başına işlem. vault_stream yanlış parola, kesinti, geri açma ve çakışmada geçti. Windows UI doğrulanmadı, Android güvenli giriş çıkış bekliyor.
 
 0.6 · Taiga Update yerel sürüm ve imza doğrulaması. signed_release sahte anahtar, geçersiz imza, eski sürüm, yanlış mimari ve farklı içerik reddini doğruladı. Gerçek yayın anahtarı ve kurulum yok.
+
+0.6 · İndirme için iki uçta izin, onay ve iptal testi ile URL, IP, ad ve kuyruk sınırı testi geçti. HTTP içerik akışı, Range, hız ve mobil TLS henüz doğrulanmadı. Uygulama yeniden başlatılınca sürdürme yok.

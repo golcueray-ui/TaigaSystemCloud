@@ -165,3 +165,183 @@ class _UpdatePanelState extends State<UpdatePanel>
     ],
   );
 }
+
+class Downloads extends StatefulWidget {
+  final List peers;
+  const Downloads(this.peers, {super.key});
+  @override
+  State<Downloads> createState() => _DownloadsState();
+}
+
+class _DownloadsState extends State<Downloads> with Operations<Downloads> {
+  final url = TextEditingController(),
+      name = TextEditingController(),
+      hash = TextEditingController();
+  String? target;
+  List jobs = [];
+  Timer? timer;
+  @override
+  void initState() {
+    super.initState();
+    run(load);
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    url.dispose();
+    name.dispose();
+    hash.dispose();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    jobs = await command('webList');
+    timer?.cancel();
+    if (mounted && jobs.any((j) => j['status'] == 'running')) {
+      timer = Timer(const Duration(seconds: 1), () {
+        if (mounted &&
+            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed)
+          run(load);
+      });
+    }
+  }
+
+  Future<void> submit() async {
+    if (target != null &&
+        target != '' &&
+        !await details(
+          context,
+          'İndirme isteğini gönder?',
+          Text(
+            'URL, ad ve özet seçili cihaza gönderilir. Gizli bağlantı kullanmayın.\n$target',
+          ),
+          accept: 'Gönder',
+        ))
+      return;
+    await command('webOffer', {
+      'peer': target == '' ? null : target,
+      'url': url.text.trim(),
+      'name': name.text.trim(),
+      'hash': hash.text.trim(),
+    });
+    url.clear();
+    name.clear();
+    hash.clear();
+    message('Hedefte onay bekliyor');
+    await load();
+  }
+
+  void control(Map j, String op) => run(() async {
+    if (op == 'webRun') {
+      if (!await details(
+        context,
+        'Gelen kutusuna indir?',
+        SelectableText(
+          "Gönderen · ${j['peer']}\n${j['url']}\n${j['name']}\nBLAKE3 · ${j['hash']}\nKaynağa güveniyorsanız onaylayın. Dosya otomatik açılmaz.",
+        ),
+        accept: 'İndir',
+      ))
+        return;
+      unawaited(
+        command(op, {'id': j['id'], 'confirm': true})
+            .then<void>(
+              (_) {
+                message('Dosya doğrulandı');
+              },
+              onError: (Object e) {
+                message('$e');
+              },
+            )
+            .whenComplete(() {
+              if (mounted) run(load);
+            }),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    } else {
+      await command(op, {'id': j['id']});
+    }
+    await load();
+  });
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      Text('Taiga Download', style: Theme.of(context).textTheme.headlineSmall),
+      const Text(
+        'Yalnızca doğrudan HTTPS bağlantıları. Bir indirme, en çok 4 MiB/sn hedefi. Kuyruk bu oturuma aittir.',
+      ),
+      choosePeer(
+        widget.peers,
+        target,
+        (id) => setState(() => target = id),
+        local: 'Bu cihaz',
+      ),
+      for (final item in [
+        (url, 'HTTPS adresi'),
+        (name, 'Dosya adı'),
+        (hash, 'Beklenen BLAKE3 · 64 hane'),
+      ])
+        TextField(
+          controller: item.$1,
+          decoration: InputDecoration(labelText: item.$2),
+          autocorrect: false,
+        ),
+      Wrap(
+        children: [
+          FilledButton(
+            onPressed: busy ? null : () => run(submit),
+            child: const Text('Onaya gönder'),
+          ),
+          TextButton(
+            onPressed: busy ? null : () => run(load),
+            child: const Text('Kuyruğu yenile'),
+          ),
+        ],
+      ),
+      status,
+      for (final j in jobs)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(j['name'], style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  "${short(j['peer'])} · ${const {'pending': 'Onay bekliyor', 'running': 'İndiriliyor', 'paused': 'Duraklatıldı', 'failed': 'Başarısız', 'done': 'Doğrulandı'}[j['status']]}",
+                ),
+                if (j['total'] > 0) ...[
+                  LinearProgressIndicator(value: j['done'] / j['total']),
+                  Text(
+                    "${size(j['done'])} / ${size(j['total'])} · ${j['eta'] ?? '—'} sn",
+                  ),
+                ],
+                if (j['error'] != null) Text(j['error']),
+                Wrap(
+                  children: [
+                    if (j['status'] == 'running')
+                      TextButton(
+                        onPressed: () => control(j, 'webPause'),
+                        child: const Text('Duraklat'),
+                      )
+                    else if (j['status'] != 'done')
+                      TextButton(
+                        onPressed: () => control(j, 'webRun'),
+                        child: const Text('İncele ve başlat'),
+                      ),
+                    TextButton(
+                      onPressed: () => control(j, 'webCancel'),
+                      child: Text(
+                        j['status'] == 'done' ? 'Kaydı kaldır' : 'İptal',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
+}

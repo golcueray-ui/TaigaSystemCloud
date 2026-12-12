@@ -451,6 +451,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   String? selected;
   static const grants = {
+    "web": "Onay bekleyen HTTPS indirme isteği gönderme",
     'mirror': 'Çalışma alanından eşitleme',
     'notes': 'İleti alımı',
     'ring': 'Uygulama öndeyken 12 saniyeye kadar çaldırma',
