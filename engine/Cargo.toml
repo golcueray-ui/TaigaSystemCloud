@@ -6,7 +6,7 @@ publish = false
 
 [features]
 default = []
-app = ["dep:serde","dep:iroh-blobs","dep:cap-std","dep:fs2","dep:serde_json","dep:futures-util","dep:tokio-util","dep:blake3","dep:socket2","dep:if-addrs","dep:jni","dep:windows-sys"]
+app = ["dep:rustix","dep:serde","dep:iroh-blobs","dep:cap-std","dep:fs2","dep:serde_json","dep:futures-util","dep:tokio-util","dep:blake3","dep:socket2","dep:if-addrs","dep:jni","dep:windows-sys"]
 
 [dependencies]
 serde = {version="1", features=["derive"], optional=true}
@@ -34,10 +34,13 @@ zeroize = "1"
 jni = { version = "0.21", optional = true }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation"], optional = true }
+windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation","Win32_Storage_FileSystem"], optional = true }
 
 [profile.dev]
 debug = 0
 
 [profile.dev.package.argon2]
 opt-level = 3
+
+[target.'cfg(any(target_os = "android",target_os = "linux"))'.dependencies]
+rustix = {version="=1.1.6",features=["fs"],optional=true}

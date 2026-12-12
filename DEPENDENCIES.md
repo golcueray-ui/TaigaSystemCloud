@@ -49,3 +49,5 @@ cargo-audit 0.23.0 taramasında ilk age denemesi x25519-dalek üzerinden curve25
 ## 0.4
 
 Restic v0.20.0 CLI BSD-2-Clause. Uygulama sadece kendi dizinindeki engines/restic(.exe) yolunu kullanır. Linux testi için doğrulanmış hazır motor geçici dizindeydi. Dağıtımda sabit sürüm, doğrulanmış imza ve sağlama toplamı ile motoru ekle. Rest Server ayrı bir isteğe bağlı HTTPS depo hedefi. Iroh tabanlı çoğaltma için ikinci Syncthing kimliği eklenmedi. Serde 1.0.230 MIT veya Apache-2.0 kuyruk için doğrudan kullanılır.
+
+0.4 klasör taşıma işlemleri için zaten Cargo.lock içinde bulunan rustix 1.1.6 doğrudan kullanılır. Linux ve Android hedeflerinde fs özelliğiyle renameat2 NOREPLACE, Windows tarafında mevcut windows-sys 0.61.2 MoveFileExW. Kilide yeni paket eklenmedi. Sürüm güncellemesinde hedef testleri ve duyuru kontrolü gerekli.

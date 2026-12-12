@@ -51,3 +51,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.10 scripts/prepare-ui.py ile yeni geçici runner hazırlığı ve açılış widget testleri yazıldı. Betiğin dosya dönüşümü örnek şablonda kontrol edildi. Flutter create, pub, test ve platform çıktıları çalıştırılmadı.
 
 0.4.11 Kesintiden kalan dört dosya incelendi. Ağ durdurma, açık yetkileri ve daveti sıfırlama, tekrar başlatmada güveni koruma kaydedildi. offline_resets_access geçti.
+
+0.4.12 Çalışma alanında klasör kopyalama, atomik taşıma ve geri alma. Üç Linux dosya testi geçti. Android renameat2 ve Windows MoveFileExW cihaz doğrulaması bekliyor.

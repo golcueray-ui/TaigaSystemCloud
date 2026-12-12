@@ -216,6 +216,7 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
   String area = 'workspace', path = '', filter = '';
   List rows = [];
   final marked = <String>{};
+  bool editable = false;
   bool get remote => widget.peer != null;
   String join(String n) => path.isEmpty ? n : '$path/$n';
   @override
@@ -230,7 +231,9 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
     Map<String, dynamic> extra = const {},
   ]) => command(
     remote
-        ? (const ['list', 'preview'].contains(action) ? action : 'edit')
+        ? (const ['list', 'browse', 'preview'].contains(action)
+              ? action
+              : 'edit')
         : 'local',
     {
       'area': area == 'trash' ? 'workspace' : area,
@@ -243,10 +246,28 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
   Future<void> load() async {
     marked.clear();
     rows = [];
+    editable = false;
+    if (remote) {
+      try {
+        final result = await request('browse', path);
+        if (mounted)
+          setState(() {
+            rows = result['rows'];
+            editable = result['editable'] == true;
+          });
+        return;
+      } catch (_) {
+        // Older peers implement only list. Fall back to read-only browsing.
+      }
+    }
     final list = area == 'trash'
         ? await request('trashList', 'trash')
         : await request('list', path);
-    if (mounted) setState(() => rows = list as List);
+    if (mounted)
+      setState(() {
+        rows = list as List;
+        editable = !remote && area == "workspace";
+      });
   }
 
   void open(String next, [String? section]) => run(() async {
@@ -409,7 +430,7 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                   onPressed: () => open(path),
                   icon: const Icon(Icons.refresh),
                 ),
-                if (area == 'workspace')
+                if (editable)
                   PopupMenuButton<String>(
                     onSelected: (op) => action(op),
                     itemBuilder: (_) => [
@@ -475,24 +496,23 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                                 ? Icons.folder_outlined
                                 : Icons.insert_drive_file_outlined,
                           ),
-                    onTap: folder
+                    onTap: area == 'trash'
+                        ? () => action('restore', file)
+                        : folder
                         ? () => open(file)
-                        : () => action(
-                            area == 'trash' ? 'restore' : 'preview',
-                            file,
-                          ),
-                    trailing: folder
-                        ? (remote
-                              ? IconButton(
-                                  tooltip: 'Klasörü indir',
-                                  onPressed: () => action('tree', file),
-                                  icon: const Icon(Icons.download),
-                                )
-                              : null)
+                        : () => action('preview', file),
+                    trailing: folder && !editable && !remote && area != 'trash'
+                        ? null
                         : PopupMenuButton<String>(
                             onSelected: (op) => action(op, file),
                             itemBuilder: (_) => [
-                              if (!remote &&
+                              if (folder && remote)
+                                const PopupMenuItem(
+                                  value: 'tree',
+                                  child: Text('Klasörü indir'),
+                                ),
+                              if (!folder &&
+                                  !remote &&
                                   area != 'trash' &&
                                   (Platform.isWindows ||
                                       FilePicker.supportsSaveFileFromStream))
@@ -500,7 +520,7 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                                   value: 'export',
                                   child: Text('Dışa aktar'),
                                 ),
-                              if (remote)
+                              if (remote && !folder)
                                 const PopupMenuItem(
                                   value: 'save',
                                   child: Text('Farklı indir'),
@@ -510,12 +530,12 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                                   value: 'restore',
                                   child: Text('Geri al'),
                                 )
-                              else
+                              else if (!folder)
                                 const PopupMenuItem(
                                   value: 'preview',
                                   child: Text('Önizle'),
                                 ),
-                              if (area == 'workspace') ...const [
+                              if (editable) ...const [
                                 PopupMenuItem(
                                   value: 'copy',
                                   child: Text('Kopyala'),

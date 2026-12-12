@@ -8,6 +8,7 @@ use std::{
 
 fn parent(root: &Dir, path: &str) -> Result<(Dir, String)> {
     ensure!(!path.starts_with('/'), "Mutlak yol kabul edilmez");
+    ensure!(!path.contains("//"), "Boş yol bileşeni");
     let (prefix, name) = path.rsplit_once('/').unwrap_or(("", path));
     files::filename(name)?;
     let dir = if prefix.is_empty() {
@@ -24,18 +25,107 @@ fn digest(dir: &Dir, path: &str) -> Result<blake3::Hash> {
         .update_reader(dir.open(p)?)?
         .finalize())
 }
+// The destination must not be replaced even when created by another process
+// between validation and publication.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn publish(from: &Dir, x: &str, to: &Dir, y: &str) -> Result<()> {
+    rustix::fs::renameat_with(from, x, to, y, rustix::fs::RenameFlags::NOREPLACE)?;
+    Ok(())
+}
+#[cfg(windows)]
+fn publish(from: &Dir, x: &str, to: &Dir, y: &str) -> Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{GetFinalPathNameByHandleW, MoveFileExW};
+    fn path(dir: &Dir, name: &str) -> Result<Vec<u16>> {
+        files::filename(name)?;
+        let mut buf = vec![0u16; 32768];
+        // The directory handle stays live for the duration of both API calls.
+        let n = unsafe {
+            GetFinalPathNameByHandleW(dir.as_raw_handle(), buf.as_mut_ptr(), buf.len() as u32, 0)
+        } as usize;
+        ensure!(n > 0 && n < buf.len(), "Windows klasör yolu alınamadı");
+        buf.truncate(n);
+        buf.push(92);
+        buf.extend(name.encode_utf16());
+        buf.push(0);
+        Ok(buf)
+    }
+    let src = path(from, x)?;
+    let dest = path(to, y)?;
+    // No REPLACE_EXISTING and no cross-volume copy/delete fallback.
+    if unsafe { MoveFileExW(src.as_ptr(), dest.as_ptr(), 0) } == 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    Ok(())
+}
+#[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
+fn publish(_: &Dir, _: &str, _: &Dir, _: &str) -> Result<()> {
+    bail!("Bu sistemde atomik taşıma desteklenmiyor")
+}
+
 fn relocate(from: &Dir, src: &str, to: &Dir, dest: &str) -> Result<()> {
     let (a, x) = parent(from, src)?;
     let (b, y) = parent(to, dest)?;
-    let hash = digest(&a, &x)?;
-    // Atomic create-if-absent; an unsupported hard link must leave the source alone.
-    a.hard_link(&x, &b, &y)?;
-    ensure!(
-        hash == digest(&b, &y)? && hash == digest(&a, &x)?,
-        "Dosya değişti, kaynak korundu"
-    );
-    a.remove_file(&x)?;
+    let p = files::relative(&a, &x)?;
+    let meta = a.symlink_metadata(p)?;
+    ensure!(meta.is_file() || meta.is_dir(), "Dosya veya klasör gerekli");
+    publish(&a, &x, &b, &y)
+}
+
+fn copy_contents(from: &Dir, name: &str, to: &Dir, out: &str, depth: u32) -> Result<()> {
+    ensure!(depth < 64, "Klasör ağacı çok derin");
+    let path = files::relative(from, name)?;
+    let meta = from.symlink_metadata(&path)?;
+    if meta.is_dir() {
+        let input = from.open_dir(path)?;
+        to.create_dir(out)?;
+        let output = to.open_dir(out)?;
+        for entry in input.entries()? {
+            let name = entry?
+                .file_name()
+                .into_string()
+                .map_err(|_| anyhow::anyhow!("Ad okunamadı"))?;
+            copy_contents(&input, &name, &output, &name, depth + 1)?;
+        }
+    } else {
+        ensure!(meta.is_file(), "Desteklenmeyen dosya");
+        let mut input = from.open(path)?;
+        let mut output = to.open_with(out, OpenOptions::new().create_new(true).write(true))?;
+        let count = std::io::copy(&mut input, &mut output)?;
+        output.sync_all()?;
+        drop(output);
+        ensure!(
+            count == meta.len() && digest(from, name)? == digest(to, out)?,
+            "Kopya doğrulanamadı"
+        );
+    }
     Ok(())
+}
+
+fn copy_entry(root: &Dir, path: &str, target: &str) -> Result<()> {
+    use chacha20poly1305::aead::{OsRng, rand_core::RngCore};
+    let (src, name) = parent(root, path)?;
+    let (dst, dest) = parent(root, target)?;
+    ensure!(
+        !target
+            .to_lowercase()
+            .starts_with(&format!("{}/", path.to_lowercase())),
+        "Klasör kendisine kopyalanamaz"
+    );
+    let mut bytes = [0u8; 16];
+    OsRng
+        .try_fill_bytes(&mut bytes)
+        .map_err(|_| anyhow::anyhow!("Geçici ad üretilemedi"))?;
+    // Sibling staging avoids recursing into the new directory during a copy.
+    let stage = format!(".taiga-{}", data_encoding::HEXLOWER.encode(&bytes));
+    src.create_dir(&stage)?;
+    let scratch = src.open_dir(&stage)?;
+    let result = copy_contents(&src, &name, &scratch, "content", 0)
+        .and_then(|()| publish(&scratch, "content", &dst, &dest));
+    drop(scratch);
+    // Only the private, randomly named staging area may be removed.
+    src.remove_dir_all(stage)?;
+    result
 }
 fn edit(root: &Dir, trash: &Dir, req: &Value) -> Result<Value> {
     let path = field(req, "path")?;
@@ -48,16 +138,7 @@ fn edit(root: &Dir, trash: &Dir, req: &Value) -> Result<Value> {
             f.write_all(req["text"].as_str().unwrap_or_default().as_bytes())?;
             f.sync_all()?;
         }
-        "copy" => {
-            let (dst, dest) = parent(root, field(req, "dest")?)?;
-            let hash = digest(&dir, &name)?;
-            let mut reader = dir.open(name)?;
-            let mut output =
-                dst.open_with(&dest, OpenOptions::new().write(true).create_new(true))?;
-            std::io::copy(&mut reader, &mut output)?;
-            output.sync_all()?;
-            ensure!(hash == digest(&dst, &dest)?, "Kopya doğrulanamadı");
-        }
+        "copy" => copy_entry(root, path, field(req, "dest")?)?,
         "move" => relocate(root, path, root, field(req, "dest")?)?,
         "trash" => {
             ensure!(req["confirm"] == true, "Silme onayı gerekli");
@@ -298,6 +379,33 @@ async fn folder_and_export() -> Result<()> {
     for n in [a, b] {
         n.endpoint().close().await;
         n.store.shutdown().await?;
+    }
+    Ok(())
+}
+
+#[test]
+fn directory_transactions() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let dir = Dir::open_ambient_dir(tmp.path(), cap_std::ambient_authority())?;
+    dir.create_dir("trash")?;
+    let trash = dir.open_dir("trash")?;
+    let run = |v| edit(&dir, &trash, &v);
+    dir.create_dir_all("docs/empty")?;
+    dir.write("docs/data", "bir")?;
+    run(json!({"action":"copy","path":"docs","dest":"copy"}))?;
+    assert!(dir.open_dir("copy/empty").is_ok());
+    assert_eq!(dir.read_to_string("copy/data")?, "bir");
+    assert!(run(json!({"action":"copy","path":"docs","dest":"docs/inside"})).is_err());
+    assert!(run(json!({"action":"move","path":"docs","dest":"copy"})).is_err());
+    run(json!({"action":"move","path":"docs","dest":"new"}))?;
+    let deleted = run(json!({"action":"trash","path":"new","confirm":true}))?;
+    run(json!({"action":"restore","path":deleted,"dest":"restored"}))?;
+    assert_eq!(dir.read_to_string("restored/data")?, "bir");
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(tmp.path(), tmp.path().join("copy/link"))?;
+        assert!(run(json!({"action":"copy","path":"copy","dest":"blocked"})).is_err());
+        assert!(!dir.exists("blocked"));
     }
     Ok(())
 }

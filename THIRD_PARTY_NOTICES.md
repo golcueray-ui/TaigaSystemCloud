@@ -15,3 +15,5 @@ Iroh, Tokio, RustCrypto, zeroize, tempfile, anyhow ve rpassword lisans envanteri
 0.3 Rust eklemelerinde iroh-blobs, cap-std, fs2, futures-util, socket2, jni, windows-sys ve serde_json MIT veya Apache-2.0 seçeneklerine sahip. BLAKE3 Apache-2.0 seçeneğine sahip. if-addrs MIT veya BSD-3-Clause. data-encoding ve tokio-util MIT. Flutter kaynaklarındaki ffi, mobile_scanner ve qr_flutter BSD tarzı lisanslar, file_picker MIT. Yayın öncesi gerçek geçişli paketler, platform kamera bileşenleri, lisans metinleri ve telifleri dahil edilmeli.
 
 Restic v0.20.0 BSD-2-Clause. Motor henüz paketlenmedi. Yayın paketine upstream telif ve lisans dosyaları dahil edilmeli.
+
+rustix 1.1.6 için Apache-2.0 seçeneği kullanılır. Upstream lisans seçenekleri Apache-2.0 WITH LLVM-exception, Apache-2.0 ve MIT. Dağıtım öncesi upstream telifleri ve tam Apache-2.0 metni pakete eklenmeli.

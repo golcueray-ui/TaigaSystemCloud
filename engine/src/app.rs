@@ -317,6 +317,16 @@ impl Node {
                 let path = field(&req, "path")?;
                 match op {
                     "list" => root.list(path)?,
+                    "browse" => {
+                        let can_edit = self
+                            .state
+                            .lock()
+                            .unwrap()
+                            .access
+                            .get(&id)
+                            .is_some_and(|a| a.edit);
+                        json!({"rows":root.list(path)?,"editable":can_edit})
+                    }
                     "edit" => self.remote_edit(id, &req)?,
                     "preview" => {
                         root.check(path)?;
@@ -628,7 +638,7 @@ impl Node {
                 Ok(json!(self.walk(id, "", &term, 200).await?))
             }
             "local" => self.local_file(&msg),
-            "edit" | "preview" => {
+            "browse" | "edit" | "preview" => {
                 let (_, v) = self.trusted(peer()?, msg, WAIT).await?;
                 Ok(v)
             }

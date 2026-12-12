@@ -3299,6 +3299,7 @@ dependencies = [
  "iroh-blobs",
  "jni 0.21.1",
  "rpassword",
+ "rustix",
  "serde",
  "serde_json",
  "socket2",

@@ -44,3 +44,5 @@ Otomatik yedek · 1, 6 veya 24 saatte tekrar, yalnızca ilk başarılı işlem s
 Platformlar · Runner hazırlama betiği ve iki genişlik için Flutter testi kaynakta. Gerçek Flutter şablonu ve native yerleşim denenmedi.
 
 Ağ durdurma · Linux testi geçti. Flutter düğmesi ve gerçek Wi-Fi geçişi doğrulanmadı.
+
+Klasör düzenleme · Linux testinde iç içe boş klasör, kopya doğrulama, hedef çakışması, sembolik bağ reddi ve çöp kutusundan dönüş geçti. Uzak Flutter menüsü izin sorguluyor.
