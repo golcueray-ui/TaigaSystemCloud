@@ -738,6 +738,27 @@ impl Node {
                 Ok(Value::Null)
             }
             #[cfg(windows)]
+            "localUpdates" => {
+                ensure!(
+                    msg["confirm"] == true
+                        && msg["peer"].is_null()
+                        && self.state.lock().unwrap().visible,
+                    "Yerel onay gerekli"
+                );
+                let _slot = self.backups.try_acquire().context("Yerel motor meşgul")?;
+                let result = tokio::task::spawn_blocking(catalog::check_apps).await?;
+                self.state.lock().unwrap().notice(
+                    self.id,
+                    "Taiga Apps",
+                    if result.is_ok() {
+                        "WinGet listesi alındı"
+                    } else {
+                        "WinGet kontrolü başarısız"
+                    },
+                );
+                Ok(json!(result?))
+            }
+            #[cfg(windows)]
             "localApps" => {
                 let _slot = self.backups.try_acquire().context("Yerel motor meşgul")?;
                 Ok(json!(

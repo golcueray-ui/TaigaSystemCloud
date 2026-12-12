@@ -358,6 +358,31 @@ class _AppListState extends State<AppList> with Operations<AppList> {
   String source = '', target = '', query = '';
   List rows = [];
   final selected = <int>{};
+  void checkUpdates() => run(() async {
+    if (!await details(
+          context,
+          'WinGet güncellemelerini denetle?',
+          const Text(
+            'Bu bilgisayardaki Windows Uygulama Yükleyicisi internet üzerinden winget kaynağını sorgulayabilir. Sonuç yalnız burada gösterilir. Kurulum yapılmaz.',
+          ),
+          accept: 'Listele',
+        ) ||
+        !mounted)
+      return;
+    final report = await command('localUpdates', {'confirm': true});
+    if (mounted)
+      await details(
+        context,
+        'WinGet · kullanılabilir güncellemeler',
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SelectableText(
+            report,
+            style: const TextStyle(fontFamily: 'monospace'),
+          ),
+        ),
+      );
+  });
   void refreshList() => run(() async {
     rows = [];
     selected.clear();
@@ -446,6 +471,12 @@ class _AppListState extends State<AppList> with Operations<AppList> {
                             : 'İzinli listeyi al',
                       ),
                     ),
+                    if (Platform.isWindows && source.isEmpty)
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : checkUpdates,
+                        icon: const Icon(Icons.update),
+                        label: const Text('WinGet güncellemelerini denetle'),
+                      ),
                     TextField(
                       decoration: const InputDecoration(
                         labelText: 'Uygulama ara',

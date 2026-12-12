@@ -125,3 +125,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.6.1 · Yerel video kuyruğu geri bildirimi, bit hızı uyarlaması ve izleyicisiz 30 saniye sonunda kapanma eklendi. İki Rust video testi, Clippy ve üç Kotlin dosyasının API 35 kontrolü geçti. Fiziksel kodek, JNI ve kaynak ölçümü bekliyor.
 
 0.6 · Elle teşhiste üç istekten yanıt veren bağlantıların anlık QUIC kayıp ve gönderim sayıları gösterilir. observe_path yerel iki uçta yol, adres gizliliği, sayaçlar ve sürüm için geçti. Relay ve dış internet doğrulanmadı.
+
+0.6 · Taiga Apps yerel WinGet sorgusu eklendi. listing_only, one_time_catalog, isolated_limits ve Clippy geçti. Windows sorgusu denenmedi. Paket değiştirme ve uzak kurulum yok.
