@@ -80,3 +80,9 @@ Copyright (C) 2018-2026 Romain Vimont
 ### PhoneBox
 Copyright (c) 2026 Ersin KOÇ. [MIT License](engine/licenses/PhoneBox-MIT.txt).
 engine/src/app/dashboard.rs is a TaigaLabs Rust adaptation of gridForViewport, portraitLayout, portraitSize and widget-based demand checks from ersinkoc/phonebox 2c455b7d5cbb70f9d54258d0053ba67972e00178.
+
+### Tether and FFmpeg
+Copyright (c) 2026 Nick Chapman. [MIT license](engine/licenses/Tether-MIT.txt).
+TaigaLabs adapted the Tether vendor selection, encoder options, Annex B splitting and keyframe draining to C++ in ui/native/windows/taiga_codec.h.
+
+Windows video uses external shared FFmpeg libraries (libavcodec, libavutil, libswscale). No FFmpeg binaries are included in this repository. Only use a verified LGPL-compatible configuration for distribution. Provide the corresponding library source, build and modification information, copyright and license texts, and allow replacement and reverse engineering for debugging library modifications. Do not distribute the test host's GPL build. Patent rights must be evaluated separately.

@@ -337,6 +337,57 @@ mod desktop_capture {
         .is_ok_and(|v| v.is_some()) as u8
     }
     /// # Safety
+    /// The local capture worker owns the complete packet for this call.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn taiga_video_packet(data: *const u8, len: usize) -> u8 {
+        std::panic::catch_unwind(|| -> Option<()> {
+            if data.is_null() || !(2..=2 * 1024 * 1024).contains(&len) {
+                return None;
+            }
+            NODE.get()?
+                .video_packet(unsafe { std::slice::from_raw_parts(data, len) }.to_vec())
+                .ok()
+        })
+        .is_ok_and(|v| v.is_some()) as u8
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn taiga_video_feedback() -> i32 {
+        std::panic::catch_unwind(|| NODE.get().map_or(-1, |node| node.video_feedback()))
+            .unwrap_or(-1)
+    }
+
+    /// # Safety
+    /// Peer points at exactly 64 readable hex bytes. The callback runs on this
+    /// thread only, cannot retain the packet, and must remain valid until return.
+    /// A null packet checks whether the local viewing window is still open.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn taiga_video_receive(
+        peer: *const u8,
+        render: extern "C" fn(*const u8, usize) -> u8,
+    ) -> u8 {
+        std::panic::catch_unwind(|| -> Result<()> {
+            ensure!(!peer.is_null(), "Kimlik gerekli");
+            let id =
+                std::str::from_utf8(unsafe { std::slice::from_raw_parts(peer, 64) })?.parse()?;
+            let node = NODE.get().context("Oturum yok")?;
+            RUNTIME.get().context("Motor yok")?.block_on(async {
+                let video = node.receive_video(id, |packet| {
+                    ensure!(render(packet.as_ptr(), packet.len()) == 1, "İzleme durdu");
+                    Ok(())
+                });
+                let closed = async {
+                    while render(std::ptr::null(), 0) == 1 {
+                        tokio::time::sleep(std::time::Duration::from_millis(125)).await;
+                    }
+                };
+                tokio::select! {biased; _=closed=>Ok(()), result=video=>result}
+            })
+        })
+        .is_ok_and(|v| v.is_ok()) as u8
+    }
+
+    /// # Safety
     /// data must reference a readable JPEG buffer of len bytes during this call.
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn taiga_cast_frame(data: *const u8, len: usize) -> u8 {

@@ -2,7 +2,7 @@
 use super::*;
 use iroh::endpoint::SendStream;
 use tokio::sync::broadcast;
-#[cfg(any(test, target_os = "android"))]
+#[cfg(any(test, windows, target_os = "android"))]
 const MAX: usize = 2 * 1024 * 1024;
 type Packet = Arc<Vec<u8>>;
 pub(super) type Subscription = (
@@ -14,10 +14,10 @@ pub(super) type Subscription = (
 pub(super) struct Feed {
     config: Packet,
     frames: broadcast::Sender<Packet>,
-    #[cfg(any(test, target_os = "android"))]
+    #[cfg(any(test, windows, target_os = "android"))]
     congested: bool,
 }
-#[cfg(any(test, target_os = "android"))]
+#[cfg(any(test, windows, target_os = "android"))]
 fn validate(data: &[u8]) -> Result<()> {
     ensure!((2..=MAX).contains(&data.len()), "Video paket boyutu");
     match data[0] {
@@ -43,7 +43,7 @@ fn validate(data: &[u8]) -> Result<()> {
     Ok(())
 }
 impl Feed {
-    #[cfg(any(test, target_os = "android"))]
+    #[cfg(any(test, windows, target_os = "android"))]
     pub(super) fn push(slot: &mut Option<Self>, data: Vec<u8>) -> Result<()> {
         validate(&data)?;
         if data[0] == 0 {
@@ -61,7 +61,7 @@ impl Feed {
         Ok(())
     }
     // Sampled by the projection watchdog only, never a remote rate command.
-    #[cfg(any(test, target_os = "android"))]
+    #[cfg(any(test, windows, target_os = "android"))]
     pub(super) fn feedback(&mut self) -> i32 {
         let overrun = std::mem::take(&mut self.congested);
         if self.frames.receiver_count() == 0 {
@@ -118,7 +118,7 @@ impl Node {
         }
     }
 
-    #[cfg(any(test, target_os = "android"))]
+    #[cfg(any(test, windows, target_os = "android"))]
     pub(crate) async fn receive_video(
         &self,
         id: EndpointId,

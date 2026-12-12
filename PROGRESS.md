@@ -133,3 +133,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 Platform · R8 için JNI koruması ve geçici şablon kontrolü eklendi. scripts/test-ui-bridge.py geçti. Yedi Kotlin dosyası Android API 35 ile geçici Flutter imza tanımları kullanılarak denetlendi. Gerçek Flutter, R8 ve JNI çalıştırılmadı.
 
 Yaşam döngüsü · Yeni kuyruk işi ve eşitleme görünürlük bekliyor. Gizlenince bekleyen davet, çaldırma ve liste onayları kaldırılır. foreground_queue_boundary iki uçta etkin kopyanın bitmesini, ikincinin görünür olana kadar beklemesini doğruladı. İşletim sistemi süreç sonu test edilmedi.
+
+8333fda sonrası · FFmpeg ve Tether uyarlaması ile H.264 ve H.265 gerçek Linux yazılım döngüsü 8+8 kare geçti. Dört Rust video ve giriş testi geçti. Windows sürücüsü ve gerçek ekran cihaz bekliyor.
