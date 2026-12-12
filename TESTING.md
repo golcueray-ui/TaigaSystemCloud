@@ -73,3 +73,14 @@ TreeAccess, MediaReader ve ProjectionService + GestureService ayrı API 35 Kotli
 
 ## 0.6 · kurtarılan çalışma
 Linux üzerinde one_time_catalog testi iki Iroh ucu arasında izinsiz listeleme, onaysız paylaşma, fazladan alanların çıkarılması, tek kullanımlık izin ve iptali doğruladı. AppCatalog.kt Android API 35 tek dosya Kotlin denetimini geçti. Dart kaynakları dart_fmt ile ayrıştırıldı. Windows kayıt defteri, Android kullanıcı arayüzü ve Flutter köprüsü cihaz testi bekliyor.
+
+## 0.6.1-dev ve panel · 2026-12-12
+
+099f259 sonrasındaki adımlarda Linux üzerinde 24 farklı Rust testi hedefli gruplar halinde geçti. Bu sayı tekrarlanan çalıştırmaları içermez. Tüm uygulama veya tüm test paketi çalıştırılmadı.
+
+- Güvenlik ve işlem denetimi — admin_isolation, private_notices, ring_requires_consent, one_time_catalog, isolated_limits, listing_only, sensitive_calls_are_capped_per_minute_and_recover, reads_have_a_larger_budget_than_writes, signed_release, vault_stream, web_policy, offer_requires_grant_and_confirmation.
+- Ağ ve kaynaklar — paired_transfer, foreground_queue_boundary, hidden_idle_endpoint, offline_resets_access, observe_path, pull_versions, conflict_keeps_both. İki yerel Iroh ucu arasında etkin kopya görünürlük kapalıyken tamamlandı, sıradaki iş görünürlük geri gelince başladı. Bu testte süreç canlı kaldı.
+- Görüntü ve panel — viewer_scope, video_scope, bounded_video_feedback, phonebox_layout, demand_only. Sentetik paket testinde ilk ana kare öncesindeki kare yoksayıldı, ikinci izleyici ve sınır aşımı reddedildi. Özgün PhoneBox grid.js karşılaştırması [entegrasyon kaydında](INTEGRATIONS.md).
+- Rust denetimi için engine içinde `cargo test --offline --locked --lib --features app -- <test adları>`, `cargo clippy --offline --locked --lib --features app --tests -- -D warnings`. Clippy geçti. Windows ve Android koşullu Rust kodu Linux Clippy tarafından denetlenmez.
+- API 35 üzerinde AppCatalog ve projeksiyon sınıflarının izole Kotlin kontrolü geçti. Yedi Kotlin dosyası ayrıca geçici Flutter API imzalarıyla kontrol edildi. Flutter embedding uyumu henüz doğrulanmadı. Değişen Dart dosyaları dart_fmt ile ayrıştırıldı. `python3 scripts/test-ui-bridge.py` geçici şablon kontrolü geçti.
+- Gerçek kodek, bit hızı, pil, gecikme, mobil ağ, dış relay, WinGet, Windows grafik yakalama, Android izin akışları, R8 ve Flutter analiz/cihaz sonuçları yok. [Fiziksel liste](DEVICE_TESTS.md) ayrı tutulur.

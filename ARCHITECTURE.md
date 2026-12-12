@@ -50,3 +50,10 @@ Kaynaklar [MediaProjectionManager](https://github.com/aosp-mirror/platform_frame
 ## 0.6 çalışma ömrü
 
 Yerel giriş sonrasında Iroh başlar. Genel periyodik ping kaldırıldı. Yeniden bağlantı yalnız bekleyen aktarım varken denenir. Durum son teması ifade eder. Kullanıcı üç istekle teşhis yapabilir. Ön plan keşfi sürer. Gizlenen uygulamada aktif iş veya isteğe bağlı bekleme yoksa ağ ucu kapanır. Sürecin kapanmasına dayanıklı servis yoktur. Süreç içi görevler ve önbellek tamamen boşaltılmıyor. Restic zamanlayıcısı kaldırıldı. Tek okuma, GOMAXPROCS 2, Go yumuşak bellek hedefi 256 MiB, yükleme 4096 ve indirme 8192 KiB/sn. Bunlar ölçüm değildir.
+
+## 0.6.1 ve panel
+
+- Kimlik Iroh bağlantısından alınır. Hedefte gelen çağrı önce eş güvenini, destek rolünü ve ilgili istek sınırını, sonra işlem iznini denetler. Sahip oturumu yereldir. Uygulama listesi onayı tek kullanımlıktır. Alıcıya uygulama kimliği veya yerel yol verilmez.
+- Görünürlük değişiminde Rust bekleyen işleri uyandırır. Gizlenince yeni kuyruk işi başlatılmaz, açık dosya kopyası süreç yaşadığı sürece sürebilir. Kural yoksa otomasyon zamanlayıcısı uyur. Bekleme seçeneği varsayılan kapalıdır. Eşleştirme ve katalog onayları gizlenince temizlenir. Restic varlığı düğüm açılırken alınır ve çalıştırma anında tekrar denetlenir.
+- Android video yolu MediaProjection → MediaCodec Surface → JNI → Iroh video1 → JNI → MediaCodec SurfaceView. Flutter oturumu seçer. Kareler Dart veya JSON üzerinden geçmez. Iroh bağlantısı ve yetki modeli ortaktır. Dosya ve kontrol istekleri kendi akışlarını kullanır. Kayıpsız sıralı QUIC akışı gecikmeli paketleri bekletebilir. Üretim performansı ölçülmedi. JPEG yolu ayrı kalır.
+- Panel yerleşimi ve ölçüm seçimi Rust'ta, görünüm Flutter'da, mobil donanım köprüsü Kotlin'dedir. Kalıcı kart adları kapalı listeden seçilir. Kullanıcı betiği veya dışarıdan makro çalıştırılmaz.

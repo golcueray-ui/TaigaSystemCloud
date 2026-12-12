@@ -62,3 +62,7 @@ Yeni harici motor eklenmedi. Android sistemindeki DocumentsContract, ProxyFileDe
 
 ### 0.6 kaynak kararı
 [Kaynak dosyaları ve sabit revizyonlar](INTEGRATIONS.md). NectarLink MPL istek sınırlayıcısı std dışında bağımlılık getirmez. Çekirdeği tümüyle eklemek Iroh 1.3 gereksinimi, portmapper, ayrı mDNS yaması ve aws-lc-rs özelliklerini devreye alır. Yalnız gereken küçük modül alındı.
+
+### 0.6.1 ve 0.7 panel çalışması
+
+PhoneBox MIT yerleşim işlevleri Rust'a, scrcpy Apache-2.0 biçim seçimi Kotlin'e uyarlandı. Kaynaklar ve kararlar [INTEGRATIONS.md](INTEGRATIONS.md), lisans metinleri [engine/licenses](engine/licenses) altında. Yeni .NET hizmeti, ADB sunucusu veya ikinci P2P motoru yok. windows-sys 0.61.2 Appx özelliği yerel App Installer çözümlemesi için açıldı. WinGet dağıtılmıyor. Sorgu yalnız uygun Windows kurulumlarında kullanılabilir. Donanım kodekleri ve patent koşulları dağıtım öncesinde ayrıca değerlendirilmeli.

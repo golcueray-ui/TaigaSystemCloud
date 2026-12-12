@@ -1,4 +1,4 @@
-# TaigaSystemCloud · 0.6.0-dev
+# TaigaSystemCloud · 0.6.1-dev
 
 Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Android üzerinde tamamlanmış ürün testi yok. Ayrıntılar [TESTING.md](TESTING.md) ve [SECURITY.md](SECURITY.md) içinde.
 
@@ -10,11 +10,15 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 | Aktarım | İki yönde dosya, klasör ağacı, çakışma reddi, kalıcı kuyruk, 8 MiB kesinti ve önbelleğin yeniden açılması, BLAKE3 ve temizlik test edildi | Gerçek süreç sonlandırma, çok büyük dosyalar, hız sınırı, boş uzak klasör kopyası |
 | Kişisel Cloud | Aynı içerik tekilleştirme, yerel yükleme, eski sürümü alma ve üçüncü cihazın yetkili cihazlar arasında kopya başlatması Linux'ta test edildi | Otomatik çoklu kopya, yükleme kuyruğu, ortak klasör yönetimi, dizin entegrasyonu |
 | Format ve kurtarma | Restic 0.20.0 tam kontrol, ayrı anahtarla temiz profilden tüm sürüm ve tek dosya kurtarma Linux'ta test edildi | Windows disk topolojisi, yönetilen motor paketi, HTTPS Rest Server ve append-only. Program envanteri Windows kaynağı hazır, yeniden kurulum yok |
-| Ekran ve giriş | İki uçta izleyici sınırları, tek kullanımlık giriş bileti, Windows metin veri düzeni test edildi. Android servisleri tek başına Kotlin tür kontrolünden geçti | Tüm grafik ve fiziksel giriş zinciri doğrulanmadı. 5 dakika ve yaklaşık 2 kare/sn üst sınırı. Windows tek pencere ve standart Edit alanı, Android dokunma/kaydırma. Ses, tam klavye, çoklu monitör, kayıt, yüksek FPS ve gözetimsiz erişim yok |
+| Ekran ve giriş | İki uçta izleyici sınırları, tek kullanımlık giriş bileti, Windows metin veri düzeni test edildi. Android servisleri tek başına Kotlin tür kontrolünden geçti | Tüm grafik ve fiziksel giriş zinciri doğrulanmadı. JPEG uyumluluk yolunda 5 dakika ve yaklaşık 2 kare/sn üst sınırı. Windows tek pencere ve standart Edit alanı, Android dokunma/kaydırma. Ses, tam klavye, çoklu monitör, kayıt, doğrulanmış yüksek FPS ve gözetimsiz erişim yok |
 | Eşitleme | Varsayılan tek yönlü sürüm alımı, karşılıklı isteğe bağlı uygulama, iki kopyayı koruyan çakışma, medya seçimi ve toplu değişiklik denetimi | Android kamera klasörü, arka plan işçisi, gerçek güç kesintisi. Silme yayılmaz |
 | Cihazlar | İzinli bilgi ve ileti kaynakları, çaldırma izni/tekrar sınırı, CPU hesabı sınandı | Telefon sesi, Windows ölçümleri, gerçek sistem bildirimleri, uygulama ve güç işlemleri, Wake-on-LAN donanım testi. Serbest komut yok |
-| Otomasyon | Eş çevrimiçiyken kuyruk, pil/ağ koşulları, oturumluk Restic zamanlama ve disk uyarısı kaynakta. Kural testleri geçti | İşletim sistemi zamanlayıcısı, kapalı uygulamada çalışma ve fiziksel ölçümler |
+| Otomasyon | Eş çevrimiçiyken kuyruk, pil/ağ koşulları, elle Restic ve disk uyarısı kaynakta. Kural testleri geçti | Otomatik yedekleme kapalı. Süreç sonu ve fiziksel ölçümler bekleniyor |
 | Flutter | Türkçe, açık/koyu, iki panel, arama, izinler, kayıtlar ve diğer modüller FFI üzerinden bağlı kaynakta. Dart sözdizimi kontrol edildi | Flutter SDK analizi, widget testleri, gerçek runner ve mobil/masaüstü etkileşimi |
+| Yönetim ve işlem geçmişi | Yerel sahip, eş rolleri, tek kullanımlık katalog, izinli ileti, yerel olaylar, elle WinGet sorgusu kaynağı | Bağımsız kullanıcı hesapları, uygulama değişiklikleri, sistem bildirimleri yok |
+| Kasa, güncelleme ve indirme | Tek dosya şifreleme, yerel imza denetimi ve onaylı HTTPS kuyruğunun izinleri Linux testlerinden geçti | Android dosya kasası, anahtar dağıtımı, güncelleme sunumu, gerçek HTTP sürdürme ve kurulum bekliyor |
+| Android video | Iroh ikili akış ve kuyruk sınırı sentetik test edildi. MediaCodec ve JNI kaynağı mevcut | Gerçek H.264/H.265 görüntü, ses, gecikme, Windows video ve hızlı giriş doğrulanmadı |
+| Panel · 0.7 başlangıcı | PhoneBox düzeni ve talebe bağlı veri testi. İki şablon ve Android medya sesi kaynağı | GPU, sıcaklık, süreç ve uygulama sesi, makro, sağlık, taşıma, depolama analizi, pano geçmişi, kamera, mikrofon, SMS ve arama entegrasyonu yok |
 
 ## Önceki istemciler ve erken testler
 

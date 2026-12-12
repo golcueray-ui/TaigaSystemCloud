@@ -1,5 +1,15 @@
 # Değişiklikler
 
+## 0.6.1-dev · yayımlanmadı
+
+- Yetki süreli ikili Iroh video akışı, Android MediaCodec kaynağı, sınırlı kare kuyruğu, izleyici zaman aşımı ve yerel bit hızı geri bildirimi. Gerçek görüntü ve ses doğrulanmadı.
+- 0.7 için PhoneBox tabanlı iki panel şablonu ve istek üzerine sistem bilgisi. Kapsam [FEATURES.md](FEATURES.md) içinde.
+
+## 0.6.0-dev · yayımlanmadı
+
+- Yerel sahip ve eş rolleri, istek sınırları, boşta ağ kapatma ve yalnız elle Restic. Tek dosya kasası, imzalı manifest kontrolü, onaya bağlı HTTPS kuyruğu.
+- Uygulama listesi, tek kullanımlık paylaşım, elle yerel WinGet sorgusu, sınırlı uygulama içi bildirim geçmişi ve Iroh bağlantı sayaçları.
+
 ## 0.5.0-dev · yayımlanmadı
 
 İzinli aralık okuma, Android SAF ve medya, doğrulamalı içe aktarma, Iroh yeniden deneme aralıkları, elle Wake-on-LAN, uyarlamalı JPEG, Restic tek dosya ve kurtarma alan kontrolü. Platform doğrulaması bekliyor.

@@ -1,11 +1,13 @@
-# Devam noktası · 0.6.0-dev · 2026-12-12
+# Devam noktası · 0.6.1-dev · 2026-12-12
 ## Güncel durum · feature/bootstrap
 
-0.5 geliştirmesi temiz 6130b96 üzerinden başladı. Rust + Flutter + Kotlin korunuyor. Son kaynak değişikliği d13c890. [Fiziksel testler](DEVICE_TESTS.md) bekliyor. Kullanıcı izin verene kadar tam derleme, paket, çapraz derleme, Actions, release ve ücretli işlem yok. Java/Swing tarihsel.
+099f259 üzerindeki dört yerel değişiklik b733ebc ile korundu. Rust + Flutter + Kotlin korunuyor. Son uygulama değişikliği 458b2ca. 0.6.1-dev geliştirme sürümüdür. 0.7 panel çalışması başladı. Sürümler yayımlanmadı. [Fiziksel testler](DEVICE_TESTS.md) bekliyor. Kullanıcı izin verene kadar tam derleme, paket, çapraz derleme, Actions, release ve ücretli işlem yok. Java/Swing tarihsel.
 
+- Bu oturumda [30 kaynak incelemesi](INTEGRATIONS.md), üç kod uyarlaması, Taiga Apps, yerel işlem bildirimleri, ağ sayaçları, sınırlı video akışı, Android MediaCodec kaynağı, panel ve boşta zamanlayıcı değişiklikleri kaydedildi. Ayrıntılı geçmiş aşağıda. Kaynak seçerken [lisans yükümlülüklerini](THIRD_PARTY_NOTICES.md) koru.
+- Öncelik Android gerçek JNI ve Flutter doğrulaması ile Windows video yolunu tamamlamak. Windows grafik yakalama çıkışını sistem kodeğine bağlamadan ve iki uçta doğrulamadan yüksek hızlı platformlar arası kontrol vaat etme. Video yalnız görüntüleme izni taşır. Ayrı giriş oturumu tasarla. Destek cihazlarında kişisel kaynaklar kapalı kalmalı.
 - Önce [gerçek durumları](FEATURES.md), [test günlüğünü](TESTING.md) ve ilgili [güvenlik sınırlarını](SECURITY.md) oku. Çalışan modülü baştan yazma. Yeni oturumda Git durumunu kontrol et.
 - Son hedefli kontrollerden biri, mevcut imzalı eşleştirme ve çift yönlü aktarım testiydi. Son kaynakta geçti. Yerel Iroh düğümleriyle güven, kesintiden devam, üç cihazlı kopya ve çakışma koruması sınandı. Temiz bir Linux uygulama dizininden yalnız seçilen eski dosya Restic ile kurtarıldı.
-- Sonraki kaynak işleri Windows PDF/medya tüketicisi, SAF büyük dizin sayfalama ve yarıda kesilen geçici kopya temizliği, paylaşım kökü değişince eski kuyruk işlerini durdurma. JPEG önizlemesi 2 kare/sn ile sınırlı. Ses ve donanım kodlaması bekliyor.
+- Sonraki kaynak işleri Windows PDF/medya tüketicisi, SAF büyük dizin sayfalama ve yarıda kesilen geçici kopya temizliği, paylaşım kökü değişince eski kuyruk işlerini durdurma. JPEG uyumluluk yolu 2 kare/sn ile sınırlı. Ses ve gerçek donanım doğrulaması bekliyor.
 - Derleme izni geldiğinde [BUILD.md](BUILD.md) başındaki izole Flutter taşıyıcı akışını doğrula. Flutter pub kilidi, analiz ve widget testleri, Windows SDK/C++ kayıt noktası, DLL, Android JNI, gerçek Keystore/DPAPI yeniden açma, iki fiziksel cihazda QR ve giriş reddi/durdurma ilk sırada. Windows uygulamasında Restic çalıştırılabilir dosyası henüz paketli değil.
 - Özel relay ve REST sunucusu yok. Gerçek CGNAT/ağ değişimi ve append-only testini kendi izinli ortamında yap. Veri kaybına karşı fiziksel olarak ayrı yedek ve çevrimdışı anahtarla geri dönüş denemesi yapılmadan format önerme.
 
