@@ -18,6 +18,8 @@ const CARDS: &[&str] = &[
     "video",
     "audio",
     "clipboard",
+    "health",
+    "migration",
 ];
 
 fn columns(w: f64, h: f64) -> usize {

@@ -21,11 +21,14 @@ final tabs = [
   ('Ortak pano', Icons.content_paste),
   ('Medya kontrolü', Icons.tune_rounded),
   ('Yeni cihaza taşı', Icons.drive_file_move_outline),
+  ('Cihaz sağlığı', Icons.monitor_heart_outlined),
 ];
 Widget tools(int i, Map state, String? peer, VoidCallback theme) {
   final List peers = state['peers'];
   final List notes = state['notes'];
   final transfer = state['transfer'];
+  if (i == 20)
+    return HealthRoom(peers.where((p) => p['support'] != true).toList());
   if (i == 19)
     return MigrationRoom(peers.where((p) => p['support'] != true).toList());
   if (i == 18) return MediaDeck(state);

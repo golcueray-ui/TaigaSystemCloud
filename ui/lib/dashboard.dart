@@ -19,6 +19,8 @@ class _HomeGridState extends State<HomeGrid> with Operations<HomeGrid> {
     'apps': 16,
     'audio': 18,
     'clipboard': 17,
+    'health': 20,
+    'migration': 19,
   };
   final labels = {
     'peers': 'Cihazlar',
@@ -34,6 +36,8 @@ class _HomeGridState extends State<HomeGrid> with Operations<HomeGrid> {
     'video': 'Ekran',
     'audio': 'Medya',
     'clipboard': 'Ortak pano',
+    'health': 'Cihaz sağlığı',
+    'migration': 'Veri taşıma',
   };
   static const icons = {
     'peers': Icons.devices,
@@ -49,6 +53,8 @@ class _HomeGridState extends State<HomeGrid> with Operations<HomeGrid> {
     'video': Icons.screen_share_outlined,
     'audio': Icons.volume_up,
     'clipboard': Icons.content_paste,
+    'health': Icons.monitor_heart_outlined,
+    'migration': Icons.drive_file_move_outline,
   };
   Map grid = {};
   Size? viewport;

@@ -18,6 +18,7 @@ using std::max;
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 #include "taiga_audio.h"
+#include "taiga_health.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -436,6 +437,11 @@ void RegisterTaigaCapture(flutter::BinaryMessenger* messenger, HWND owner) {
                                       &flutter::StandardMethodCodec::GetInstance());
   channel.SetMethodCallHandler([owner](const auto& call, auto result) {
     try {
+      if(call.method_name()=="runningApps" || call.method_name()=="adapters"){
+        if(GetForegroundWindow()!=owner){result->Error("focus","Pencere önde olmalı");return;}
+        result->Success(call.method_name()=="runningApps"?taiga_health::running():taiga_health::adapters());
+        return;
+      }
       if (call.method_name()=="audioMixer" || call.method_name()=="audioSet" ||
           call.method_name()=="mediaVolume" || call.method_name()=="mediaMuted" ||
           call.method_name()=="mediaKey") {

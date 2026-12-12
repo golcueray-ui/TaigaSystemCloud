@@ -114,3 +114,5 @@ SAF · saf_publication ve edit_scope geçti. Tanıtıcıdan çok bloklu kopya, d
 Taşıma · verified_migration, app::jobs, folder_and_export, admin_isolation, app::sync, app::cloud birlikte 12 test geçti. İçerik listesi değişirse onay kabul edilmez. Gelenler altındaki ayrı grup ve iki gerçek kopya kontrol edildi. Önceki filtrelerle kesişir, test sayıları toplanmamalıdır.
 
 Çözünürlük · resolution_switch ile aynı Iroh akışında değişen başlık ve yeni ana kare öncesi bağımlı kareyi atma sınandı. app::video içinde 5 test geçti, codec_over_iroh ayrıca scripts/test-codec.py ile geçti. AVC ve HEVC başına 8 kare Iroh, ayrıca aynı FFmpeg çözümleyicisinde 320 → 480 → 320 genişlikte 9 kare başarılı. Linux yazılım yolu. D3D11VA denenmedi.
+
+Cihaz sağlığı için iki Linux uç arasında info izni öncesi ret, izinli sorgu, iptal sonrası ret, 39,9 ve 40 °C sınırı, ciddi ısıl uyarı ve talep üzerine ölçüm testleri geçti. Windows runner dosya yerleştirme testi geçti. Android API 35 ile geçici Flutter türlerine karşı Kotlin kaynak kontrolü ve dört Dart dosyası sözdizimi kontrolü geçti. Bunlar cihaz testi değildir.

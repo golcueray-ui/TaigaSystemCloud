@@ -5,6 +5,7 @@ mod cloud;
 mod dashboard;
 mod deck;
 mod devices;
+mod health;
 mod jobs;
 mod library;
 mod media;
@@ -932,6 +933,7 @@ impl Node {
                 }
                 Ok(Value::Null)
             }
+            "health" => self.health_report(&msg).await,
             "diagnose" => self.diagnose(peer()?).await,
             "standby" => {
                 let mut s = self.state.lock().unwrap();

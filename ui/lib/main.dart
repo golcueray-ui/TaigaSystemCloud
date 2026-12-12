@@ -20,6 +20,7 @@ part 'clipboard.dart';
 part 'deck.dart';
 part 'phone.dart';
 part 'migration.dart';
+part 'health.dart';
 
 void main() => runApp(const TaigaApp());
 
@@ -93,7 +94,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   int page = 0;
   DateTime lastPower = DateTime.fromMillisecondsSinceEpoch(0);
   int? networkId;
-  String? lastMedia;
+  String? lastMedia, lastPhone;
   Timer? timer;
   final invite = ValueNotifier<String?>(null);
 
@@ -222,6 +223,24 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           error = null;
         });
         if (timer == null && foreground) configurePolling();
+        final phone = next['phoneDraft'];
+        if (foreground &&
+            phone != null &&
+            phone['nonce'] != lastPhone &&
+            page != 6) {
+          lastPhone = phone['nonce'];
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("Telefon isteği · ${short(phone['peer'])}"),
+              action: SnackBarAction(
+                label: 'İncele',
+                onPressed: () {
+                  if (mounted) setState(() => page = 6);
+                },
+              ),
+            ),
+          );
+        }
         final request = next['media'];
         if (foreground &&
             request != null &&

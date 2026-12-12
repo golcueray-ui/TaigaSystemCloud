@@ -49,3 +49,6 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 - [ ] Yeni cihazda izinli alt klasörü seç, içeriği değiştir ve inceleme reddini dene. Boş alan, kullanıcı iptali, ağ kesintisi, yeniden başlatma, uzun Türkçe ad, fiziksel boyut ve özgün dosya karşılaştırması. Aktarim-N içinde sonuçlar tamamlanmadan kaynağı silme.
 
 - [ ] Windows D3D11VA NV12/P010 ve GPU olmayan çözümleme, 4 saniye üzeri kuyruk baskısında kodlayıcı değişimi, bağlantı düzeldiğinde geri yükseltme, aynı oturumda MediaCodec yeniden yapılandırma ve önceki giriş biletinin reddi.
+
+- Cihaz sağlığı ekranında Windows CPU için iki istek yap, DXGI Taiga bütçesini toplam GPU yükünden ayırt et. Görünür pencere grupları, erişilemeyen süreçler, kısmi liste ve boş GPU listesini dene. Uzağa süreç verisi gitmemeli.
+- Android pil sıcaklığını sistem değeriyle karşılaştır. Isıl durum desteklenmiyorsa değer gösterilmemeli. Taze 40 °C veya ciddi ısıl uyarıda yeni eşitleme beklemeli. İzni kaldırıp uzak sorguyu yinele.

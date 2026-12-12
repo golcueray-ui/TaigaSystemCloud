@@ -82,7 +82,7 @@ Video kodlayıcı izleyici yokken kareleri JNI üzerinden kopyalamaz. İlk bağl
 
 ### Uygulamalar ve bildirimler
 
-Yerel WinGet sorgusu dışarıdan komut veya paket adı almaz. WinGet, sistemdeki kaynaklara ve App Installer kurulumuna güvenmeyi gerektirir. Uzaktaki eşin tek kullanımlık liste isteği yalnız yerelde incelenip seçilmiş en çok 20 ad ve sürümü alabilir. Kayıt defterinden kaldırma dizesi çalıştırılmaz. Destek rolüne erişim kapalıdır. Son 50 uygulama içi bildirim süreç belleğinde kalır. Gelen metnin türü hedefte İleti olarak atanır. İşlem özetlerine yol, bağlantı, parola veya kurtarma anahtarı eklenmez. Android ve Windows sistem bildirimleri toplanmaz.
+Yerel WinGet sorgusu dışarıdan komut veya paket adı almaz. WinGet, sistemdeki kaynaklara ve App Installer kurulumuna güvenmeyi gerektirir. Uzaktaki eşin tek kullanımlık liste isteği yalnız yerelde incelenip seçilmiş en çok 20 ad ve sürümü alabilir. Kayıt defterinden kaldırma dizesi çalıştırılmaz. Destek rolüne erişim kapalıdır. Son 50 uygulama içi bildirim süreç belleğinde kalır. Gelen metnin türü hedefte İleti olarak atanır. İşlem özetlerine yol, bağlantı, parola veya kurtarma anahtarı eklenmez. Windows sistem bildirimleri alınmaz. Android için aşağıdaki isteğe bağlı sayaç sınırları geçerlidir.
 
 ### Windows video önkoşulları
 
@@ -133,3 +133,6 @@ Android kalıcı klasör erişimi okuma ile sınırlı. TreeAccess seçili satı
 Yeni cihaza taşıma yalnız mevcut izinli canlı paylaşımı okur. Uygulama profilini kopyalamaz. Alt dizinlerde yol, boyut, paylaşım kimliği ve sağlayabildiği değişim zamanını tekrar karşılaştırır. Bu bir içerik anlık görüntüsü değildir. Aktarım sırasında BLAKE3 sabitlenir. Kullanıcı kaynağı korumalıdır. İki kat alan hesabı geçici önbellek tahminidir. Aynı diski başka işlemler doldurabilir.
 
 Akış biçimi değiştiğinde eski giriş bileti ve bekleyen giriş olayı atılır. Başlığın ardından ana kare zorunludur. Kodek değişimi ve bir saniyeden sık yeniden yapılandırma reddedilir. Windows kalite değişimi yerel gönderici kuyruğuna dayanır. Uzak taraf kodlayıcı parametresi çalıştıramaz.
+
+### Cihaz sağlığı
+Uzak ölçüm mevcut Iroh sistem bilgisi iznini kullanır. Android pil sıcaklığı da bu kapsamda paylaşılır. Uzak değerler eşin beyanıdır, yerel otomasyon koşullarını değiştirmez. GPU bilgisi ve görünür uygulama listesi yalnız yerel Windows ekranında istenir. İşlem komut satırı, başlığı ve tam yolu aktarılmaz. Yeni bir tarama zamanlayıcısı yoktur.

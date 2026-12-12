@@ -34,6 +34,7 @@ class RunnerTests(unittest.TestCase):
             self.assertTrue((runner / "taiga_video.h").is_file())
             self.assertTrue((runner / "taiga_audio.h").is_file())
             self.assertTrue((runner / "taiga_sound.h").is_file())
+            self.assertTrue((runner / "taiga_health.h").is_file())
             self.assertIn("winmm", (runner / "CMakeLists.txt").read_text())
             self.assertIn("TAIGA_FFMPEG_ROOT", (runner / "CMakeLists.txt").read_text())
             self.assertIn("RegisterTaigaCapture", (runner / "flutter_window.cpp").read_text())

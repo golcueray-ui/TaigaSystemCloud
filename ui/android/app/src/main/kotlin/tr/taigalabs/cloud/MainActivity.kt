@@ -270,9 +270,14 @@ class MainActivity : FlutterActivity() {
                     val memory = android.app.ActivityManager.MemoryInfo()
                     if (call.argument<Boolean>("memory") == true) getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(memory)
                     val battery = getSystemService(BatteryManager::class.java)
+                    val power = getSystemService(android.os.PowerManager::class.java)
+                    val temperature = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                        ?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)?.takeIf { it in -500..1000 }
                     val network = getSystemService(ConnectivityManager::class.java)
                     val caps = network?.activeNetwork?.let { network.getNetworkCapabilities(it) }
                     mapOf(
+                        "temperature" to temperature,
+                        "thermal" to if (Build.VERSION.SDK_INT >= 29) power?.currentThermalStatus else null,
                         "networkId" to network?.activeNetwork?.networkHandle,
                         "memory" to memory.totalMem.takeIf { it > 0 },
                         "available" to memory.availMem.takeIf { memory.totalMem > 0 },

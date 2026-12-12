@@ -23,6 +23,8 @@ type Rules = BTreeMap<String, Rule>;
 #[derive(Default)]
 struct Power {
     sampled: Option<Instant>,
+    temperature: Option<i64>,
+    thermal: Option<u64>,
     wifi: bool,
     charging: bool,
     battery: Option<u64>,
@@ -32,6 +34,11 @@ struct Power {
 impl Power {
     fn permits(&self, r: &Rule) -> bool {
         if !r.enabled || r.alert {
+            return false;
+        }
+        if self.sampled.is_some_and(elapsed)
+            && (self.thermal.is_some_and(|n| n >= 3) || self.temperature.is_some_and(|t| t >= 400))
+        {
             return false;
         }
         if cfg!(target_os = "android") || r.wifi || r.charging {
@@ -93,6 +100,10 @@ impl Automation {
     pub fn power(&self, v: &Value) {
         *self.power.lock().unwrap() = Power {
             sampled: Some(Instant::now()),
+            temperature: v["temperature"]
+                .as_i64()
+                .filter(|t| (-500..=1000).contains(t)),
+            thermal: v["thermal"].as_u64().filter(|n| *n <= 6),
             memory: v["memory"].as_u64(),
             available: v["available"].as_u64(),
             wifi: v["wifi"] == true,
@@ -106,7 +117,7 @@ impl Automation {
         if !p.sampled.is_some_and(elapsed) {
             return Value::Null;
         }
-        json!({"wifi":p.wifi,"battery":p.battery,"charging":p.charging,"memory":p.memory,"available":p.available})
+        json!({"temperature":p.temperature,"thermal":p.thermal,"wifi":p.wifi,"battery":p.battery,"charging":p.charging,"memory":p.memory,"available":p.available})
     }
     pub fn report(&self) -> Value {
         let rules = self.rules.lock().unwrap();
@@ -438,4 +449,23 @@ async fn conflict_keeps_both() -> Result<()> {
         n.store.shutdown().await?;
     }
     Ok(())
+}
+
+#[test]
+fn temperature_gate() {
+    let r = Rule {
+        enabled: true,
+        ..Default::default()
+    };
+    let mut p = Power {
+        sampled: Some(Instant::now()),
+        battery: Some(80),
+        temperature: Some(400),
+        ..Default::default()
+    };
+    assert!(!p.permits(&r));
+    p.temperature = Some(399);
+    assert!(p.permits(&r));
+    p.thermal = Some(3);
+    assert!(!p.permits(&r));
 }

@@ -92,3 +92,5 @@ NectarLink contributors, revision bd0be0014c7096b74abb6b64bc2fdd147576e3f4. engi
 Additional MIT adaptations from PhoneBox (Copyright (c) 2026 Ersin KOÇ) in ui/native/windows/taiga_audio.h and engine/src/app/deck.rs. Sources are AudioControl.cs, ControlDeck.Native.cs, MacroFlow.cs and MacroConditionTests.cs. See [MIT terms](engine/licenses/PhoneBox-MIT.txt).
 
 Tether Audio · Copyright (c) 2026 Nick Chapman. [MIT metni](engine/licenses/Tether-MIT.txt) playback.rs, sound_mix.rs ve taiga_sound.h uyarlamalarına da uygulanır. Kaynak ve dağıtımda bildirim korunmalıdır.
+
+PhoneBox MIT (Copyright (c) 2026 Ersin KOÇ) also covers the adaptations in `ui/native/windows/taiga_health.h` and `engine/src/app/{health,sync}.rs`. See [full terms](engine/licenses/PhoneBox-MIT.txt).
