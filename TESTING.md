@@ -1,4 +1,17 @@
-# Test günlüğü · 2026-12-11
+# Test günlüğü · 2026-12-12
+
+## Android ARM64 · b2a8b7c
+
+Gradle 9.5.0 ile Kotlin debug derlemesi geçti. İlk APK eklentilerden başka ABI dosyaları da taşıdı. Son pakette yalnız arm64-v8a var. `app-arm64-v8a-debug.apk` (130163257 bayt), SHA-256 `fb6aadeebecfe68ad888ced9dfd2a83e45f6a05eb27513f2d992ffc838fad5df`. apksigner v2 ve zipalign -c -P 16 4 geçti. aapt ile tr.taigalabs.cloud, sürüm 0.6.1-dev, ABI sürüm kodu 2007, minimum API 26 ve hedef 36 doğrulandı. APK içinden çıkarılan libtaiga_lan.so üzerinde 14 JNI ve iki FFI simgesi mevcut. Cihazda kurulum, Keystore, JNI çağrıları ve R8 testi yapılmadı.
+
+## Yerel Windows 11 x64 · 5f418b8 üzerine b2a8b7c
+
+- Geçti — Python taşıyıcı testi, gerçek Flutter 3.50.3 taşıyıcı üretimi, kilitli Rust derlemesi, `cargo check --locked --lib --tests --features app` ve `cargo test --locked --lib --features app app::tests::paired_transfer` (1 geçti, 98 filtrelendi). Rust iki kullanılmayan bellek alanı için tek uyarı verdi.
+- Geçti — Flutter bağımlılık çözümü, `flutter analyze --no-pub --no-fatal-infos` (8 eski API bildirimi, hata veya uyarı yok), açılış ve tema testleri 360 ve 1280 pikselde (2/2). İlk denemede Windows Dart çalıştırıcısını engelledi, sonraki normal çalıştırma geçti.
+- Geçti — Windows debug ve profil derlemesi. Profilde ilk Flutter karesinden sonra görünür pencere, yanıt veren işlem ve yüklenmiş flutter_windows, avcodec, avutil, swscale, swresample modülleri. Restic 0.20.0 sürümü, imzası ve SHA-256 doğrulandı.
+- Geçti — Windows debug klasöründeki taiga_lan.dll ayrı süreçte yüklendi. taiga_request ile oturum açmadan state isteği beklenen yönetici oturumu reddini verdi, taiga_free çağrıldı. Arayüzde oturum açılmadı.
+- Engellendi — Windows debug açılışı, olay 3077 ve 0xc0e90002. Flutter debug DLL'i SDK kopyasıyla byte düzeyinde aynı SHA-256 değerine sahip. Güvenlik ayarı değiştirilmedi.
+- Bekliyor — DPAPI ile gerçek kimlik oluşturma, oturum, kamera, ekran, ses, yedek, donanımlı video ve iki cihaz testleri. Uygulama verisi oluşturulmadı.
 
 ## 0.3.0-dev · Linux hedefli kontroller
 

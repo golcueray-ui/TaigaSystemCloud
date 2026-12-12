@@ -2,6 +2,10 @@
 
 **Developed by TaigaLabs** · [Test kanıtları](TESTING.md) · [Cihaz listesi](DEVICE_TESTS.md) · [Kaynaklar ve lisans sınırları](INTEGRATIONS.md)
 
+**Galaxy S23** — ARM64 debug APK üretildi. Paket imzası, yerel mimari ve JNI adları doğrulandı. Telefondaki Keystore, izin ve açılış testleri bekliyor.
+
+**2026-12-12 · Windows 11 x64** — Profil derlemesinde ilk pencere açıldı. Debug derlemesi üretildi ancak bu bilgisayarda Windows Uygulama Denetimi Flutter debug DLL'ini engelledi. Motorun oturum öncesi erişim reddi ayrı bir FFI çağrısıyla doğrulandı. Eşleştirme, yedek ve canlı paylaşım kabulü bekliyor.
+
 Durumlar yalnız yazıldığı alt işlevi kapsar. Bir satırın tümü için kabul verilmedi. Fiziksel Windows, Android ve internet testi yapılmadı.
 
 - **A · Tamamlandı ve test edildi** — Belirtilen motor davranışı hedefli Linux testinde gözlendi. Önceki testler de günlüğe dahildir.

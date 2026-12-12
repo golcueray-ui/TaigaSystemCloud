@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## 2026-12-12 · Yerel ilk açılış · yayımlanmadı
+
+- Flutter kilidi, güncel çoklu dosya seçimi, WinRT akış sınıfı ve FFmpeg swresample kopyası düzeltildi. Geçici taşıyıcı dizini seçilebilir.
+- Windows 11 x64 profil penceresi açıldı. Debug EXE üretildi, Windows Uygulama Denetimi açılışı engelledi. ARM64 Android debug APK imzası ve motor simgeleri doğrulandı.
+
 ## 0.6.1-dev ve 0.7 panel çalışması · yayımlanmadı
 
 - Iroh video ve ses, FFmpeg ve MediaCodec, ana karede çözünürlük geçişi, ayrı giriş onayı ve sistem sesi izni.

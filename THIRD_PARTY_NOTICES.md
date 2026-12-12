@@ -14,7 +14,9 @@ Iroh, Tokio, RustCrypto, zeroize, tempfile, anyhow ve rpassword lisans envanteri
 
 0.3 Rust eklemelerinde iroh-blobs, cap-std, fs2, futures-util, socket2, jni, windows-sys ve serde_json MIT veya Apache-2.0 seçeneklerine sahip. BLAKE3 Apache-2.0 seçeneğine sahip. if-addrs MIT veya BSD-3-Clause. data-encoding ve tokio-util MIT. Flutter kaynaklarındaki ffi, mobile_scanner ve qr_flutter BSD tarzı lisanslar, file_picker MIT. Yayın öncesi gerçek geçişli paketler, platform kamera bileşenleri, lisans metinleri ve telifleri dahil edilmeli.
 
-Restic v0.20.0 BSD-2-Clause. Motor henüz paketlenmedi. Yayın paketine upstream telif ve lisans dosyaları dahil edilmeli.
+Restic v0.20.0 BSD-2-Clause. Windows yerel test klasörüne doğrulanmış motor eklendi. Yayın paketine upstream telif ve lisans dosyaları dahil edilmeli.
+
+cargo-ndk 4.1.2 by Brendan Molloy is a build tool licensed under Apache-2.0 OR MIT. It is not bundled with the application.
 
 rustix 1.1.6 için Apache-2.0 seçeneği kullanılır. Upstream lisans seçenekleri Apache-2.0 WITH LLVM-exception, Apache-2.0 ve MIT. Dağıtım öncesi upstream telifleri ve tam Apache-2.0 metni pakete eklenmeli.
 
@@ -82,6 +84,8 @@ Copyright (c) 2026 Ersin KOÇ. [MIT License](engine/licenses/PhoneBox-MIT.txt).
 engine/src/app/dashboard.rs is a TaigaLabs Rust adaptation of gridForViewport, portraitLayout, portraitSize and widget-based demand checks from ersinkoc/phonebox 2c455b7d5cbb70f9d54258d0053ba67972e00178.
 
 ### Tether and FFmpeg
+
+The local Windows test build also loads libswresample 5 through libavcodec 61 from the same shared LGPL build. The same FFmpeg distribution obligations apply.
 Copyright (c) 2026 Nick Chapman. [MIT license](engine/licenses/Tether-MIT.txt).
 TaigaLabs adapted the Tether vendor selection, encoder options, Annex B splitting and keyframe draining to C++ in ui/native/windows/taiga_codec.h.
 

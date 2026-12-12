@@ -1,6 +1,15 @@
 # Devam noktası · 0.6.1-dev ve 0.7 entegrasyonları · 2026-12-12
 
-## Güncel durum · feature/bootstrap
+## Yerel ilk açılış · feature/bootstrap · 2026-12-12
+
+Başlangıç 5f418b8, kaynak düzeltmeleri b2a8b7c. Yerel araç kurulumu ve Windows/Android debug testlerine izin verildi. Actions, ücretli işlem, yayın ve üretim dağıtımı kapalı. Aşağıdaki bulut oturumu kısıtları tarihsel.
+
+- Geçici taşıyıcı `%LOCALAPPDATA%\TaigaDev\work\taiga-ddmjmw95\cloud`. Kalıcı kaynaklar depoda. [Yerel adımlar](BUILD.md) ve [test kayıtları](TESTING.md).
+- Windows 11 x64 `build\windows\x64\runner\Profile\TaigaSystemCloud.exe` açıldı ve yanıt verdi. FFmpeg modülleri yüklendi. Rust motoru ayrı FFI testinde oturumsuz erişimi reddetti. Debug EXE açılışında flutter_windows.dll, 0xc0e90002 ile engellendi. Güvenlik ayarlarına dokunulmadı.
+- Galaxy S23 için `build\app\outputs\flutter-apk\app-arm64-v8a-debug.apk` hazır. Kotlin, ARM64, APK imza ve JNI adları geçti. Telefona kurulmadı.
+- Sıradaki doğrulama kullanıcıyla ilk yerel oturum, DPAPI ve S23 Keystore. Önceki cihaz verisini veya anahtarı silme. Yedekleme, paylaşım ve gerçek medya testleri yapılmadı.
+
+## Önceki bulut durumu · feature/bootstrap
 
 Son kaynak kaydı `55f2827`. Bu bölüm aşağıdaki eski görev günlüklerinden önce okunmalı. Ana dal korunuyor. Java/Swing tarihsel. Tam derleme, çapraz derleme, kurulum paketi, Actions, yayın ve ücretli işlem için izin yok. Sürüm yayımlanmadı. [Kabul tablosu](FEATURES.md), [entegrasyonlar](INTEGRATIONS.md), [güvenlik](SECURITY.md), [test kanıtları](TESTING.md) ve [cihaz listesi](DEVICE_TESTS.md) geçerlidir.
 

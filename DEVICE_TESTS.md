@@ -2,7 +2,7 @@
 
 Developed by TaigaLabs
 
-Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını izle. Windows 10/11, Galaxy S23 ve tablet için işletim sistemi, sürüm, Git kaydı, sonuç ve hata notunu ayrı kaydet. Test verisi kullan, gizli anahtarları ve kişisel adresleri günlüğe ekleme.
+2026-12-12 · Windows 11 x64, b2a8b7c. Profil penceresi açıldı. Debug açılışı 0xc0e90002 ile engellendi. Kısmi [test kanıtları](TESTING.md) tam kabul kutularını kapatmaz. [BUILD.md](BUILD.md) sırasını izle. Windows 10/11, Galaxy S23 ve tablet için sonuçları ayrı kaydet. Test verisi kullan, gizli anahtarları ve kişisel adresleri günlüğe ekleme.
 
 - [ ] Flutter analiz, widget testleri, C++ kayıtları, FFI ve JNI. DPAPI ve Keystore ile yeniden aç. Anahtar yoksa eski kasanın üzerine yazılmamalı.
 - [ ] Çift taraflı QR onayı ve süresi geçmiş davet reddi. LAN, farklı ISS, mobil veri, CGNAT, özel HTTPS relay ve relay kesintisi. Doğrudan yol ve RTT ölç. Ağ değişiminde güveni koru, iptal edilen eşe bağlanma.

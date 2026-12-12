@@ -1,5 +1,12 @@
 # Bileşen değerlendirmesi · 2026-12-11
 
+## Yerel derleme · 2026-12-12
+
+- `ui/pubspec.lock` Flutter 3.50.3 ve Dart 3.14.3 ile çözüldü. 43 pub.dev girdisi ve 5 SDK girdisi var. Doğrudan Dart bağımlılıkları değişmedi.
+- [FFmpeg Windows](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-07-31-14-10) n7.1.5-12-g1fdbca85aa win64-lgpl-shared-7.1, SHA-256 `0f376f96fb38554ccefb1b2ae9c7c6a7b351f0e60a372b38262c320e8392c5d0`. Paylaşımlı, statik kapalı, GPL ve nonfree etkin değil. MSVC dumpbin ile avcodec → swresample bağımlılığı doğrulandı. Dört DLL toplam yaklaşık 67 MiB. Yalnız yerel deneme, güvenlik ve lisans incelemesi tamamlanmadan dağıtılmamalı.
+- [Restic 0.20.0](https://github.com/restic/restic/releases/tag/v0.20.0) Windows amd64 ZIP, SHA-256 `bba9061c3dce081701ab353ec8cb73a78be73b71a538aad560f2d1067602b7fe`. SHA256SUMS imzası [yayıncı anahtarı](https://restic.readthedocs.io/en/stable/020_installation.html) ile doğrulandı. Yerel EXE yaklaşık 38 MiB.
+- [cargo-ndk 4.1.2](https://github.com/bbqsrc/cargo-ndk/releases/tag/v4.1.2) Windows MSVC x64, Brendan Molloy, MIT veya Apache-2.0. Yayıncı arşivi SHA-256 `e2687c647748a8fb1c06981a4fc39376a5b5f640474db3f73de7ae247b7c55e0`. Yalnız geliştirme aracı, pakete girmez.
+
 0.1 grafik istemcilerinde harici motor veya Maven paketi yok. 0.2 Rust motorunun gerçek bağımlılıkları aşağıda ayrıca kayıtlı. Derleme girdileri BUILD.md ve scripts/bootstrap-linux.sh içinde sabit. CI eylemleri commit SHA ile sabit. Aşağıdakiler entegrasyon öncesi araştırmadır.
 
 GitHub REST üzerinden 21 deponun varsayılan dalı, son gönderimi, lisans tanıması ve yayımlanmış güvenlik duyuruları kontrol edildi. Her biri için yapı manifesti okundu. Hiçbiri arşivlenmiş görünmedi. Tarih son gönderimdir, kararlılık ölçüsü değildir. Lisanslar ön inceleme düzeyindedir. Her dosyanın, alt modülün ve geçişli bağımlılığın denetimi, gerçek performans ve paket boyutu ölçümü bekliyor. W Windows, A Android anlamındadır.

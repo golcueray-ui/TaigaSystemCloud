@@ -1,19 +1,78 @@
 # TaigaLabs · Derleme
-## 0.6.1-dev · ileride platform doğrulaması
+## 0.6.1-dev · Yerel Windows 11 x64 · 2026-12-12
 
-Bu oturumda derleme ve dağıtım kapalı. Evde izin geldikten sonra aşağıdaki sırayı kullan. Alt bölümlerdeki Java araçları yalnız eski prototip içindir.
+Yerel Windows ve Android test derlemelerine izin verildi. Actions, ücretli işlem ve yayın kapalı. Aşağıdaki Java/Swing paketleme komutları tarihsel.
 
-1. Flutter 3.41+ ve Dart 3.11+ ile depo kökünden `python scripts/prepare-ui.py`. Betik benzersiz bir `build/taiga-*/cloud` altında Flutter şablonları oluşturur. Kotlin girişini, manifesti, Dart kaynaklarını ve testleri kopyalar. Proje kaynakları korunur. Şablon farklıysa durur. Şu ana kadar yalnızca küçük örnek şablonda dosya dönüşümleri kontrol edildi.
-2. Yazdırılan dizinde `flutter pub get`, `flutter analyze` ve `flutter test`. Başarılı çözümün pubspec.lock dosyasını inceleyip ui/ altına al. Sonraki değişikliklerin kaynağı her zaman ui/ olmalı. build/ geçici.
+Doğrulanan ortam Flutter 3.50.3, Dart 3.14.3, Python 3.12.14, Rust MSVC 1.94.0, Visual Studio 2022 Build Tools (VCTools, x64 MSVC, CMake), Windows SDK 10.0.26100.0. Kilitli Dart çözümü 3.14+ gerektiriyor. PowerShell'de depo kökünden çalıştır. Yerel SDK yollarını kendi kurulumuna uyarla. Çıktılar OneDrive dışında kalır.
+
+```powershell
+$dev = "$env:LOCALAPPDATA\TaigaDev"
+$env:Path = "$dev\flutter\bin;$HOME\.cargo\bin;$env:Path"
+$env:CARGO_TARGET_DIR = "$dev\target"
+$env:TAIGA_FFMPEG_ROOT = "$dev\ffmpeg-n7.1.5-12-g1fdbca85aa-win64-lgpl-shared-7.1"
+$env:PYTHONUTF8 = '1'
+$py = "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
+& $py scripts/test-ui-bridge.py
+& $py scripts/prepare-ui.py --build-dir "$dev\work"
+$app = Read-Host 'Betikte yazdırılan cloud dizininin tam yolu'
+Push-Location engine
+cargo rustc --locked --features app --lib --crate-type cdylib
+if ($LASTEXITCODE) { throw 'Rust DLL derlenemedi' }
+Pop-Location
+Copy-Item "$dev\target\debug\taiga_lan.dll" "$app\windows"
+Set-Location $app
+flutter --suppress-analytics pub get
+```
+
+Yalnızca eklenti sembolik bağlantı hatası (1314) çıkarsa, kilitli Windows eklentisi için aşağıdaki yerel dizin bağlantısı yeterli oldu. Geliştirici Modu değiştirilmedi. Paket sürümü veya önbellek yolu değiştiğinde önce `.flutter-plugins-dependencies` dosyasını kontrol et.
+
+```powershell
+$pkg = "$env:LOCALAPPDATA\Pub\Cache\hosted\pub.dev\windows_file_picker-2.2.0"
+New-Item -ItemType Junction -Path "$app\windows\flutter\ephemeral\.plugin_symlinks\windows_file_picker" -Target $pkg
+flutter --suppress-analytics pub get --offline
+```
+
+```powershell
+flutter --suppress-analytics analyze --no-pub --no-fatal-infos
+flutter --suppress-analytics test --no-pub
+flutter --suppress-analytics build windows --debug --no-pub
+flutter --suppress-analytics build windows --profile --no-pub
+$out = "$app\build\windows\x64\runner\Profile"
+Start-Process "$out\TaigaSystemCloud.exe" -WorkingDirectory $out
+```
+
+Debug ve Profile klasörlerini bir bütün olarak tut. Bu bilgisayarda Windows Uygulama Denetimi Debug içindeki `flutter_windows.dll` yüklemesini 0xc0e90002 ile engelledi. SDK dosyası ve kopyanın SHA-256 değerleri aynı. Koruma açıkken Profile penceresi açıldı. İki dizinde de Rust debug DLL kullanıldı. Bu sürümde Dart ilk motor çağrısında DLL'i açar. Girişten önce motor erişimi reddedilir. İlk açılış için parola veya hesap oluşturmak gerekmez.
+
+1. Varsayılan çalışma dizini `build/taiga-*/cloud`. Betik Kotlin girişini, manifesti, Dart kaynaklarını, kilidi ve testleri kopyalar. Şablon farklıysa durur.
+2. Kalıcı kaynaklar ui/ altındadır. Geçici taşıyıcıyı yeniden üretirken önceki dizindeki kullanıcı değişikliklerini koru.
 3. Windows x64 üzerinde engine/ altında `cargo rustc --locked --features app --lib --crate-type cdylib`. Debug taiga_lan.dll dosyasını hazırlanan Flutter dizinindeki windows/ altına koy. CMake yükleme adımı DLL dosyasını uygulama yanına yerleştirir. Yedekleme testi için resmi imzası ve SHA-256 değeri denetlenmiş Restic 0.20.0 motorunu yalnızca çalışan uygulamanın yanındaki engines/restic.exe konumuna yerleştir. Otomatik paketleme henüz yok.
-4. Android için uyumlu Android NDK ve cargo-ndk ile engine/ içinde `cargo ndk -t arm64-v8a --platform 26 -o <çalışma-dizini>/android/app/src/main/jniLibs rustc --locked --features app --lib --crate-type cdylib`. libtaiga_lan.so, MainActivity.prepare ve MediaReader.readRange ve VideoViewer.receive, VideoViewer.consume([B)Z ve ProjectionService.begin/frame/packet/feedback/pollGesture/end JNI adlarını kontrol et. R8 küçültme ile bu girişler korunmalı. Android tarafında harici Restic motoru etkin değil.
-5. Önce hata ayıklama modunda iki cihazı dene. Dağıtım imzası, güncelleme, lisans bildirimleri ve yayın paketleri ayrı aşama. Henüz bu komutlar platformlar üzerinde sınanmadı.
+4. Android için aşağıdaki ARM64 adımlarını kullan. libtaiga_lan.so, MainActivity.prepare ve MediaReader.readRange ve VideoViewer.receive, VideoViewer.consume([B)Z ve ProjectionService.begin/frame/packet/feedback/pollGesture/end JNI adlarını kontrol et. R8 küçültme ile bu girişler korunmalı. Android tarafında harici Restic motoru etkin değil.
+5. Dağıtım imzası, güncelleme, lisans bildirimleri ve yayın paketleri ayrı aşama.
+
+### Galaxy S23 · ARM64 debug · Windows
+
+Taşıyıcıyı hazırlayan aynı PowerShell oturumunda depo köküne dön. Google SDK lisansı kabul edilmiş olmalı. Android SDK 36, Build Tools 36.0.0, Platform Tools, NDK r28c, Temurin 17 ve cargo-ndk 4.1.2 kullan. `rustup target add aarch64-linux-android --toolchain 1.94.0` bir kez yeterli. Gradle 9.5.0 proje sarmalayıcısından gelir.
+
+```powershell
+$env:JAVA_HOME = "$dev\jdk-17.0.21.1+2"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:ANDROID_NDK_HOME = "$env:ANDROID_HOME\ndk\28.2.13676358"
+$env:ANDROID_NDK_ROOT = $env:ANDROID_NDK_HOME
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\cmdline-tools\latest\bin;$env:Path"
+Push-Location engine
+cargo ndk -t arm64-v8a --platform 26 -o "$dev\jni" rustc --locked --features app --lib --crate-type cdylib
+if ($LASTEXITCODE) { throw 'ARM64 motoru derlenemedi' }
+Pop-Location
+Copy-Item "$dev\jni\arm64-v8a\libtaiga_lan.so" "$app\android\app\src\main\jniLibs\arm64-v8a"
+Set-Location $app
+flutter --suppress-analytics build apk --debug --target-platform android-arm64 --split-per-abi --no-pub
+```
+
+Çıktı `build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk`. cargo-ndk ek kitaplıklar kopyalayabildiğinden yalnız motoru taşı. Aksi halde paket gereksiz DLL veya SO içerebilir. Eklentilerin diğer mimarilerini dışarıda bırakmak için ABI ayrımı gerekli. APK içindeki `lib/arm64-v8a/libtaiga_lan.so` ve JNI adlarını kontrol et. Debug anahtarı kullanıcı dizininde kalmalı. Önceki kurulumun imzası uyuşmazsa kaldırmak verileri silebilir.
 
 ## 0.3 sınırlı kontroller
 
 engine içinde yalnız ilgili kod değiştiğinde Cargo 1.94 ile cargo check --locked --lib --tests --features app ve cargo test --locked --lib --features app app::tests::paired_transfer kullanılabilir. App varsayılan CLI'dan ayrı. Mevcut Actions yeni app özelliğini otomatik çalıştırmaz.
-
-İleride platform doğrulaması için ui/ altında Flutter 3.41+ ve Dart 3.11+ platform taşıyıcılarını tamamla. Var olan kaynakların üzerine otomatik oluşturma çalıştırma. Windows runner, Android Gradle dosyaları, Flutter kilidi ve native çıktı yerleşimi bekliyor. Rust kütüphanesinin app özellikli cdylib çıktısı Windows'ta uygulama yanında taiga_lan.dll, Android'de libtaiga_lan.so olmalı. JNI adı tr.taigalabs.cloud.MainActivity.prepare ile eşleşmeli. Android küçültme kurallarında koru. Bu oturumda paketleme yapılmadı.
 
 ## Linux x64 bulut
 
@@ -76,12 +135,12 @@ Rustup ile `rustup target add aarch64-linux-android x86_64-pc-windows-gnullvm`. 
 
 ### Flutter için CI kararı
 
-Flutter istemcisi eklenince manuel iki ayrı hedef kullan. SDK sürümünü ve yükleyici eyleminin SHA'sını sabitle. [flutter-action](https://github.com/subosito/flutter-action) veya doğrulanmış resmî SDK arşivi, pubspec.lock ve Cargo.lock kullan. Linux'ta Android SDK/NDK, Rust ABI kütüphanesi, flutter analyze, flutter test ve flutter build apk. Windows runner'da C++ Desktop iş yükü, MSVC Rust DLL ve flutter build windows. Önbelleği platform, SDK ve kilit dosyalarına bağla. Dağıtım anahtarını test işlerine verme. Flutter projesi henüz eklenmediğinden çalışmayan Flutter işi tanımlanmadı.
+Flutter istemcisi eklenince manuel iki ayrı hedef kullan. SDK sürümünü ve yükleyici eyleminin SHA'sını sabitle. [flutter-action](https://github.com/subosito/flutter-action) veya doğrulanmış resmî SDK arşivi, pubspec.lock ve Cargo.lock kullan. Linux'ta Android SDK/NDK, Rust ABI kütüphanesi, flutter analyze, flutter test ve flutter build apk. Windows runner'da C++ Desktop iş yükü, MSVC Rust DLL ve flutter build windows. Önbelleği platform, SDK ve kilit dosyalarına bağla. Dağıtım anahtarını test işlerine verme. Flutter işi tanımlanmadı.
 
-Windows paylaşım kaynağı ui/native/windows/taiga_capture.cpp, hazırlama betiğiyle runner içine taşınır. Visual Studio C++ masaüstü, C++/WinRT ve güncel Windows SDK gerekir. Windows 10 1903+ CreateForWindow desteğini, D3D11, yazılımsal WARP, görünür durdurma düğmesini, kilitlenme ve DPI değişimini ayrıca sınayın. Bu kod platformda derlenmedi.
+Windows paylaşım kaynağı ui/native/windows/taiga_capture.cpp, hazırlama betiğiyle runner içine taşınır. Visual Studio C++ masaüstü, C++/WinRT ve güncel Windows SDK gerekir. Windows 10 1903+ CreateForWindow desteğini, D3D11, yazılımsal WARP, görünür durdurma düğmesini, kilitlenme ve DPI değişimini ayrıca sınayın. Windows 11 x64 üzerinde derlendi. Paylaşım ve giriş testleri bekliyor.
 
 `python3 scripts/test-ui-bridge.py` geçici şablonda hazırlama betiğini, Windows kanca metnini, Android manifestini ve JNI isimlerini denetler. Hazırlama betiği R8 için ui/android/app/taiga-jni.pro dosyasını build türlerine ekler. Bu test Gradle, C++ veya Flutter çalıştırmaz. Gerçek şablonda ayrıca R8 küçültmeli kurulum ile görüntü almayı sınamak gerekir.
 
 ### Windows video seçeneği
 
-Henüz doğrulanmadı. Flutter taşıyıcısı hazırlanırken başlıklar kopyalanır. Windows CMake yapılandırması sırasında TAIGA_FFMPEG_ROOT tanımlı değilse video seçenekleri kapalıdır. Tanımlıysa yalnız doğrulanmış, güvenilir konumda tutulan x64 MSVC uyumlu FFmpeg 7.1 paylaşımlı geliştirme kiti kullanılmalı. include altında başlıklar, lib altında avcodec.lib, avutil.lib, swscale.lib **içe aktarma** kitaplıkları ve bin altında avcodec-61.dll, avutil-59.dll, swscale-8.dll gerekir. Betik ağdan kitaplık indirmez. Çalışma zamanı bağımlılıkları ayrıca doğrulanmalı. LGPL yapılandırmasını ve her kodeğin lisansını doğrulamadan dağıtma. GPL, nonfree veya statik SDK kullanma. FFmpeg'in libx264 ve libx265 seçenekleri yalnız Linux test ortamına aittir.
+Windows 11 x64 profil açılışında dört DLL yüklendi. Kodlama ve çözme cihaz testi bekliyor. Flutter taşıyıcısı hazırlanırken başlıklar kopyalanır. Windows CMake yapılandırması sırasında TAIGA_FFMPEG_ROOT tanımlı değilse video seçenekleri kapalıdır. Tanımlıysa yalnız doğrulanmış, güvenilir konumda tutulan x64 MSVC uyumlu FFmpeg 7.1 paylaşımlı geliştirme kiti kullanılmalı. include altında başlıklar, lib altında avcodec.lib, avutil.lib, swscale.lib **içe aktarma** kitaplıkları ve bin altında avcodec-61.dll, avutil-59.dll, swscale-8.dll gerekir. Betik ağdan kitaplık indirmez. Bu SDK için avcodec-61.dll ayrıca swresample-5.dll gerektirir. Hazırlama betiği mevcutsa aynı SDK'dan kopyalar. LGPL yapılandırmasını ve her kodeğin lisansını doğrulamadan dağıtma. GPL, nonfree veya statik SDK kullanma. FFmpeg'in libx264 ve libx265 seçenekleri yalnız Linux test ortamına aittir.
