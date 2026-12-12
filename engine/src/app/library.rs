@@ -366,17 +366,22 @@ impl Node {
                     .context("Ad yok")?;
                 files::filename(name)?;
                 let mut input = fs::File::open(&path)?;
+                // Keep partial and unverified bytes outside the shared workspace.
+                let temp = tempfile::tempdir_in(&self.home)?;
+                let stage = Dir::open_ambient_dir(temp.path(), cap_std::ambient_authority())?;
                 let mut out =
-                    root.open_with(name, OpenOptions::new().create_new(true).write(true))?;
+                    stage.open_with("data", OpenOptions::new().create_new(true).write(true))?;
                 std::io::copy(&mut input, &mut out)?;
                 out.sync_all()?;
+                drop(out);
                 ensure!(
-                    digest(&root, name)?
+                    digest(&stage, "data")?
                         == blake3::Hasher::new()
                             .update_reader(fs::File::open(&path)?)?
                             .finalize(),
                     "Kopya doğrulanamadı"
                 );
+                publish(&stage, "data", &root, name)?;
                 Ok(json!(name))
             }
             _ => {
@@ -433,6 +438,16 @@ async fn folder_and_export() -> Result<()> {
     a.remember(b.id)?;
     b.remember(a.id)?;
     a.hint(b.id, b.address());
+    let file = tmp.path().join("import.txt");
+    fs::write(&file, "ilk")?;
+    let request = json!({"area":"workspace","action":"import","source":file});
+    a.local_file(&request)?;
+    fs::write(&file, "ikinci")?;
+    assert!(a.local_file(&request).is_err());
+    assert_eq!(
+        fs::read_to_string(a.home.join("workspace/import.txt"))?,
+        "ilk"
+    );
     let share = tmp.path().join("source");
     fs::create_dir_all(share.join("d/sub"))?;
     fs::write(share.join("d/sub/file.txt"), "taiga")?;

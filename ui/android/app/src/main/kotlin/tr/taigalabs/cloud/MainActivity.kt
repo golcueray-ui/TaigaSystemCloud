@@ -32,6 +32,8 @@ class MainActivity : FlutterActivity() {
         tone = null
     }
 
+    private val trees by lazy { TreeAccess(applicationContext) }
+    private var treeResult: MethodChannel.Result? = null
     private var pointer = false
     private var pendingViewer: String? = null
     private var pendingResult: MethodChannel.Result? = null
@@ -60,6 +62,16 @@ class MainActivity : FlutterActivity() {
     }
     override fun onActivityResult(code: Int, status: Int, data: Intent?) {
         super.onActivityResult(code, status, data)
+        if (code == 4652) {
+            val callback = treeResult ?: return
+            treeResult = null
+            val uri = data?.data
+            if (status != RESULT_OK || uri == null) callback.success(false)
+            else runCatching { trees.persist(uri) }
+                .onSuccess { callback.success(true) }
+                .onFailure { callback.error("tree", "Kalıcı okuma izni alınamadı", null) }
+            return
+        }
         if (code != 4650 || pendingViewer == null) return
         if (status != RESULT_OK || data == null) { finishConsent(false); return }
         val intent = Intent(this, ProjectionService::class.java)
@@ -74,6 +86,31 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "taiga/platform").setMethodCallHandler { call, result ->
+            if (call.method == "tree") {
+                val op = call.argument<String>("op").orEmpty()
+                val index = call.argument<Int>("index") ?: 0
+                if (Build.VERSION.SDK_INT < 26 || treeResult != null) {
+                    result.error("tree", "Klasör seçimi kullanılamıyor", null)
+                } else if (op == "grant") {
+                    treeResult = result
+                    runCatching {
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                        ), 4652)
+                    }.onFailure {
+                        treeResult = null
+                        result.error("tree", "Klasör seçici açılamadı", null)
+                    }
+                } else worker.execute {
+                    val value = runCatching { trees.execute(op, index) }
+                    runOnUiThread {
+                        value.fold({ result.success(it) }, {
+                            result.error("tree", "Klasör, izin veya boş alanı kontrol edin", null)
+                        })
+                    }
+                }
+                return@setMethodCallHandler
+            }
             if (call.method == "media") {
                 result.success(runCatching {
                     reader?.close()
@@ -192,7 +229,11 @@ class MainActivity : FlutterActivity() {
         if (multicast?.isHeld == true) multicast?.release()
         super.onPause()
     }
-    override fun onDestroy() { worker.shutdown(); super.onDestroy() }
+    override fun onDestroy() {
+        worker.execute { trees.execute("clear", 0) }
+        worker.shutdown()
+        super.onDestroy()
+    }
 
     private fun unlock(): Boolean {
         val alias = "tr.taigalabs.cloud.wrap.v1"

@@ -364,6 +364,82 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
     }
   }
 
+  Future<void> browseTree() async {
+    Future<dynamic> tree(String op, [int index = 0]) => const MethodChannel(
+      'taiga/platform',
+    ).invokeMethod('tree', {'op': op, 'index': index});
+    var depth = 0;
+    List items = await tree('roots');
+    while (mounted) {
+      final selected = await showDialog<int>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(
+            depth == 0
+                ? 'Kalıcı okuma izinleri'
+                : 'İçe aktarılacak dosyayı seçin',
+          ),
+          content: SizedBox(
+            width: 420,
+            height: 360,
+            child: items.isEmpty
+                ? const Center(child: Text('Klasör veya dosya yok'))
+                : ListView.builder(
+                    itemCount: items.length,
+                    itemBuilder: (_, i) => ListTile(
+                      leading: Icon(
+                        items[i]['folder'] ? Icons.folder : Icons.description,
+                      ),
+                      title: Text(items[i]['name']),
+                      trailing: depth == 0
+                          ? IconButton(
+                              tooltip: 'İzni kaldır',
+                              icon: const Icon(Icons.link_off),
+                              onPressed: () => Navigator.pop(ctx, -3 - i),
+                            )
+                          : null,
+                      onTap: () => Navigator.pop(ctx, i),
+                    ),
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Kapat'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, -1),
+              child: Text(depth == 0 ? 'Klasör ekle' : 'Üst dizin'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || selected == null) return;
+      if (selected <= -3) {
+        items = await tree('forget', -3 - selected);
+      } else if (selected == -1) {
+        if (depth == 0) {
+          await tree('grant');
+          items = await tree('roots');
+        } else {
+          items = await tree('up');
+          depth--;
+        }
+      } else if (items[selected]['folder']) {
+        items = await tree(depth == 0 ? 'open' : 'down', selected);
+        depth++;
+      } else {
+        final source = await tree('copy', selected);
+        try {
+          await request('import', '', {'source': source});
+        } finally {
+          await tree('clear');
+        }
+        return;
+      }
+    }
+  }
+
   void action(String op, [String file = '']) => run(() async {
     if (op == 'zip' || op == 'unzip') {
       final initial = op == 'zip'
@@ -483,7 +559,9 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
       }
       return;
     }
-    if (op == 'import') {
+    if (op == 'treeAccess') {
+      await browseTree();
+    } else if (op == 'import') {
       final files = await FilePicker.pickFiles(allowMultiple: true);
       for (final f in files) {
         if (f.path == null) throw StateError('Dosya okunamıyor');
@@ -564,6 +642,14 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                   PopupMenuButton<String>(
                     onSelected: (op) => action(op),
                     itemBuilder: (_) => [
+                      if (Platform.isAndroid &&
+                          !remote &&
+                          path.isEmpty &&
+                          area == 'workspace')
+                        const PopupMenuItem(
+                          value: 'treeAccess',
+                          child: Text('İzinli klasörler'),
+                        ),
                       if (!remote && path.isEmpty)
                         const PopupMenuItem(
                           value: 'import',

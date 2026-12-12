@@ -30,3 +30,5 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 0.5 · İki özel IP arasında 256 KiB sınırlı aralık okuma testi geçti. Android yerel ve uzak fotoğraf, PDF ve medya oynatma kaynağı eklendi. Codec ve JNI doğrulanmadı.
 
 0.5 · Restic tek dosya seçimi, ayrılmış anahtar adlarının reddi ve boş alan uyarısı. Linux restore_real_file gerçek depoda geçti (tek dosya yedeği dahil), Dart sözdizimi geçti. Klasör alan tahmini ve Windows cihaz testi bekliyor.
+
+0.5 · Android API 26+ SAF kalıcı salt okuma, izin kaldırma ve içe aktarma kaynağı. TreeAccess API 35 izole Kotlin ve Dart sözdizimi geçti. Linux folder_and_export çakışmada mevcut içeriği korudu. Sistem seçici ve Flutter köprüsü cihazda sınanmadı. Dizin başına 4096 öğe sınırı, geçici ikinci kopya için disk gerekir.
