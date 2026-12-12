@@ -13,6 +13,7 @@ mod recovery;
 mod screen;
 mod sync;
 mod update;
+mod video;
 mod web;
 use crate::{
     discovery, files,
@@ -351,6 +352,9 @@ impl Node {
         let token = self.inbound_lease(id, op)?;
         self.seen(id, &conn);
         let work = async {
+            if op == "video1" {
+                return self.send_video(id, tx).await;
+            }
             let value = if matches!(op, "cloudCopy" | "cloudList" | "cloudGet" | "cloudPut") {
                 self.can_store(id)?;
                 match op {

@@ -113,3 +113,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.6 · Kaydedilmemiş dört dosya korundu. Taiga Apps yerel arama, Android ayarları, 20 kayıtlık tek kullanımlık 90 saniye paylaşım ve ileti okundu/temizle eklendi. one_time_catalog geçti. Kurulum, kaldırma ve sistem bildirimi eşitlemesi yok.
 
 0.6 · NectarLink MPL sınırlayıcı gerçek gelen Iroh isteklerine bağlandı. İki upstream test, iki eşin bağımsız kota testi, tek kullanımlık katalog ve admin_isolation geçti. INTEGRATIONS.md kaynak ve lisans kanıtlarını içeriyor.
+
+0.6.1 çalışması · video_scope iki Iroh ucu ile izinsiz bağlantı, boyut sınırı, ana kareyi bekleme ve oturum sonlandırmayı sınadı. Sentetik baytlar kullanıldı, gerçek kodek ve FPS ölçümü yok.

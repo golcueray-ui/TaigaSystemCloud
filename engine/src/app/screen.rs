@@ -10,6 +10,7 @@ struct Cast {
     keyboard: bool,
     ticket: Option<(Instant, String)>,
     pending: Option<(Instant, Value)>,
+    video: Option<video::Feed>,
     frame: Option<(Instant, Vec<u8>)>,
 }
 impl Cast {
@@ -17,7 +18,28 @@ impl Cast {
         !self.stop.is_cancelled() && Instant::now() < self.until
     }
 }
+impl Screen {
+    pub(super) fn subscribe(&self, id: EndpointId) -> Result<video::Subscription> {
+        let lock = self.0.lock().unwrap();
+        let c = lock
+            .as_ref()
+            .filter(|c| c.id == id && c.live())
+            .context("İzleme izni yok")?;
+        let (header, rx) = c.video.as_ref().context("Video kapalı")?.subscribe()?;
+        Ok((header, rx, c.stop.clone(), c.until))
+    }
+}
 impl Node {
+    #[cfg(any(test, target_os = "android"))]
+    pub(crate) fn video_packet(&self, data: Vec<u8>) -> Result<()> {
+        let mut lock = self.screen.0.lock().unwrap();
+        let c = lock
+            .as_mut()
+            .filter(|c| c.live() && !c.pointer)
+            .context("Video oturumu kapalı")?;
+        video::Feed::push(&mut c.video, data)
+    }
+
     #[cfg(any(target_os = "android", windows, test))]
     pub(crate) fn start_screen(&self, id: EndpointId) -> Result<()> {
         let stop = self.lease(id)?.child_token();
@@ -38,6 +60,7 @@ impl Node {
             keyboard: false,
             ticket: None,
             pending: None,
+            video: None,
             frame: None,
         });
         Ok(())
