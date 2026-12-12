@@ -18,11 +18,14 @@ final tabs = [
   ('Taiga Update', Icons.system_update),
   ('Taiga Download', Icons.download_outlined),
   ('Taiga Apps', Icons.apps),
+  ('Ortak pano', Icons.content_paste),
 ];
 Widget tools(int i, Map state, String? peer, VoidCallback theme) {
   final List peers = state['peers'];
   final List notes = state['notes'];
   final transfer = state['transfer'];
+  if (i == 17)
+    return ClipRoom(peers.where((p) => p["support"] != true).toList());
   if (i == 16)
     return AppList(peers.where((p) => p['support'] != true).toList());
   if (i == 15)

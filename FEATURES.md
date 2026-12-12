@@ -86,3 +86,5 @@ Yaşam döngüsü · Yeni kuyruk işi ve eşitleme görünürlük bekliyor. Gizl
 Windows video · WGC pencere ve monitör seçimi, FFmpeg SDK koşullu kodlama ve izleyici, Flutter bağlantısı eklendi. Geçici taşıyıcı testi ve Dart sözdizimi geçti. Windows derlemesi ve donanım testi yapılmadı.
 
 codec_over_iroh ve scripts/test-codec.py geçti. İki yönde başlık ve sekizer kare aynı baytlarla ulaştı, çözülen test görüntülerinin piksel ve boyut kontrolü geçti. Gerçek zamanlı performans ölçülmedi.
+
+Ortak pano · NectarLink OTP modülü, cihaz anahtarıyla şifrelenen yerel geçmiş, tek kullanımlık 60 saniyelik paylaşım ve Flutter sayfası eklendi. 11 hedefli Rust testi, Clippy ve Dart sözdizimi geçti. Sistem panosu cihaz bekliyor.

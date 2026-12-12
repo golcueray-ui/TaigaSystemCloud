@@ -87,3 +87,9 @@ Yerel WinGet sorgusu dışarıdan komut veya paket adı almaz. WinGet, sistemdek
 ### Windows video önkoşulları
 
 Monitör paylaşımı tüm masaüstünü ve bildirimleri gösterebilir. Tek pencere varsayılandır. Paylaşan kişi seçimi yaptıktan sonra izleme oturumu açılır. Video girişi kendiliğinden etkinleştirmez. WGC erişim kaybı, boyut değişikliği, iptal, görüntüleme süresinin bitmesi ve izleyicisiz 30 saniye yakalamayı sonlandırır. Beklenen davranış cihazda sınanmalıdır. Kod çözme güvenilmeyen girdiyi işler. Güncel ve doğrulanmış FFmpeg paylaşımlı kütüphaneleri ve güncel sürücüler gereklidir. Üst sınırlar 2 MiB birim ve 2560×1440 ya da dikey karşılığıdır.
+
+### Ortak pano
+
+Pano kendiliğinden okunmaz. İzin bir eş için, en çok 1024 bayt düz metin ve tek alımla 60 saniye geçerlidir. Bekleyen izin gizlenince veya erişim kaldırılınca temizlenir. Gönderenin önizleme ve alıcının sistem panosuna yazma onayı ayrıdır. OTP filtresi olasılıksaldır. Parola veya kişisel veri göndermeyin. İşletim sistemi panosu uygulama dışındadır.
+
+Yalnız elle kaydedilen geçmiş yerel clips-v1.enc içindedir. Cihazın korunan anahtarından BLAKE3 derive_key ile ayrı bağlamda anahtar elde edilir. RustCrypto XChaCha20-Poly1305 her atomik kayıt için rastgele 24 bayt nonce kullanır. Cihaz anahtarını kaybederseniz geçmiş açılamaz. Eski geçerli dosyayı geri koymaya karşı koruma yoktur. Yedi gün saklama, sabitlenenler hariç ilk sonraki erişimde uygulanır. Toplam 50 kayıt sınırı vardır. Silme fiziksel diskte güvenli yok etme garantisi sağlamaz.

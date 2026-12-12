@@ -16,6 +16,7 @@ part 'rules.dart';
 part 'screen.dart';
 part 'phase.dart';
 part 'dashboard.dart';
+part 'clipboard.dart';
 
 void main() => runApp(const TaigaApp());
 

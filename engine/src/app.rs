@@ -1,5 +1,6 @@
 mod cache;
 mod catalog;
+mod clipboard;
 mod cloud;
 mod dashboard;
 mod devices;
@@ -7,6 +8,7 @@ mod jobs;
 mod library;
 mod media;
 mod network;
+mod otp;
 mod personal;
 mod places;
 mod ratelimit;
@@ -63,6 +65,7 @@ struct Access {
     route: Option<&'static str>,
     info: bool,
     web: bool,
+    clip: Option<(Instant, zeroize::Zeroizing<String>)>,
     catalog: Option<(Instant, Value)>,
     notes: bool,
     ring: bool,
@@ -86,6 +89,7 @@ impl Default for Access {
             route: None,
             info: false,
             web: false,
+            clip: None,
             catalog: None,
             notes: false,
             ring: false,
@@ -137,6 +141,7 @@ pub struct Node {
     store: FsStore,
     downloads: Semaphore,
     edits: Mutex<()>,
+    history_lock: Mutex<()>,
     places_lock: Mutex<()>,
     backups: Semaphore,
     incoming: Arc<Semaphore>,
@@ -210,6 +215,7 @@ impl Node {
             store,
             downloads: Semaphore::new(1),
             edits: Mutex::new(()),
+            history_lock: Mutex::default(),
             places_lock: Mutex::default(),
             backups: Semaphore::new(1),
             incoming: Arc::new(Semaphore::new(8)),
@@ -325,7 +331,7 @@ impl Node {
         let class = match op {
             "ping" | "info" => Some(Read),
             "note" => Some(Write),
-            "apps" | "webOffer" | "ring" => Some(Sensitive),
+            "clip" | "apps" | "webOffer" | "ring" => Some(Sensitive),
             _ => None,
         };
         if let Some(bucket) = class {
@@ -415,6 +421,8 @@ impl Node {
                 self.metrics()
             } else if op == "ring" {
                 self.ring(id).await?
+            } else if op == "clip" {
+                self.take_clip(id)?
             } else if op == "apps" {
                 self.consume_catalog(id)?
             } else if op == "webOffer" {
@@ -776,6 +784,9 @@ impl Node {
                     tokio::task::spawn_blocking(recovery::programs).await??
                 ))
             }
+            "offerClip" => self.offer_clip(peer()?, &msg),
+            "clip" => self.request_clip(peer()?).await,
+            "history" => self.history(&msg),
             "shareApps" => self.share_catalog(peer()?, &msg),
             "apps" => Ok(self.trusted(peer()?, msg, WAIT).await?.1),
             "readNotes" | "clearNotes" => {
@@ -847,6 +858,7 @@ impl Node {
                     s.ringing = None;
                     for access in s.access.values_mut() {
                         access.catalog = None;
+                        access.clip = None;
                     }
                 }
                 drop(s);
@@ -1069,6 +1081,12 @@ impl Node {
                     .is_some_and(|p| p.deadline <= Instant::now() || p.answer.is_closed())
                 {
                     s.pending = None;
+                }
+                for a in s.access.values_mut() {
+                    a.clip
+                        .take_if(|(at, _)| at.elapsed() >= Duration::from_secs(60));
+                    a.catalog
+                        .take_if(|(at, _)| at.elapsed() >= Duration::from_secs(90));
                 }
                 let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"support":s.session.support(*id),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"route":a.route,"last":a.last_time,"info":a.info,"mirror":a.mirror,"ring":a.ring,"canRing":a.can_ring,"web":a.web,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
                 let nearby: Vec<_> = s
@@ -1337,6 +1355,8 @@ async fn admin_isolation() -> Result<()> {
         "note",
         "input",
         "apps",
+        "clip",
+        "history",
         "download",
         "vault",
         "view",
