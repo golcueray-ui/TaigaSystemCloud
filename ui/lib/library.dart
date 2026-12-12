@@ -651,7 +651,7 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
     if (op == 'treeAccess') {
       await browseTree();
     } else if (op == 'import') {
-      final files = await FilePicker.pickFiles(allowMultiple: true);
+      final files = await FilePicker.pickFiles();
       for (final f in files) {
         if (f.path == null) throw StateError('Dosya okunamıyor');
         await request(op, '', {'source': f.path});

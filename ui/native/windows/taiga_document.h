@@ -29,7 +29,7 @@ struct Source {
   }
 };
 inline std::shared_ptr<Source> active; // accessed only on the Flutter STA
-struct Stream final : winrt::implements<Stream,IRandomAccessStream,IInputStream,IOutputStream,IClosable> {
+struct Stream : winrt::implements<Stream,IRandomAccessStream,IInputStream,IOutputStream,IClosable> {
   std::shared_ptr<Source> source;
   std::atomic<bool> closed{false};
   std::mutex cursor;

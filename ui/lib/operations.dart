@@ -352,7 +352,7 @@ class _CloudState extends State<Cloud> with Operations<Cloud> {
   }
 
   void upload() => run(() async {
-    final files = await FilePicker.pickFiles(allowMultiple: true);
+    final files = await FilePicker.pickFiles();
     for (final f in files) {
       await command('cloudPut', {
         if (peer.isNotEmpty) 'peer': peer,

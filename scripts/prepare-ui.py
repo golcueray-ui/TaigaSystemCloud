@@ -1,8 +1,9 @@
-"""Prepare fresh Flutter runners inside ignored build/ when a Flutter SDK is available.
+"""Prepare fresh Flutter runners inside ignored build/ or a local build directory.
 
 Never run flutter create in the source tree. Do not build or install anything.
 """
 from pathlib import Path
+import argparse
 import re
 import shutil
 import subprocess
@@ -80,12 +81,21 @@ if(DEFINED ENV{TAIGA_FFMPEG_ROOT})
     add_custom_command(TARGET ${BINARY_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND}
       -E copy_if_different "${TAIGA_AV}/bin/${pair}.dll" "$<TARGET_FILE_DIR:${BINARY_NAME}>")
   endforeach()
+  # Shared avcodec builds may import swresample even without direct app calls.
+  if(EXISTS "${TAIGA_AV}/bin/swresample-5.dll")
+    add_custom_command(TARGET ${BINARY_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND}
+      -E copy_if_different "${TAIGA_AV}/bin/swresample-5.dll" "$<TARGET_FILE_DIR:${BINARY_NAME}>")
+  endif()
 endif()
 """)
     runner = windows / "runner/main.cpp"
     runner.write_text(runner.read_text(encoding="utf-8").replace(
         'L"cloud"', 'L"TaigaSystemCloud"'), encoding="utf-8")
     shutil.copyfile(source / "pubspec.yaml", app / "pubspec.yaml")
+    # The counter template references flutter_lints, absent from our pubspec.
+    (app / "analysis_options.yaml").unlink(missing_ok=True)
+    if (source / "analysis_options.yaml").exists():
+        shutil.copyfile(source / "analysis_options.yaml", app / "analysis_options.yaml")
     for directory in ("lib", "android/app/src/main"):
         shutil.copytree(source / directory, app / directory, dirs_exist_ok=True)
     # Only the throwaway template contains this test. It targets the counter demo.
@@ -98,11 +108,14 @@ endif()
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build-dir", type=Path, default=ROOT / "build",
+                        help="Parent of the temporary runners, e.g. outside OneDrive")
+    build = parser.parse_args().build_dir.resolve()
     flutter = shutil.which("flutter")
     if not flutter:
         raise SystemExit("Flutter SDK bulunamadı")
-    build = ROOT / "build"
-    build.mkdir(exist_ok=True)
+    build.mkdir(parents=True, exist_ok=True)
     app = Path(tempfile.mkdtemp(prefix="taiga-", dir=build)) / "cloud"
     subprocess.run([flutter, "--suppress-analytics", "create", "--no-pub",
                     "--platforms=windows,android", "--android-language=kotlin",

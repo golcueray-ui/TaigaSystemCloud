@@ -29,7 +29,11 @@ class RunnerTests(unittest.TestCase):
             (runner / "flutter_window.cpp").write_text(
                 'RegisterPlugins(flutter_controller_->engine());')
             (runner / "main.cpp").write_text('L"cloud"')
+            (app / "analysis_options.yaml").write_text("include: package:flutter_lints/flutter.yaml")
             configure(app, ROOT / "ui")
+            self.assertFalse((app / "analysis_options.yaml").exists())
+            self.assertEqual((app / "pubspec.lock").read_bytes(),
+                             (ROOT / "ui/pubspec.lock").read_bytes())
             self.assertTrue((runner / "taiga_codec.h").is_file())
             self.assertTrue((runner / "taiga_video.h").is_file())
             self.assertTrue((runner / "taiga_audio.h").is_file())
@@ -39,6 +43,7 @@ class RunnerTests(unittest.TestCase):
             self.assertTrue((runner / "taiga_player.h").is_file())
             self.assertIn("winmm", (runner / "CMakeLists.txt").read_text())
             self.assertIn("TAIGA_FFMPEG_ROOT", (runner / "CMakeLists.txt").read_text())
+            self.assertIn("swresample-5.dll", (runner / "CMakeLists.txt").read_text())
             self.assertIn("RegisterTaigaCapture", (runner / "flutter_window.cpp").read_text())
             self.assertIn('proguardFiles("taiga-jni.pro")', gradle.read_text())
             rules = (android / "taiga-jni.pro").read_text()
