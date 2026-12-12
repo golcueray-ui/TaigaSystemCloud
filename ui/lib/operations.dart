@@ -54,7 +54,7 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
         ),
       if (i == 6) ...[
         const Text(
-          'Yalnız Taiga içi iletiler. Sistem bildirimleri toplanmaz. Son 50 kayıt oturum boyunca tutulur.',
+          'İşlem sonuçları ve izinli Taiga iletileri. Sistem bildirimleri toplanmaz. Son 50 kayıt oturum boyunca tutulur.',
         ),
         if (notes.isNotEmpty)
           Wrap(
@@ -68,8 +68,8 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
                   onPressed: () async {
                     if (await details(
                       ctx,
-                      'İletileri temizle?',
-                      const Text('Bu oturumun ileti geçmişi kaldırılır.'),
+                      'Bildirimleri temizle?',
+                      const Text('Bu oturumun bildirim geçmişi kaldırılır.'),
                       accept: 'Temizle',
                     ))
                       await command('clearNotes');
@@ -79,7 +79,7 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
               ),
             ],
           ),
-        if (notes.isEmpty) const Text('Bu oturumda ileti yok.'),
+        if (notes.isEmpty) const Text('Bu oturumda bildirim yok.'),
         for (final n in notes.reversed)
           Card(
             child: ListTile(
@@ -95,7 +95,9 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
                 onPressed: () =>
                     Clipboard.setData(ClipboardData(text: n['text'])),
               ),
-              subtitle: Text("${short(n['id'])} · ${stamp(n['at'])}"),
+              subtitle: Text(
+                "${n['kind']} · ${short(n['id'])} · ${stamp(n['at'])}",
+              ),
             ),
           ),
       ],

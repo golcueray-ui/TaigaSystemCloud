@@ -350,6 +350,7 @@ impl Node {
                     .access
                     .get(&peer)
                     .is_some_and(was_seen);
+                let mut notice = None;
                 if self
                     .queue
                     .update(id, |j| {
@@ -357,10 +358,16 @@ impl Node {
                             match result {
                                 Ok(_) => {
                                     j.status = Status::Done;
+                                    notice = Some(if warning.is_some() {
+                                        "Dosya alındı, eşitlemeyi kontrol edin"
+                                    } else {
+                                        "Dosya doğrulandı ve alındı"
+                                    });
                                     j.error = warning;
                                 }
                                 Err(e) => {
                                     j.status = if online {
+                                        notice = Some("Aktarım başarısız");
                                         Status::Failed
                                     } else {
                                         Status::Waiting
@@ -374,6 +381,9 @@ impl Node {
                     .is_err()
                 {
                     return;
+                }
+                if let Some(text) = notice {
+                    self.state.lock().unwrap().notice(peer, "Aktarım", text);
                 }
                 continue;
             }

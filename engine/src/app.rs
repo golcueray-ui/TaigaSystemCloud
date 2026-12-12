@@ -112,6 +112,17 @@ struct State {
     last_wake: Option<Instant>,
     last_ring: Option<Instant>,
 }
+impl State {
+    // Only this device assigns event kinds. Peer text never becomes a system event.
+    fn notice(&mut self, id: EndpointId, kind: &str, text: &str) {
+        if self.notifications.len() >= 50 {
+            self.notifications.remove(0);
+        }
+        self.notifications.push(
+            json!({"id":id.to_string(),"at":jobs::now(),"kind":kind,"text":text,"read":false}),
+        );
+    }
+}
 pub struct Node {
     pub id: EndpointId,
     link: std::sync::RwLock<network::Link>,
@@ -408,11 +419,8 @@ impl Node {
                 ensure!(!text.is_empty() && text.len() <= 2048, "İleti boyutu");
                 let mut s = self.state.lock().unwrap();
                 ensure!(s.access.get(&id).is_some_and(|a| a.notes), "Mesaj izni yok");
-                if s.notifications.len() >= 50 {
-                    s.notifications.remove(0);
-                }
-                s.notifications
-                    .push(json!({"id":id.to_string(),"at":jobs::now(),"text":text,"read":false}));
+                ensure!(!token.is_cancelled(), "İzin kaldırıldı");
+                s.notice(id, "İleti", text);
                 json!(true)
             } else if op == "ping" {
                 let state = self.state.lock().unwrap();
@@ -755,7 +763,19 @@ impl Node {
             }
             "webOffer" if msg["peer"].is_null() => self.propose(self.id, &msg),
             "webOffer" => Ok(self.trusted(peer()?, msg, WAIT).await?.1),
-            "webRun" => self.web_run(msg).await,
+            "webRun" => {
+                let result = self.web_run(msg).await;
+                self.state.lock().unwrap().notice(
+                    self.id,
+                    "İndirme",
+                    if result.is_ok() {
+                        "İçerik doğrulandı ve kaydedildi"
+                    } else {
+                        "İndirme tamamlanmadı"
+                    },
+                );
+                result
+            }
             "webPause" | "webCancel" => {
                 self.web_control(msg["id"].as_u64().context("İş numarası")?, op)
             }
@@ -805,6 +825,16 @@ impl Node {
                     a.lease.cancel();
                     *a = Access::default();
                     s.session.set_support(id, support)?;
+                    s.ringing.take_if(|r| r.id == id);
+                    s.notice(
+                        id,
+                        "Güvenlik",
+                        if support {
+                            "Destek cihazı izole edildi"
+                        } else {
+                            "Standart rol atandı, önceki izinler kaldırıldı"
+                        },
+                    );
                 }
                 self.automation.forget(id)?;
                 self.queue.revoke(id)?;
@@ -815,8 +845,11 @@ impl Node {
                 let mut s = self.state.lock().unwrap();
                 ensure!(!s.offline, "Ağ durduruldu");
                 ensure!(!s.session.support(peer()?), "Destek cihazı izole");
-                let a = s.access.get_mut(&peer()?).context("Eş yok")?;
-                match field(&msg, "kind")? {
+                let id = peer()?;
+                let a = s.access.get_mut(&id).context("Eş yok")?;
+                let kind = field(&msg, "kind")?;
+                let enabled = msg["enabled"] == true;
+                match kind {
                     "info" => a.info = msg["enabled"] == true,
                     "delegate" => {
                         ensure!(a.cloud || msg["enabled"] != true, "Önce Cloud izni verin");
@@ -848,6 +881,20 @@ impl Node {
                     "notes" => a.notes = msg["enabled"] == true,
                     _ => bail!("Yetki tanımsız"),
                 }
+                if kind == "ring" && !enabled {
+                    s.ringing.take_if(|r| r.id == id);
+                }
+                let label = match kind {
+                    "cloud" => "Cloud",
+                    "delegate" => "Kopya gönderme",
+                    "web" => "İndirme",
+                    "ring" => "Çaldırma",
+                    "mirror" => "Eşitleme",
+                    "notes" => "İleti",
+                    _ => "Cihaz bilgisi",
+                };
+                let action = if enabled { "verildi" } else { "kaldırıldı" };
+                s.notice(id, "Güvenlik", &format!("{label} izni {action}"));
                 Ok(Value::Null)
             }
             "cloudPut" => {
@@ -879,7 +926,27 @@ impl Node {
             }
             #[cfg(windows)]
             "inventory" => recovery::inventory(&self.home, &msg),
-            "recovery" => self.recovery(msg).await,
+            "recovery" => {
+                let kind = match msg["action"].as_str() {
+                    Some("backup") => Some("Yedekleme"),
+                    Some("check") => Some("Bütünlük kontrolü"),
+                    Some("restore") => Some("Kurtarma"),
+                    _ => None,
+                };
+                let result = self.recovery(msg).await;
+                if let Some(kind) = kind {
+                    self.state.lock().unwrap().notice(
+                        self.id,
+                        kind,
+                        if result.is_ok() {
+                            "İşlem tamamlandı"
+                        } else {
+                            "İşlem tamamlanamadı"
+                        },
+                    );
+                }
+                result
+            }
             "suggested" => Ok(recovery::suggested()),
             "tree" => {
                 let id = peer()?;
@@ -1035,6 +1102,8 @@ impl Node {
                     a.lease.cancel();
                 }
                 s.session.revoke(id)?;
+                s.ringing.take_if(|r| r.id == id);
+                s.notice(id, "Güvenlik", "Cihaz erişimi kaldırıldı");
                 drop(s);
                 self.automation.forget(id)?;
                 self.queue.revoke(id)?;
@@ -1249,6 +1318,56 @@ async fn admin_isolation() -> Result<()> {
     assert!(a.start_screen(b.id).is_err());
     a.command(json!({"op":"network","offline":true})).await?;
     assert!(a.state.lock().unwrap().session.support(b.id));
+    for n in [a, b] {
+        n.endpoint().close().await;
+        n.store.shutdown().await?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn private_notices() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let a = tests::device(tmp.path().join("a")).await?;
+    let b = tests::device(tmp.path().join("b")).await?;
+    a.remember(b.id)?;
+    b.remember(a.id)?;
+    b.hint(a.id, a.address());
+    let message = json!({"op":"note","kind":"Güvenlik","text":"Deneme"});
+    assert!(b.trusted(a.id, message.clone(), WAIT).await.is_err());
+    let mut grant =
+        json!({"op":"permission","peer":b.id.to_string(),"kind":"notes","enabled":true});
+    a.command(grant.clone()).await?;
+    b.trusted(a.id, message.clone(), WAIT).await?;
+    grant["enabled"] = json!(false);
+    a.command(grant).await?;
+    assert!(b.trusted(a.id, message, WAIT).await.is_err());
+    assert!(
+        b.trusted(a.id, json!({"op":"clearNotes"}), WAIT)
+            .await
+            .is_err()
+    );
+    {
+        let mut s = a.state.lock().unwrap();
+        assert_eq!(s.notifications.len(), 3);
+        assert_eq!(s.notifications[1]["kind"], "İleti");
+        for _ in 0..60 {
+            s.notice(a.id, "Aktarım", "Tamamlandı");
+        }
+        assert_eq!(s.notifications.len(), 50);
+    }
+    a.command(json!({"op":"readNotes"})).await?;
+    assert!(
+        a.state
+            .lock()
+            .unwrap()
+            .notifications
+            .iter()
+            .all(|n| n["read"] == true)
+    );
+    a.command(json!({"op":"clearNotes"})).await?;
+    assert!(a.state.lock().unwrap().notifications.is_empty());
     for n in [a, b] {
         n.endpoint().close().await;
         n.store.shutdown().await?;
