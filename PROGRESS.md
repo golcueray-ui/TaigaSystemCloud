@@ -1,4 +1,4 @@
-# Devam noktası · 0.5.0-dev · 2026-12-12
+# Devam noktası · 0.6.0-dev · 2026-12-12
 ## Güncel durum · feature/bootstrap
 
 0.5 geliştirmesi temiz 6130b96 üzerinden başladı. Rust + Flutter + Kotlin korunuyor. Son kaynak değişikliği d13c890. [Fiziksel testler](DEVICE_TESTS.md) bekliyor. Kullanıcı izin verene kadar tam derleme, paket, çapraz derleme, Actions, release ve ücretli işlem yok. Java/Swing tarihsel.
@@ -99,3 +99,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.5 · Her paylaşım değişiminde yeni aralık oturumu gerekiyor. İki özel IP üzerinde media_addresses iznin kaldırılmasını, aynı dosyaya yeni izin verildikten sonra eski oturumun reddini ve yeni okumayı doğruladı.
 
 0.5 · 11 farklı hedefli Rust testi geçti. Ayrıntılar TESTING.md, cihazda bekleyenler DEVICE_TESTS.md. Platform derlemesi ve dağıtım yapılmadı.
+
+0.6 · Yerel yönetici kurulumu, parola, dönen kurtarma kodu, şifreli TSC2 eş rolleri. admin_isolation ve persistent_trust_and_lock geçti. Flutter giriş ve rol menüsü kaynakta. Platform geçişi ve bağımsız kullanıcı hesapları bekliyor.

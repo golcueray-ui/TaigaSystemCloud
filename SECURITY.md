@@ -54,3 +54,9 @@ ZIP işlemleri yalnız yerel çalışma alanından, ayrı geçici hedef ve çak�
 Her uzak aralık isteğinde paylaşım denetlenir. Oturum damgası paylaşım kimliği, boyut ve değişim zamanını içerir. Kriptografik içerik özeti değildir. Daha önce teslim edilen veya oynatıcıya alınan baytlar geri çekilemez. Tam dosya aktarımı için BLAKE3 doğrulamasını kullan. Android SAF seçimi yalnız okuma verir. İçe aktarılan bağımsız kopya çalışma alanı paylaşımına tabi olur. Uygulama zorla kapanırsa özel önbellekte geçici kopya kalabilir.
 
 Wake-on-LAN yalnız yerel kullanıcı onayı ile özel IPv4 arayüzünden UDP 9 yayını yapar. MAC ağda görünür. Paket teslimi ve cihazın uyanması doğrulanamaz. Uzaktan komut kabul etmez.
+
+## 0.6 yerel sahip ve cihaz rolleri
+
+İlk kurulum yalnız güvenilen işletim sistemi hesabında yapılmalı. Sahip yerel kullanıcıdır. Ağdan gelen rol beyanı kabul edilmez. İlk yönetici kurulumunda TSC1 kimliği ve eşleri korunur, şifreli TSC2 içine Argon2id parola ve rastgele kurtarma kodu doğrulayıcıları ile eş rolleri kaydedilir. Eski istemciler TSC2 açamaz. Geçişten önce platform anahtarları ve profili koru. Parola sıfırlama kodu yenilenir. Kod kayıp DPAPI veya Keystore anahtarının yerini tutmaz. Yerel işletim sistemi ele geçirilmesine ve eski dosyanın geri konmasına karşı koruma yok.
+
+Eşler Standart başlar, kaynak izinleri yoktur. Kendi cihazında destek verilecek eşi Destek olarak işaretle. Bu eş yalnız ping alabilir ve gönderebilir, kendi cihazındaki paylaşımı yerelden onaylarsa görüntü ve izinli giriş isteklerini sen başlatabilirsin. Destek rolü eşin kendi cihazının sahipliğini değiştirmez. Yerel cihazdaki açık FFI oturumu aynı süreçte güvenilir kabul edilir. Merkezi çok kullanıcılı hesap yönetimi yok.

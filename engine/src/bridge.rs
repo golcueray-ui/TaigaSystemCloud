@@ -135,7 +135,7 @@ mod dpapi {
     }
 }
 
-async fn start(url: &str) -> Result<Arc<Node>> {
+async fn start(cmd: &Value) -> Result<Value> {
     let mut ready = READY.lock().await;
     #[cfg(windows)]
     if ready.is_none() {
@@ -147,11 +147,24 @@ async fn start(url: &str) -> Result<Arc<Node>> {
         creds.create || path.try_exists()?,
         "Kasa bulunamadı, yeni kimlik oluşturulmadı"
     );
-    let session = Session::open(path, creds.password.clone(), creds.create)?;
+    let mut session = Session::open(path, creds.password.clone(), creds.create)?;
     creds.create = false;
-    let node = Node::start(session, creds.home.clone(), url).await?;
+    if let Some(code) = session.authenticate(
+        cmd["mode"].as_str().unwrap_or("login"),
+        cmd["password"].as_str().context("Parola gerekli")?,
+        cmd["recovery"].as_str().unwrap_or(""),
+    )? {
+        return Ok(json!(code));
+    }
+    let node = Node::start(
+        session,
+        creds.home.clone(),
+        cmd["relay"].as_str().unwrap_or(""),
+    )
+    .await?;
+    ensure!(NODE.set(node).is_ok(), "Açık oturum var");
     *ready = None;
-    Ok(node)
+    Ok(Value::Null)
 }
 fn dispatch(input: &[u8]) -> Result<Value> {
     ensure!(input.len() < 16384, "İstek sınırı");
@@ -165,15 +178,14 @@ fn dispatch(input: &[u8]) -> Result<Value> {
     });
     runtime.block_on(async {
         {
-            let url = if cmd["op"] == "start" {
-                cmd["relay"].as_str().unwrap_or("")
-            } else {
-                ""
-            };
-            let node = NODE.get_or_try_init(|| start(url)).await?;
             if cmd["op"] == "start" {
-                return Ok(Value::Null);
+                if let Some(node) = NODE.get() {
+                    node.reauthenticate(cmd["password"].as_str().context("Parola gerekli")?)?;
+                    return Ok(Value::Null);
+                }
+                return start(&cmd).await;
             }
+            let node = NODE.get().context("Önce yönetici oturumunu açın")?;
             node.command(cmd).await
         }
     })

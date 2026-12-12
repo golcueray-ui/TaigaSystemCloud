@@ -199,7 +199,12 @@ impl Node {
         let lease = if id == self.id {
             CancellationToken::new()
         } else {
-            self.lease(id)?
+            let lease = self.lease(id)?;
+            ensure!(
+                !self.state.lock().unwrap().session.support(id),
+                "Destek cihazına Cloud kapalı"
+            );
+            lease
         };
         let file = fs::File::open(&input)?;
         let before = file.metadata()?;

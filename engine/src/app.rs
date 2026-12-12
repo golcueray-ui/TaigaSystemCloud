@@ -306,6 +306,10 @@ impl Node {
             return Ok(());
         }
         let token = self.lease(id)?;
+        ensure!(
+            op == "ping" || !self.state.lock().unwrap().session.support(id),
+            "Destek cihazı izole"
+        );
         self.seen(id, &conn);
         let work = async {
             let value = if matches!(op, "cloudCopy" | "cloudList" | "cloudGet" | "cloudPut") {
@@ -438,6 +442,13 @@ impl Node {
         wait: Duration,
     ) -> Result<(Connection, Value)> {
         let token = self.lease(id)?;
+        ensure!(
+            matches!(
+                request["op"].as_str(),
+                Some("view" | "frame" | "input" | "ping")
+            ) || !self.state.lock().unwrap().session.support(id),
+            "Destek cihazına yalnız oturum bağlantısı"
+        );
         let addr = self.state.lock().unwrap().hints.get(&id).map(|v| v.0);
         tokio::select! {biased;
             _=token.cancelled()=>bail!("İzin iptal edildi"),
@@ -619,6 +630,14 @@ impl Node {
         result
     }
 
+    pub(crate) fn reauthenticate(&self, password: &str) -> Result<()> {
+        self.state
+            .lock()
+            .unwrap()
+            .session
+            .authenticate("login", password, "")?;
+        Ok(())
+    }
     pub async fn command(&self, msg: Value) -> Result<Value> {
         let op = field(&msg, "op")?;
         let peer = || -> Result<EndpointId> { Ok(field(&msg, "peer")?.parse()?) };
@@ -673,9 +692,30 @@ impl Node {
                 self.network_changed.notify_one();
                 Ok(Value::Null)
             }
+            "role" => {
+                let id = peer()?;
+                ensure!(msg["confirm"] == true, "Yerel onay gerekli");
+                let support = match field(&msg, "role")? {
+                    "support" => true,
+                    "standard" => false,
+                    _ => bail!("Geçersiz rol"),
+                };
+                {
+                    let mut s = self.state.lock().unwrap();
+                    let a = s.access.get_mut(&id).context("Eş yok")?;
+                    a.lease.cancel();
+                    *a = Access::default();
+                    s.session.set_support(id, support)?;
+                }
+                self.automation.forget(id)?;
+                self.queue.revoke(id)?;
+                self.forget_places(id)?;
+                Ok(Value::Null)
+            }
             "permission" => {
                 let mut s = self.state.lock().unwrap();
                 ensure!(!s.offline, "Ağ durduruldu");
+                ensure!(!s.session.support(peer()?), "Destek cihazı izole");
                 let a = s.access.get_mut(&peer()?).context("Eş yok")?;
                 match field(&msg, "kind")? {
                     "info" => a.info = msg["enabled"] == true,
@@ -825,7 +865,7 @@ impl Node {
                 {
                     s.pending = None;
                 }
-                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"route":a.route,"last":a.last_time,"info":a.info,"mirror":a.mirror,"ring":a.ring,"canRing":a.can_ring,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
+                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"support":s.session.support(*id),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"route":a.route,"last":a.last_time,"info":a.info,"mirror":a.mirror,"ring":a.ring,"canRing":a.can_ring,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
                 let nearby: Vec<_> = s
                     .hints
                     .iter()
@@ -909,6 +949,7 @@ impl Node {
                 let id = peer()?;
                 let mut s = self.state.lock().unwrap();
                 ensure!(!s.offline, "Ağ durduruldu");
+                ensure!(!s.session.support(id), "Destek cihazı izole");
                 let access = s.access.get_mut(&id).context("Eş yok")?;
                 let edit = msg["workspace"] == true && msg["confirm"] == true;
                 let root = if edit {
@@ -1047,4 +1088,74 @@ mod tests {
         }
         Ok(())
     }
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn admin_isolation() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let a = tests::device(tmp.path().join("a")).await?;
+    let b = tests::device(tmp.path().join("b")).await?;
+    let password = iroh::SecretKey::generate().public().to_string();
+    {
+        let mut state = a.state.lock().unwrap();
+        let s = &mut state.session;
+        assert!(s.authenticate("setup", "short", "").is_err());
+        let code = s.authenticate("setup", &password, "")?.unwrap();
+        assert!(s.authenticate("setup", &password, "").is_err());
+        assert!(s.authenticate("login", "wrong", "").is_err());
+        s.authenticate("recover", &password, &code)?;
+        assert!(s.authenticate("recover", &password, &code).is_err());
+        s.authenticate("login", &password, "")?;
+    }
+    a.remember(b.id)?;
+    b.remember(a.id)?;
+    b.hint(a.id, a.address());
+    let peer = b.id.to_string();
+    a.command(json!({"op":"share","peer":peer,"workspace":true,"confirm":true}))
+        .await?;
+    b.trusted(a.id, json!({"op":"list","path":""}), WAIT)
+        .await?;
+    let token = a.lease(b.id)?;
+    a.command(json!({"op":"role","peer":peer,"role":"support","confirm":true}))
+        .await?;
+    assert!(token.is_cancelled());
+    for op in [
+        "role",
+        "state",
+        "permission",
+        "cloudList",
+        "list",
+        "info",
+        "note",
+        "input",
+        "apps",
+        "download",
+        "vault",
+        "view",
+    ] {
+        assert!(
+            b.trusted(
+                a.id,
+                json!({"op":op,"admin":true,"role":"owner","peer":a.id.to_string(),"path":""}),
+                WAIT
+            )
+            .await
+            .is_err(),
+            "{op}"
+        );
+    }
+    assert!(
+        a.command(json!({"op":"permission","peer":peer,"kind":"cloud","enabled":true}))
+            .await
+            .is_err()
+    );
+    assert!(a.start_screen(b.id).is_err());
+    a.command(json!({"op":"network","offline":true})).await?;
+    assert!(a.state.lock().unwrap().session.support(b.id));
+    for n in [a, b] {
+        n.endpoint().close().await;
+        n.store.shutdown().await?;
+    }
+    Ok(())
 }

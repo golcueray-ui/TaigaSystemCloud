@@ -56,6 +56,7 @@ impl Session {
     }
     pub fn revoke(&mut self, id: EndpointId) -> Result<()> {
         self.require(id)?;
+        self.vault.support.remove(&id);
         self.vault.peers.remove(&id);
         // Fail closed in memory even when disk persistence fails.
         self.vault.save(&self.path, &self.password, false)
@@ -65,6 +66,7 @@ impl Session {
         if self.vault.peers.insert(id)
             && let Err(e) = self.vault.save(&self.path, &self.password, false)
         {
+            self.vault.support.remove(&id);
             self.vault.peers.remove(&id);
             return Err(e);
         }
@@ -83,6 +85,10 @@ impl Session {
         purpose: Purpose,
         bound: impl FnOnce(std::net::SocketAddr) -> Result<()>,
     ) -> Result<()> {
+        ensure!(
+            self.vault.owner.is_none(),
+            "Yönetilen cihazı uygulamadan açın"
+        );
         ensure!(peer != self.id(), "Kendi kimliğiniz");
         if matches!(purpose, Purpose::Ping) {
             self.require(peer)?;
@@ -119,5 +125,88 @@ mod tests {
         drop(next);
         assert!(open(false)?.require(peer).is_err());
         Ok(())
+    }
+}
+
+#[cfg(feature = "app")]
+impl Session {
+    pub(crate) fn support(&self, id: EndpointId) -> bool {
+        self.vault.support.contains(&id)
+    }
+
+    pub(crate) fn set_support(&mut self, id: EndpointId, support: bool) -> Result<()> {
+        self.require(id)?;
+        ensure!(self.vault.owner.is_some(), "Yönetici kurulumu gerekli");
+        let previous = self.vault.support.clone();
+        if support {
+            self.vault.support.insert(id);
+        } else {
+            self.vault.support.remove(&id);
+        }
+        if let Err(err) = self.vault.save(&self.path, &self.password, false) {
+            self.vault.support = previous;
+            return Err(err);
+        }
+        Ok(())
+    }
+
+    // Called only by the local bridge, before any endpoint or worker starts.
+    pub(crate) fn authenticate(
+        &mut self,
+        mode: &str,
+        password: &str,
+        recovery: &str,
+    ) -> Result<Option<String>> {
+        use argon2::{
+            Algorithm, Argon2, Params, PasswordHash, PasswordHasher, PasswordVerifier, Version,
+            password_hash::SaltString,
+        };
+        use chacha20poly1305::aead::{OsRng, rand_core::RngCore};
+        let engine = Argon2::new(
+            Algorithm::Argon2id,
+            Version::V0x13,
+            Params::new(65536, 3, 1, None).expect("fixed params"),
+        );
+        let verify = |value: &str, hash: &str| {
+            PasswordHash::new(hash)
+                .is_ok_and(|p| engine.verify_password(value.as_bytes(), &p).is_ok())
+        };
+        match (&self.vault.owner, mode) {
+            (None, "setup") => {}
+            (None, _) => anyhow::bail!("Önce yönetici hesabını kurun"),
+            (Some(h), "login") => {
+                ensure!(verify(password, &h[0]), "Yönetici parolası yanlış");
+                return Ok(None);
+            }
+            (Some(h), "recover") => ensure!(verify(recovery, &h[1]), "Kurtarma kodu geçersiz"),
+            _ => anyhow::bail!("Yönetici zaten kurulu"),
+        }
+        ensure!(
+            password.trim().chars().count() >= 16
+                && password.len() <= 512
+                && password
+                    .chars()
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .len()
+                    >= 6,
+            "En az 16 karakter ve 6 farklı karakter kullanın"
+        );
+        let hash = |input: &str| {
+            engine
+                .hash_password(input.as_bytes(), &SaltString::generate(&mut OsRng))
+                .map(|p| p.to_string())
+                .map_err(|_| anyhow::anyhow!("Parola kaydedilemedi"))
+        };
+        let mut bytes = Zeroizing::new([0; 32]);
+        OsRng
+            .try_fill_bytes(&mut *bytes)
+            .map_err(|_| anyhow::anyhow!("Kod üretilemedi"))?;
+        let code = data_encoding::BASE32_NOPAD.encode(&*bytes);
+        let old = self.vault.owner.replace([hash(password)?, hash(&code)?]);
+        if let Err(err) = self.vault.save(&self.path, &self.password, false) {
+            self.vault.owner = old;
+            return Err(err);
+        }
+        Ok(Some(code))
     }
 }

@@ -21,6 +21,10 @@ impl Node {
     #[cfg(any(target_os = "android", windows, test))]
     pub(crate) fn start_screen(&self, id: EndpointId) -> Result<()> {
         let stop = self.lease(id)?.child_token();
+        ensure!(
+            !self.state.lock().unwrap().session.support(id),
+            "Destek cihazına ekran açılamaz"
+        );
         let mut cast = self.screen.0.lock().unwrap();
         ensure!(
             !cast.as_ref().is_some_and(Cast::live),

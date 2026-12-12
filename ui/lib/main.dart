@@ -79,6 +79,9 @@ class Dashboard extends StatefulWidget {
 class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Map? state;
   String? error;
+  final password = TextEditingController();
+  final recoveryCode = TextEditingController();
+  String mode = 'login';
   final relay = TextEditingController();
   bool loading = false, polling = false, foreground = true;
   int page = 0;
@@ -109,6 +112,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   void dispose() {
     timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    password.dispose();
+    recoveryCode.dispose();
     relay.dispose();
     invite.dispose();
     super.dispose();
@@ -199,7 +204,29 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Future<void> start() async {
     setState(() => loading = true);
     try {
-      await unlock(relay.text.trim());
+      final code = await unlock(
+        relay.text.trim(),
+        mode,
+        password.text,
+        recoveryCode.text.trim(),
+      );
+      password.clear();
+      recoveryCode.clear();
+      if (!mounted) return;
+      if (code != null) {
+        setState(() {
+          mode = 'login';
+          error = null;
+        });
+        await details(
+          context,
+          'Çevrimdışı kurtarma kodu',
+          SelectableText(
+            'Bu kod yalnızca bu cihazdaki yönetici parolasını sıfırlar. Kasa dosyalarını açmaz. Ayrı ve güvenli bir yerde saklayın. Tekrar gösterilmez.\n\n$code',
+          ),
+        );
+        return;
+      }
       await refresh();
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
@@ -323,7 +350,22 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Future<void> peerAction(String id, String action) async {
     try {
       final args = <String, dynamic>{'peer': id};
-      if (grants.containsKey(action)) {
+      if (action == 'support' || action == 'standard') {
+        if (await confirm(
+          'Cihaz rolü değişsin mi?',
+          '$id\nOturum izinleri, eşitleme kuralı ve bekleyen işler kaldırılır. Destek cihazları kişisel kaynaklara erişemez.',
+        )) {
+          await command('role', {...args, 'role': action, 'confirm': true});
+        }
+      } else if (action == 'diagnose') {
+        final report = await command('diagnose', args);
+        if (mounted)
+          await details(
+            context,
+            'Bağlantı teşhisi',
+            SelectableText(report['summary']),
+          );
+      } else if (grants.containsKey(action)) {
         final enabled =
             state!['peers'].firstWhere((d) => d['id'] == id)[action] != true;
         if (!enabled ||
@@ -422,7 +464,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           Icons.devices_rounded,
           color: online ? const Color(0xff35bf99) : null,
         ),
-        title: Text('${id.substring(0, 8)}…${id.substring(56)}'),
+        title: Text(
+          "${id.substring(0, 8)}…${id.substring(56)} · ${device['support'] == true ? 'Destek' : 'Standart'}",
+        ),
         subtitle: Text(
           "${online ? 'Çevrimiçi' : 'Yanıt yok'}${device['edit'] == true
               ? ' · Düzenleme'
@@ -435,45 +479,59 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     : 'QUIC'} · ${device['latency']} ms RTT" : stamp(device['last'])}",
         ),
         onTap: () => setState(() {
+          if (device['support'] == true) {
+            page = 12;
+            return;
+          }
           selected = id;
           page = 2;
         }),
         trailing: PopupMenuButton<String>(
           onSelected: (v) => peerAction(id, v),
           itemBuilder: (_) => [
-            const PopupMenuItem(
-              value: 'infoView',
-              child: Text('Cihaz bilgisi al'),
-            ),
-            if (device['canRing'] == true && online)
-              const PopupMenuItem(
-                value: 'ringNow',
-                child: Text('Telefonu çaldır'),
+            PopupMenuItem(
+              value: device['support'] == true ? 'standard' : 'support',
+              child: Text(
+                device['support'] == true
+                    ? 'Standart cihaza geçir'
+                    : 'Destek cihazı olarak ayır',
               ),
-            const PopupMenuItem(value: 'note', child: Text('Metin gönder')),
-            const PopupMenuItem(
-              value: 'workspace',
-              child: Text('Çalışma alanını düzenlemeye aç'),
             ),
-            for (final g in grants.entries)
-              if ((g.key != 'ring' || Platform.isAndroid) &&
-                  (g.key != 'delegate' || device['cloud'] == true))
-                CheckedPopupMenuItem(
-                  value: g.key,
-                  checked: device[g.key] == true,
-                  child: Text(g.value),
+            if (device['support'] != true) ...[
+              const PopupMenuItem(
+                value: 'infoView',
+                child: Text('Cihaz bilgisi al'),
+              ),
+              if (device['canRing'] == true && online)
+                const PopupMenuItem(
+                  value: 'ringNow',
+                  child: Text('Telefonu çaldır'),
                 ),
-            const PopupMenuItem(value: 'file', child: Text('Dosya paylaş')),
-            if (Platform.isWindows)
+              const PopupMenuItem(value: 'note', child: Text('Metin gönder')),
               const PopupMenuItem(
-                value: 'folder',
-                child: Text('Klasör paylaş'),
+                value: 'workspace',
+                child: Text('Çalışma alanını düzenlemeye aç'),
               ),
-            if (device['sharing'])
-              const PopupMenuItem(
-                value: 'stop',
-                child: Text('Paylaşımı durdur'),
-              ),
+              for (final g in grants.entries)
+                if ((g.key != 'ring' || Platform.isAndroid) &&
+                    (g.key != 'delegate' || device['cloud'] == true))
+                  CheckedPopupMenuItem(
+                    value: g.key,
+                    checked: device[g.key] == true,
+                    child: Text(g.value),
+                  ),
+              const PopupMenuItem(value: 'file', child: Text('Dosya paylaş')),
+              if (Platform.isWindows)
+                const PopupMenuItem(
+                  value: 'folder',
+                  child: Text('Klasör paylaş'),
+                ),
+              if (device['sharing'])
+                const PopupMenuItem(
+                  value: 'stop',
+                  child: Text('Paylaşımı durdur'),
+                ),
+            ],
             const PopupMenuItem(
               value: 'revoke',
               child: Text('Güveni iptal et'),
@@ -745,6 +803,47 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                                 ),
                               ),
                             if (state == null) ...[
+                              DropdownButton<String>(
+                                value: mode,
+                                isExpanded: true,
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: 'login',
+                                    child: Text('Yönetici girişi'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'setup',
+                                    child: Text('İlk yönetici kurulumu'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'recover',
+                                    child: Text('Parolayı sıfırla'),
+                                  ),
+                                ],
+                                onChanged: loading
+                                    ? null
+                                    : (v) => setState(() => mode = v!),
+                              ),
+                              if (mode == 'recover')
+                                TextField(
+                                  controller: recoveryCode,
+                                  obscureText: true,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Kurtarma kodu',
+                                  ),
+                                ),
+                              TextField(
+                                controller: password,
+                                obscureText: true,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                decoration: InputDecoration(
+                                  labelText: mode == 'login'
+                                      ? 'Yönetici parolası'
+                                      : 'Yeni parola · en az 16 karakter',
+                                ),
+                              ),
+                              const SizedBox(height: 16),
                               const Text(
                                 'Başlatınca bu cihazın açık kimliği yerel ağda duyurulur. Dosyalarınız yalnızca izin verdiğiniz cihazlara açılır.',
                               ),
@@ -769,7 +868,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                               FilledButton(
                                 onPressed: loading ? null : start,
                                 child: Text(
-                                  loading ? 'Açılıyor…' : 'Bağlantıyı başlat',
+                                  loading
+                                      ? 'Açılıyor…'
+                                      : mode == 'login'
+                                      ? 'Bağlantıyı başlat'
+                                      : 'Parolayı kaydet',
                                 ),
                               ),
                             ] else

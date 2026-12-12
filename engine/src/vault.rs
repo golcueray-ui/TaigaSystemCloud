@@ -30,6 +30,8 @@ fn cipher(pass: &str, salt: &[u8]) -> Result<XChaCha20Poly1305> {
 
 pub struct Vault {
     pub key: SecretKey,
+    pub owner: Option<[String; 2]>,
+    pub support: BTreeSet<EndpointId>,
     pub peers: BTreeSet<EndpointId>,
 }
 
@@ -37,6 +39,8 @@ impl Vault {
     pub fn create() -> Self {
         Self {
             key: SecretKey::generate(),
+            owner: None,
+            support: BTreeSet::new(),
             peers: BTreeSet::new(),
         }
     }
@@ -60,17 +64,41 @@ impl Vault {
     }
 
     fn decode(data: &[u8]) -> Result<Self> {
-        ensure!(
-            data.starts_with(VERSION) && data.len() >= 36 && (data.len() - 36).is_multiple_of(32),
-            "Kasa biçimi geçersiz"
-        );
+        ensure!(data.len() >= 36, "Eksik kimlik");
         let key = SecretKey::from_bytes(data[4..36].try_into()?);
+        let mut rows = &data[36..];
+        let mut support = BTreeSet::new();
         let mut peers = BTreeSet::new();
-        for raw in data[36..].chunks_exact(32) {
-            let id = EndpointId::from_bytes(raw.try_into()?)?;
+        let (owner, width) = if data.starts_with(b"TSC2") {
+            let mut read_hash = || -> Result<String> {
+                let n = usize::from(*rows.first().context("Özet eksik")?);
+                let hash = std::str::from_utf8(rows.get(1..=n).context("Eksik özet")?)?;
+                ensure!(hash.starts_with("$argon2id$"), "Özet türü");
+                rows = &rows[1 + n..];
+                Ok(hash.to_owned())
+            };
+            (Some([read_hash()?, read_hash()?]), 33)
+        } else {
+            ensure!(data.starts_with(VERSION), "Kasa biçimi geçersiz");
+            (None, 32)
+        };
+        ensure!(rows.len().is_multiple_of(width), "Eksik rol");
+        for raw in rows.chunks_exact(width) {
+            let id = EndpointId::from_bytes(raw[..32].try_into()?)?;
+            if width == 33 {
+                ensure!(raw[32] <= 1, "Geçersiz rol");
+                if raw[32] == 1 {
+                    support.insert(id);
+                }
+            }
             ensure!(id != key.public() && peers.insert(id), "Geçersiz eş");
         }
-        Ok(Self { key, peers })
+        Ok(Self {
+            key,
+            peers,
+            owner,
+            support,
+        })
     }
 
     pub fn save(&self, path: &Path, pass: &str, new: bool) -> Result<()> {
@@ -81,10 +109,27 @@ impl Vault {
             .try_fill_bytes(&mut header)
             .map_err(|_| anyhow::anyhow!("Rastgele veri alınamadı"))?;
         let mut bytes = Zeroizing::new(Vec::with_capacity(36 + self.peers.len() * 32));
-        bytes.extend_from_slice(VERSION);
+        bytes.extend_from_slice(if self.owner.is_some() {
+            b"TSC2"
+        } else {
+            VERSION
+        });
         bytes.extend_from_slice(&*Zeroizing::new(self.key.to_bytes()));
+        if let Some(pair) = &self.owner {
+            for hash in pair {
+                bytes.push(hash.len().try_into()?);
+                bytes.extend_from_slice(hash.as_bytes());
+            }
+        }
+        ensure!(
+            self.support.is_empty() || self.owner.is_some(),
+            "Yönetici gerekli"
+        );
         for peer in &self.peers {
             bytes.extend_from_slice(peer.as_bytes());
+            if self.owner.is_some() {
+                bytes.push(self.support.contains(peer) as u8);
+            }
         }
         let payload = cipher(pass, &header[..16])?
             .encrypt(XNonce::from_slice(&header[16..]), bytes.as_slice())
