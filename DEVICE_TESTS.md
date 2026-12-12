@@ -52,3 +52,5 @@ Tümü bekliyor. Derleme izni geldikten sonra [BUILD.md](BUILD.md) sırasını i
 
 - Cihaz sağlığı ekranında Windows CPU için iki istek yap, DXGI Taiga bütçesini toplam GPU yükünden ayırt et. Görünür pencere grupları, erişilemeyen süreçler, kısmi liste ve boş GPU listesini dene. Uzağa süreç verisi gitmemeli.
 - Android pil sıcaklığını sistem değeriyle karşılaştır. Isıl durum desteklenmiyorsa değer gösterilmemeli. Taze 40 °C veya ciddi ısıl uyarıda yeni eşitleme beklemeli. İzni kaldırıp uzak sorguyu yinele.
+
+- Yerel ve uzak PDF dosyasında sayfa değiştir, yakınlaştır, yüklenirken kapat. Bozuk, büyük ve parola korumalı PDF ile hatayı kontrol et. Android MediaPlayer ile son 10 saniyeye ve başa git, aramayı desteklemeyen kaynakta düğmeleri kontrol et. İzni iptal et, aynı dosyayı yeniden paylaş. Eski görünüm yeni bayt okuyamamalı.

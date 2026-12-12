@@ -129,7 +129,38 @@ class MediaReader(private val activity: Activity, private val request: JSONObjec
             play.setOnClickListener {
                 if(media.isPlaying){media.pause();play.text="Oynat"}else{media.start();play.text="Duraklat"}
             }
-            media.setOnPreparedListener { play.text="Duraklat";play.isEnabled=true;it.start() }
+            var seekable = true
+            fun jump(delta: Long) {
+                if (closed || !seekable) return
+                runCatching {
+                    val duration = media.duration.toLong()
+                    if (duration > 0) media.seekTo(
+                        (media.currentPosition + delta).coerceIn(0L,duration - 1),
+                        MediaPlayer.SEEK_CLOSEST_SYNC
+                    )
+                }.onFailure { fail() }
+            }
+            val back = button("−10 sn") { jump(-10000) }
+            val forward = button("+10 sn") { jump(10000) }
+            back.isEnabled = false
+            forward.isEnabled = false
+            media.setOnInfoListener { _, what, _ ->
+                if (what == MediaPlayer.MEDIA_INFO_NOT_SEEKABLE) {
+                    seekable = false
+                    back.isEnabled = false
+                    forward.isEnabled = false
+                }
+                false
+            }
+            media.setOnPreparedListener {
+                if (!closed) runCatching {
+                    play.text="Duraklat"
+                    play.isEnabled=true
+                    back.isEnabled=seekable && it.duration>0
+                    forward.isEnabled=back.isEnabled
+                    it.start()
+                }.onFailure { fail() }
+            }
             media.setOnCompletionListener { play.text="Oynat" }
             media.setOnErrorListener { _,_,_->fail();true }
             surface.holder.addCallback(object:SurfaceHolder.Callback {

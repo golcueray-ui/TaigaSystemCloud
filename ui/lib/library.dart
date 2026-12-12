@@ -550,7 +550,8 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
             ].contains(ext)
           ? 'player'
           : null;
-      if (Platform.isAndroid && kind != null) {
+      if ((Platform.isAndroid && kind != null) ||
+          (Platform.isWindows && kind == 'pdf')) {
         final args = <String, dynamic>{
           'path': file,
           'peer': widget.peer,
@@ -562,6 +563,20 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
         };
         final meta = await command(remote ? 'range' : 'local', args);
         if (!mounted) return;
+        if (Platform.isWindows) {
+          await showDialog<void>(
+            context: context,
+            builder: (_) => _PdfReader(
+              jsonEncode({
+                ...args,
+                'stamp': meta['stamp'],
+                'bytes': meta['bytes'],
+              }),
+              meta['bytes'],
+            ),
+          );
+          return;
+        }
         final ok = await const MethodChannel('taiga/platform')
             .invokeMethod<bool>('media', {
               'request': jsonEncode({
@@ -964,4 +979,139 @@ class _FindState extends State<FindFiles> with Operations<FindFiles> {
       ),
     );
   }
+}
+
+// Keep one page alive without putting document pixels in Flutter's image cache.
+class _PdfReader extends StatefulWidget {
+  final String request;
+  final int bytes;
+  const _PdfReader(this.request, this.bytes);
+  @override
+  State<_PdfReader> createState() => _PdfReaderState();
+}
+
+class _PdfReaderState extends State<_PdfReader> {
+  static const platform = MethodChannel('taiga/platform');
+  int index = 0, pages = 0;
+  ui.Image? image;
+  String? error;
+  bool busy = false;
+  @override
+  void initState() {
+    super.initState();
+    load(0);
+  }
+
+  @override
+  void dispose() {
+    if (busy)
+      unawaited(
+        platform
+            .invokeMethod<bool>('cancelPdf')
+            .then<void>((_) {}, onError: (Object _) {}),
+      );
+    image?.dispose();
+    super.dispose();
+  }
+
+  Future<void> load(int page) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      index = page;
+      error = null;
+    });
+    try {
+      final data = await platform.invokeMapMethod<String, dynamic>('pdfPage', {
+        'request': widget.request,
+        'bytes': widget.bytes,
+        'page': page,
+      });
+      if (!mounted) return;
+      if (data == null ||
+          data['image'] is! Uint8List ||
+          data['pages'] is! int ||
+          data['pages'] <= page)
+        throw StateError('Geçersiz sayfa');
+      final codec = await ui.instantiateImageCodec(data['image']);
+      try {
+        final frame = await codec.getNextFrame();
+        if (!mounted) {
+          frame.image.dispose();
+          return;
+        }
+        image?.dispose();
+        image = frame.image;
+        pages = data['pages'];
+      } finally {
+        codec.dispose();
+      }
+    } catch (e) {
+      if (mounted) {
+        image?.dispose();
+        image = null;
+        error = e is PlatformException
+            ? e.message ?? 'Belge açılamadı.'
+            : 'PDF sayfası okunamadı.';
+      }
+    } finally {
+      if (mounted)
+        setState(() {
+          busy = false;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Dialog.fullscreen(
+    child: SafeArea(
+      child: Column(
+        children: [
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              IconButton(
+                tooltip: 'Önceki sayfa',
+                onPressed: busy || index == 0 ? null : () => load(index - 1),
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Text(pages == 0 ? 'PDF' : '${index + 1} / $pages'),
+              IconButton(
+                tooltip: 'Sonraki sayfa',
+                onPressed: busy || index + 1 >= pages
+                    ? null
+                    : () => load(index + 1),
+                icon: const Icon(Icons.chevron_right),
+              ),
+              const CloseButton(),
+            ],
+          ),
+          Expanded(
+            child: busy
+                ? const Center(child: CircularProgressIndicator())
+                : image == null
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(error ?? 'PDF açılamadı'),
+                        TextButton(
+                          onPressed: () => load(index),
+                          child: const Text('Tekrar dene'),
+                        ),
+                      ],
+                    ),
+                  )
+                : InteractiveViewer(
+                    key: ValueKey(index),
+                    maxScale: 6,
+                    child: Center(
+                      child: RawImage(image: image, fit: BoxFit.contain),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

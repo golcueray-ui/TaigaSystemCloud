@@ -511,6 +511,111 @@ mod desktop_capture {
     }
 }
 
+// Both OS readers share this request builder. Never pass an operation supplied
+// by a codec, Flutter caller or peer through to the command dispatcher.
+fn media_request(text: &[u8], offset: u64, count: usize) -> Result<Value> {
+    ensure!(
+        text.len() < 16384 && (1..=262144).contains(&count),
+        "Okuma sınırı"
+    );
+    let source: Value = serde_json::from_slice(text)?;
+    let total = source["bytes"].as_u64().context("Boyut yok")?;
+    ensure!(
+        offset < total && source["stamp"].is_string() && source["path"].is_string(),
+        "Geçersiz okuma"
+    );
+    let mut req = json!({"op":"local","action":"range","path":source["path"],"area":source["area"],"stamp":source["stamp"],"offset":offset,"count":count});
+    if !source["peer"].is_null() {
+        ensure!(
+            source["peer"].is_string() && source["epoch"].is_string(),
+            "Paylaşımı yenileyin"
+        );
+        req["op"] = json!("range");
+        req["peer"] = source["peer"].clone();
+        req["epoch"] = source["epoch"].clone();
+    }
+    req["bytes"] = json!(total);
+    Ok(req)
+}
+
+fn read_media(text: &[u8], offset: u64, count: usize) -> Result<Vec<u8>> {
+    let req = media_request(text, offset, count)?;
+    let result = dispatch(&serde_json::to_vec(&req)?)?;
+    decode_media(&req, &result, offset, count)
+}
+
+fn decode_media(req: &Value, result: &Value, offset: u64, count: usize) -> Result<Vec<u8>> {
+    ensure!(req["bytes"] == result["bytes"], "Boyut değişti");
+    let total = result["bytes"].as_u64().context("Boyut yok")?;
+    let expected = total
+        .checked_sub(offset)
+        .context("Konum yok")?
+        .min(count as u64) as usize;
+    ensure!(result["stamp"] == req["stamp"], "Dosya değişti");
+    let data = result["data"].as_str().context("Veri yok")?;
+    ensure!(
+        data.len() == data_encoding::BASE64.encode_len(expected),
+        "Veri sınırı"
+    );
+    let bytes = data_encoding::BASE64.decode(data.as_bytes())?;
+    ensure!(bytes.len() == expected, "Eksik veri");
+    Ok(bytes)
+}
+
+/// # Safety
+/// The request is a live NUL-terminated UTF-8 string. The caller exclusively
+/// owns a writable buffer of at least count bytes for the duration of this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn taiga_read_media(
+    request: *const c_char,
+    offset: u64,
+    output: *mut u8,
+    count: u32,
+) -> i32 {
+    if request.is_null() || output.is_null() {
+        return -1;
+    }
+    std::panic::catch_unwind(|| {
+        let Ok(bytes) = read_media(
+            unsafe { CStr::from_ptr(request) }.to_bytes(),
+            offset,
+            count as usize,
+        ) else {
+            return -1;
+        };
+        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), output, bytes.len()) };
+        bytes.len() as i32
+    })
+    .unwrap_or(-1)
+}
+
+#[test]
+fn media_dispatch_scope() -> Result<()> {
+    let mut source = json!({"op":"edit","action":"trash","path":"a.pdf","bytes":32768,"stamp":"abc","area":"workspace","peer":"peer"});
+    let read = |v: &Value, offset, n| media_request(v.to_string().as_bytes(), offset, n);
+    assert!(read(&source, 0, 64).is_err());
+    source["epoch"] = json!("one");
+    let cmd = read(&source, 200, 1024)?;
+    assert_eq!(cmd["op"], "range");
+    assert_eq!(cmd["action"], "range");
+    assert_eq!(cmd["epoch"], "one");
+    assert!(read(&source, 0, 262145).is_err());
+    assert!(read(&source, u64::MAX, 64).is_err());
+    source["peer"] = Value::Null;
+    let local = read(&source, 0, 64)?;
+    assert_eq!(local["op"], "local");
+    assert!(local["epoch"].is_null());
+    let mut response = json!({"bytes":32768,"data":"QUJD","stamp":"abc"});
+    assert_eq!(decode_media(&local, &response, 32765, 4096)?, b"ABC");
+    assert!(decode_media(&local, &response, 32765, 2).is_err());
+    response["stamp"] = json!("changed");
+    assert!(decode_media(&local, &response, 32765, 4096).is_err());
+    response["bytes"] = json!(1);
+    response["stamp"] = json!("abc");
+    assert!(decode_media(&local, &response, 0, 3).is_err());
+    Ok(())
+}
+
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_tr_taigalabs_cloud_MediaReader_readRange(
@@ -520,16 +625,12 @@ pub extern "system" fn Java_tr_taigalabs_cloud_MediaReader_readRange(
 ) -> jni::sys::jbyteArray {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<_> {
         let text = String::from(env.get_string(&request)?);
-        let mut req: Value = serde_json::from_str(&text)?;
-        req["op"] = json!(if req["peer"].is_null() {
-            "local"
-        } else {
-            "range"
-        });
-        req["action"] = json!("range");
-        let result = dispatch(&serde_json::to_vec(&req)?)?;
-        let bytes = data_encoding::BASE64
-            .decode(result["data"].as_str().context("Veri yok")?.as_bytes())?;
+        let params: Value = serde_json::from_str(&text)?;
+        let bytes = read_media(
+            text.as_bytes(),
+            params["offset"].as_u64().context("Konum")?,
+            usize::try_from(params["count"].as_u64().context("Boyut")?)?,
+        )?;
         Ok(env.byte_array_from_slice(&bytes)?.into_raw())
     }))
     .ok()

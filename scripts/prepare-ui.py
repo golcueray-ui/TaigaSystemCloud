@@ -47,7 +47,7 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/taiga_lan.dll"
     cmake.write_text(config, encoding="utf-8")
     native = windows / "runner/taiga_capture.cpp"
     shutil.copyfile(source / "native/windows/taiga_capture.cpp", native)
-    for header in ("taiga_codec.h", "taiga_video.h", "taiga_audio.h", "taiga_sound.h", "taiga_health.h"):
+    for header in ("taiga_codec.h", "taiga_video.h", "taiga_audio.h", "taiga_sound.h", "taiga_health.h", "taiga_document.h"):
         shutil.copyfile(source / "native/windows" / header, native.parent / header)
     window = windows / "runner/flutter_window.cpp"
     host = window.read_text(encoding="utf-8")

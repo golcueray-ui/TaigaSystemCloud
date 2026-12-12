@@ -112,3 +112,5 @@ Taşıma · Flutter kaynak ve alt klasör seçimi, alan kontrolü, ikinci incele
 Video · Windows kuyruk baskısına göre çözünürlük ve hedef bit hızı değişimi, D3D11VA seçimi, aynı akışta MediaCodec ve FFmpeg yeniden yapılandırması eklendi. İki kodekte yazılımsal 9/9 geçiş testi ve Iroh 8/8 geçti. GPU ve FPS ölçülmedi.
 
 Cihaz sağlığı · İzinli Iroh raporu, Android ısıl eşitleme koşulu, Windows DXGI bütçesi ve görünür uygulama grupları eklendi. Rust izin ve eşik testleri geçti. Sensör ve arayüz cihaz testi bekliyor.
+
+Windows PDF sayfalama ve Android ±10 sn arama kaynakta. media_dispatch_scope ve iki Iroh uçlu media_addresses testleri geçti. PDF, görsel ve medya oynatımı cihaz doğrulaması bekliyor.

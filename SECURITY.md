@@ -136,3 +136,5 @@ Akış biçimi değiştiğinde eski giriş bileti ve bekleyen giriş olayı atı
 
 ### Cihaz sağlığı
 Uzak ölçüm mevcut Iroh sistem bilgisi iznini kullanır. Android pil sıcaklığı da bu kapsamda paylaşılır. Uzak değerler eşin beyanıdır, yerel otomasyon koşullarını değiştirmez. GPU bilgisi ve görünür uygulama listesi yalnız yerel Windows ekranında istenir. İşlem komut satırı, başlığı ve tam yolu aktarılmaz. Yeni bir tarama zamanlayıcısı yoktur.
+
+Windows PDF ve Android medya köprüleri her yeni okuma için paylaşım neslini, hedef iznini, boyut ve değişim damgasını denetler. Bir aralık en fazla 256 KiB. Damga içerik özeti değildir. Eski eş bu bilgileri vermiyorsa güncel eşle tekrar açın. İzin iptali işletim sisteminin daha önce tamponladığı veriyi geri alamaz. Windows PDF bir defada bir sayfa işler. Sayfa başına 96 MiB okuma, 4096 çağrı ve 60 saniye sınırı yeni okumalar içindir, işletim sistemi ayrıştırıcısı için kesin RAM veya süre garantisi yoktur. Güvenilmeyen dosyalar için sistem güncellemeleri önemlidir.

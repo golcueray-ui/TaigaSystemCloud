@@ -87,3 +87,6 @@ Tether [d3d11/decoder.rs](https://github.com/nchapman/tether/blob/25415d8cb631ff
 
 ### Cihaz sağlığı · PhoneBox
 [ersinkoc/phonebox](https://github.com/ersinkoc/phonebox/tree/2c455b7d5cbb70f9d54258d0053ba67972e00178) · MIT. `agent/PhoneBox.Agent/ProcessMonitor.cs` içindeki süreç toplama yaklaşımı `ui/native/windows/taiga_health.h` içinde görünür pencere süreçlerinin tek seferlik gruplamasına uyarlandı. `agent/PhoneBox.Agent/RuleEngine.cs` ve `agent/PhoneBox.Agent.Tests/TemperatureRuleTests.cs` sıcaklık ve taze örnek koşulları `engine/src/app/{health,sync}.rs` içinde Android pil sıcaklığı ve sistem ısıl uyarısına uyarlandı. Sürekli örnekleyici ve süreç sonlandırma alınmadı. DXGI, Android PowerManager ve Flutter ekranı TaigaLabs kodu. İzin, iptal, eşik ve eşitleme testleri Linux üzerinde geçti. Yerel sensörler doğrulanmadı.
+
+### Belge ve medya
+`ui/native/windows/taiga_document.h` Windows.Data.Pdf ile Windows.Storage.Streams arayüzlerini, Android `MediaReader.kt` PdfRenderer ve MediaPlayer sistem bileşenlerini kullanır. Ortak Rust okuma köprüsü `engine/src/bridge.rs` ve `app/media.rs` üzerinden çalışır. Flutter dosya görünümünde seçilen PDF sayfası işlenir. Copyparty web sunucusu veya dış oynatıcı için erişim adresi açılmaz.

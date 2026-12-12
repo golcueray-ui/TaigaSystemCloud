@@ -19,6 +19,7 @@ using std::max;
 #include <flutter/standard_method_codec.h>
 #include "taiga_audio.h"
 #include "taiga_health.h"
+#include "taiga_document.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -437,6 +438,29 @@ void RegisterTaigaCapture(flutter::BinaryMessenger* messenger, HWND owner) {
                                       &flutter::StandardMethodCodec::GetInstance());
   channel.SetMethodCallHandler([owner](const auto& call, auto result) {
     try {
+      if(call.method_name()=="cancelPdf"){
+        if(taiga_document::active) taiga_document::active->stopped=true;
+        result->Success(Value(true));
+        return;
+      }
+      if(call.method_name()=="pdfPage"){
+        if(GetForegroundWindow()!=owner || !call.arguments() || taiga_document::active){
+          result->Error("pdf","Ön planda tek belge açılabilir");return;
+        }
+        const auto& args=std::get<flutter::EncodableMap>(*call.arguments());
+        auto input=std::make_shared<taiga_document::Source>();
+        input->request=std::get<std::string>(args.at(Value("request")));
+        auto bytes=args.at(Value("bytes")).LongValue();
+        auto index=args.at(Value("page")).LongValue();
+        if(bytes<=0 || index<0 || index>UINT32_MAX || input->request.size()>=16384){
+          result->Error("pdf","Geçersiz belge");return;
+        }
+        input->length=static_cast<uint64_t>(bytes);
+        input->read=entry<taiga_document::Read>("taiga_read_media");
+        taiga_document::active=input;
+        taiga_document::page(input,static_cast<uint32_t>(index),std::move(result));
+        return;
+      }
       if(call.method_name()=="runningApps" || call.method_name()=="adapters"){
         if(GetForegroundWindow()!=owner){result->Error("focus","Pencere önde olmalı");return;}
         result->Success(call.method_name()=="runningApps"?taiga_health::running():taiga_health::adapters());
