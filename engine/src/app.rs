@@ -4,6 +4,7 @@ mod devices;
 mod jobs;
 mod library;
 mod network;
+mod places;
 mod recovery;
 mod screen;
 mod sync;
@@ -102,6 +103,7 @@ pub struct Node {
     store: FsStore,
     downloads: Semaphore,
     edits: Mutex<()>,
+    places_lock: Mutex<()>,
     backups: Semaphore,
     schedule: Mutex<recovery::Schedule>,
     cloud_write: Semaphore,
@@ -168,6 +170,7 @@ impl Node {
             store,
             downloads: Semaphore::new(1),
             edits: Mutex::new(()),
+            places_lock: Mutex::default(),
             backups: Semaphore::new(1),
             schedule: Mutex::default(),
             cloud_write: Semaphore::new(1),
@@ -728,6 +731,7 @@ impl Node {
                 };
                 Ok(json!(self.walk(id, "", &term, 200).await?))
             }
+            "places" => self.places(&msg),
             "local" => self.local_file(&msg),
             "browse" | "edit" | "preview" => {
                 let (_, v) = self.trusted(peer()?, msg, WAIT).await?;
@@ -862,6 +866,7 @@ impl Node {
                 drop(s);
                 self.automation.forget(id)?;
                 self.queue.revoke(id)?;
+                self.forget_places(id)?;
                 Ok(Value::Null)
             }
             "share" => {

@@ -62,3 +62,5 @@ Kurtarma · Temiz Linux profilinde ayrı anahtar kopyasıyla tek dosya geri geti
 Önbellek · Iroh GC, sıradaki ve duraklatılmış hash koruması, kesintiden sonra depo açma otomatik test edildi. Gerçek süreç ölümü ve güç kesintisi bekliyor.
 
 Cihazlar · Android önde ve normal ses modundayken çaldırma, Windows CPU/RAM/pil kaynak kodu hazır. Linux izin testi ve CPU matematiği geçti. Ortam ölçümü yok.
+
+Konumlar · Alan ve eşe göre yerel favoriler ve isteğe bağlı geçmiş Rust testinden geçti. Flutter kullanım testi yok.

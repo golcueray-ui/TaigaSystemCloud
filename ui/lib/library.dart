@@ -243,7 +243,76 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
       ...extra,
     },
   );
+  Future<dynamic> locations(String op, [bool? enabled, String? selected]) =>
+      command('places', {
+        'peer': widget.peer,
+        'area': area,
+        'path': selected ?? path,
+        'action': op,
+        'enabled': enabled,
+      });
+  void showLocations() => run(() async {
+    final saved = await locations('list');
+    if (!mounted) return;
+    final List starred = saved['favorites'];
+    final List recent = saved['recent'];
+    final bool enabled = saved['history'];
+    final choice = await showDialog<(String, String)>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('Konumlar'),
+        children: [
+          if (path.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.star_border),
+              title: Text(
+                starred.contains(path)
+                    ? 'Favorilerden çıkar'
+                    : 'Bu klasörü favorilere ekle',
+              ),
+              onTap: () => Navigator.pop(c, ('toggle', path)),
+            ),
+          for (final entry in starred)
+            ListTile(
+              title: Text(entry),
+              leading: const Icon(Icons.star),
+              onTap: () => Navigator.pop(c, ('open', entry as String)),
+              trailing: IconButton(
+                onPressed: () => Navigator.pop(c, ('toggle', entry as String)),
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+            ),
+          SwitchListTile(
+            title: const Text('Klasör geçmişi'),
+            subtitle: const Text(
+              'Bu alandaki son 12 konumu cihazda sakla. Kapatınca geçmiş temizlenir.',
+            ),
+            value: enabled,
+            onChanged: (_) => Navigator.pop(c, ('history', '')),
+          ),
+          for (final entry in recent)
+            ListTile(
+              leading: const Icon(Icons.history),
+              title: Text(entry),
+              onTap: () => Navigator.pop(c, ('open', entry as String)),
+            ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice.$1 == 'open') {
+      path = choice.$2;
+      await load();
+    } else {
+      await locations(choice.$1, !enabled, choice.$2);
+    }
+  });
   Future<void> load() async {
+    await loadRows();
+    if (area != 'trash' && path.isNotEmpty && mounted) await locations('visit');
+  }
+
+  Future<void> loadRows() async {
     marked.clear();
     rows = [];
     editable = false;
@@ -425,6 +494,12 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                 Expanded(
                   child: Text('/$path', overflow: TextOverflow.ellipsis),
                 ),
+                if (area != 'trash')
+                  IconButton(
+                    tooltip: 'Favoriler ve son konumlar',
+                    onPressed: showLocations,
+                    icon: const Icon(Icons.star_border),
+                  ),
                 IconButton(
                   tooltip: 'Yenile',
                   onPressed: () => open(path),

@@ -56,3 +56,5 @@ Restic 0.20.0 ile restore_real_file genişletildi ve geçti. Kaynak dalı yenide
 cache_retains_resumable_jobs ve reopen_partial_blob geçti. Boşaltma işleminde sabitlenmiş duraklatılmış iş ve yayımlanan dosya kaldı, kullanılmayan geçici nesne silindi. İki yerel Iroh uç noktası arasında 8 MiB akış kesildi, kuyruk ve FsStore kapatılıp açıldı, eksik olmayan önbellek parçası saptandı, devam edildi ve çıktı bayt bayt karşılaştırıldı. İşletim sistemi süreç öldürmesi veya ani güç kesintisi sınanmadı.
 
 ring_requires_consent gerçek Iroh çiftinde izin yokken ret, izinli talepte yerel onay yanıtı, bir dakika içinde ikinci çağrı reddi ve CPU sayaç farkları ile geçti. Onay testte taklit edildi. Telefonun ses üretmesi, Windows sayaç okumaları ve Android yaşam döngüsü henüz denenmedi.
+
+navigation_privacy geçti. Bilinmeyen eş ve geçersiz yol reddedildi, geçmiş varsayılan olarak kapalı kaldı, tekrarlanan konum tekilleştirildi ve güven iptali sonrası eşe ait favori yüklenmedi.
