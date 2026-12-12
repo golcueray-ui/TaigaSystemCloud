@@ -6,6 +6,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -41,6 +42,39 @@ class VideoEncoder(private val send: (ByteArray) -> Boolean, private val failed:
     private var codec: MediaCodec? = null
     private var surface: Surface? = null
     @Volatile private var closed = false
+    private var ceiling = 0
+    private var bitrate = 0
+    private var stable = 0
+    private var adaptive = true
+    @Volatile private var listening = false
+
+    // Main thread, once per active projection watchdog tick. No remote codec parameters.
+    fun update(feedback: Int) {
+        val joined = !listening && feedback > 0
+        listening = feedback > 0
+        if (!listening || closed) { stable = 0; return }
+        val changes = Bundle()
+        if (joined) changes.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0)
+        if (adaptive) {
+            val next = when {
+                feedback == 2 -> {
+                    stable = 0
+                    maxOf(750_000, bitrate * 3 / 4)
+                }
+                ++stable >= 5 -> {
+                    stable = 0
+                    minOf(ceiling, bitrate + ceiling / 10)
+                }
+                else -> bitrate
+            }
+            if (next != bitrate) {
+                changes.putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, next)
+                bitrate = next
+            }
+        }
+        if (!changes.isEmpty) runCatching { codec?.setParameters(changes) }
+            .onFailure { adaptive = false }
+    }
     fun start(width: Int, height: Int, fps: Int, hevc: Boolean, handler: Handler): Surface {
         val mime = if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC
         val encoder = MediaCodec.createEncoderByType(mime)
@@ -67,7 +101,7 @@ class VideoEncoder(private val send: (ByteArray) -> Boolean, private val failed:
                 if (closed) return
                 runCatching {
                     try {
-                        if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                        if (listening && info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                             require(info.size < 2 * 1024 * 1024)
                             val buffer = requireNotNull(c.getOutputBuffer(index))
                             val bytes = ByteArray(1 + info.size)
@@ -79,7 +113,10 @@ class VideoEncoder(private val send: (ByteArray) -> Boolean, private val failed:
                 }.onFailure { failed() }
             }
         }, handler)
-        encoder.configure(format(mime, width, height, fps), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        val media = format(mime, width, height, fps)
+        ceiling = media.getInteger(MediaFormat.KEY_BIT_RATE)
+        bitrate = ceiling
+        encoder.configure(media, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         val input = encoder.createInputSurface()
         surface = input
         encoder.start()

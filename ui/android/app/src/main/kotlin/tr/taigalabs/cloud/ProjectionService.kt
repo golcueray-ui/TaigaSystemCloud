@@ -20,6 +20,8 @@ class ProjectionService : Service() {
     private external fun pollGesture(): String?
     private external fun frame(bytes: ByteArray): Boolean
     private external fun packet(bytes: ByteArray): Boolean
+    private external fun feedback(): Int
+    private var lastViewer = 0L
     private var encoder: VideoEncoder? = null
     private external fun end()
     private var projection: MediaProjection? = null
@@ -37,6 +39,17 @@ class ProjectionService : Service() {
     private val poll = object : Runnable {
         override fun run() {
             if (!granted) return
+            encoder?.let {
+                val status = feedback()
+                val now = SystemClock.elapsedRealtime()
+                if (status > 0) lastViewer = now
+                if (status < 0 || now - lastViewer >= 30_000L ||
+                    getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false) {
+                    finishSharing()
+                    return
+                }
+                it.update(status)
+            }
             val event = pollGesture()
             if (event == "stop" || (pointer && (!GestureService.available() ||
                 getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false))) {
@@ -121,6 +134,7 @@ class ProjectionService : Service() {
                 val vw = (width/ratio).toInt()/16*16
                 val vh = (height/ratio).toInt()/16*16
                 val live = VideoEncoder(::packet) { main.post { finishSharing() } }
+                lastViewer = SystemClock.elapsedRealtime()
                 encoder = live
                 val input = live.start(vw, vh, fps, intent.getBooleanExtra("hevc",false), Handler(thread.looper))
                 display = requireNotNull(token.createVirtualDisplay("TaigaLabs Video", vw, vh, metrics.densityDpi,

@@ -14,6 +14,8 @@ pub(super) type Subscription = (
 pub(super) struct Feed {
     config: Packet,
     frames: broadcast::Sender<Packet>,
+    #[cfg(any(test, target_os = "android"))]
+    congested: bool,
 }
 #[cfg(any(test, target_os = "android"))]
 fn validate(data: &[u8]) -> Result<()> {
@@ -48,12 +50,27 @@ impl Feed {
             *slot = Some(Self {
                 config: Arc::new(data),
                 frames: broadcast::channel(4).0,
+                congested: false,
             });
         } else {
-            let feed = slot.as_ref().context("Önce video biçimi gerekli")?;
+            let feed = slot.as_mut().context("Önce video biçimi gerekli")?;
+            // A full ring before enqueue means the single viewer will skip a frame.
+            feed.congested |= feed.frames.len() >= 4;
             let _ = feed.frames.send(Arc::new(data));
         }
         Ok(())
+    }
+    // Sampled by the projection watchdog only, never a remote rate command.
+    #[cfg(any(test, target_os = "android"))]
+    pub(super) fn feedback(&mut self) -> i32 {
+        let overrun = std::mem::take(&mut self.congested);
+        if self.frames.receiver_count() == 0 {
+            0
+        } else if overrun {
+            2
+        } else {
+            1
+        }
     }
     pub(super) fn subscribe(&self) -> Result<(Packet, broadcast::Receiver<Packet>)> {
         ensure!(self.frames.receiver_count() == 0, "İzleyici bağlı");
@@ -180,5 +197,28 @@ async fn video_scope() -> Result<()> {
         n.endpoint().close().await;
         n.store.shutdown().await?;
     }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn bounded_video_feedback() -> Result<()> {
+    let mut feed = None;
+    Feed::push(&mut feed, vec![0, 1, 5, 0, 2, 208, 0, 0, 0, 2, 1, 2])?;
+    assert_eq!(feed.as_mut().unwrap().feedback(), 0);
+    let (_, mut viewer) = feed.as_ref().unwrap().subscribe()?;
+    assert!(feed.as_ref().unwrap().subscribe().is_err());
+    assert_eq!(feed.as_mut().unwrap().feedback(), 1);
+    for _ in 0..5 {
+        Feed::push(&mut feed, vec![2, 1])?;
+    }
+    assert!(matches!(
+        viewer.try_recv(),
+        Err(broadcast::error::TryRecvError::Lagged(1))
+    ));
+    assert_eq!(feed.as_mut().unwrap().feedback(), 2);
+    assert_eq!(feed.as_mut().unwrap().feedback(), 1);
+    drop(viewer);
+    assert_eq!(feed.as_mut().unwrap().feedback(), 0);
     Ok(())
 }

@@ -30,6 +30,15 @@ impl Screen {
     }
 }
 impl Node {
+    #[cfg(target_os = "android")]
+    pub(crate) fn video_feedback(&self) -> i32 {
+        let mut lock = self.screen.0.lock().unwrap();
+        let Some(c) = lock.as_mut().filter(|c| c.live() && !c.pointer) else {
+            return -1;
+        };
+        c.video.as_mut().map_or(0, video::Feed::feedback)
+    }
+
     #[cfg(any(test, target_os = "android"))]
     pub(crate) fn video_packet(&self, data: Vec<u8>) -> Result<()> {
         let mut lock = self.screen.0.lock().unwrap();

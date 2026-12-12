@@ -66,3 +66,5 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 0.7 çalışma alanı · PhoneBox MIT yerleşimi, iki şablon, kalıcı kart seçimi, Android yerel medya sesi ve talep üzerine ölçümler. Özgün JS karşılaştırması, iki Rust panel testi ve Linux Clippy geçti. Android ses ve Windows metrikleri cihaz bekliyor.
 
 0.6 · İzin, indirme, yedek ve aktarım sonuçları yerel bildirim listesine bağlandı. Çaldırma talebi yetki iptalinde silinir. private_notices dahil 18 hedefli Rust testi ve Clippy geçti. İşletim sistemi bildirimleri okunmuyor.
+
+0.6.1 · Yerel video kuyruğu geri bildirimi, bit hızı uyarlaması ve izleyicisiz 30 saniye sonunda kapanma eklendi. İki Rust video testi, Clippy ve üç Kotlin dosyasının API 35 kontrolü geçti. Fiziksel kodek, JNI ve kaynak ölçümü bekliyor.

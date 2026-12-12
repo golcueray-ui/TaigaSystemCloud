@@ -463,3 +463,12 @@ pub extern "system" fn Java_tr_taigalabs_cloud_VideoViewer_receive(
             }))
     }));
 }
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_feedback(
+    _: jni::JNIEnv,
+    _: jni::objects::JObject,
+) -> jni::sys::jint {
+    std::panic::catch_unwind(|| NODE.get().map_or(-1, |node| node.video_feedback())).unwrap_or(-1)
+}

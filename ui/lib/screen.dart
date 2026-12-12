@@ -332,7 +332,7 @@ class _ScreenRoomState extends State<ScreenRoom>
                     children: [
                       const Text('Android → Android · Deneysel video'),
                       const Text(
-                        'Çözünürlük üst sınırdır. Gerçek kare hızı kodek ve ağa bağlıdır. Yön değişiminde yeniden izin verin.',
+                        'Çözünürlük üst sınırdır. Gerçek kare hızı kodek ve ağa bağlıdır. İzleyici 30 saniye boyunca bağlı değilse paylaşım kapanır. Yön değişiminde yeniden izin verin.',
                       ),
                       Wrap(
                         spacing: 16,
