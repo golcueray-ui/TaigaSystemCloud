@@ -1,7 +1,7 @@
 name: taiga_system_cloud
 description: TaigaSystemCloud · Developed by TaigaLabs
 publish_to: none
-version: 0.6.0-dev+6
+version: 0.6.1-dev+7
 environment:
   sdk: '>=3.11.0 <4.0.0'
   flutter: '>=3.41.0'

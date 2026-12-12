@@ -70,3 +70,9 @@ Daha önce kilitlenen bileşenlerden semver 1.0.28 ve reqwest 0.13.5 (MIT OR Apa
 
 ### NectarLink
 The NectarLink contributors · thtbee/nectarlink bd0be0014c7096b74abb6b64bc2fdd147576e3f4. core/nectarlink-actions/src/ratelimit.rs ve def.rs içindeki RateClass birleştirilip engine/src/app/ratelimit.rs olarak uyarlandı. Bu dosya [MPL 2.0](engine/licenses/NectarLink-MPL-2.0.txt) kapsamındadır. Dağıtımda alıcılara bu dosyanın güncel kaynak biçimini, bildirimleri ve lisansı erişilebilir olarak sun. Özel repo bağlantısı tek başına yeterli değildir.
+
+### scrcpy
+Copyright (C) 2018 Genymobile
+Copyright (C) 2018-2026 Romain Vimont
+
+[Apache License 2.0](engine/licenses/scrcpy-Apache-2.0.txt). VideoCodec.kt adapts SurfaceEncoder.createFormat from Genymobile/scrcpy 3d624f8bab1295f3e8afc104296024128f62189a. TaigaLabs changed resolution, frame target, bit rate and latency settings and uses the public MediaProjection session. No scrcpy server is bundled.

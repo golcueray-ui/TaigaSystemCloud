@@ -176,7 +176,7 @@ Widget tools(int i, Map state, String? peer, VoidCallback theme) {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: SelectableText(
-              'TaigaSystemCloud\nDeveloped by TaigaLabs\nPersonal Device Ecosystem\n\n0.6.0-dev',
+              'TaigaSystemCloud\nDeveloped by TaigaLabs\nPersonal Device Ecosystem\n\n0.6.1-dev',
             ),
           ),
         ),

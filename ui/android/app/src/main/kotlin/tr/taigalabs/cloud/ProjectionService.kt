@@ -19,6 +19,8 @@ class ProjectionService : Service() {
     private external fun begin(peer: String, pointer: Boolean): Boolean
     private external fun pollGesture(): String?
     private external fun frame(bytes: ByteArray): Boolean
+    private external fun packet(bytes: ByteArray): Boolean
+    private var encoder: VideoEncoder? = null
     private external fun end()
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
@@ -49,7 +51,7 @@ class ProjectionService : Service() {
     }
     override fun onConfigurationChanged(config: android.content.res.Configuration) {
         super.onConfigurationChanged(config)
-        if (pointer) finishSharing()
+        if (pointer || encoder != null) finishSharing()
     }
     private val callback = object : MediaProjection.Callback() {
         override fun onCapturedContentResize(w: Int, h: Int) {
@@ -109,6 +111,23 @@ class ProjectionService : Service() {
             val w = (metrics.widthPixels / factor).toInt()
             val h = (metrics.heightPixels / factor).toInt()
             thread.start()
+            val fps = intent.getIntExtra("fps", 0)
+            if (fps != 0) {
+                check(!pointer && (fps == 30 || fps == 60))
+                val limit = intent.getIntExtra("limit", 720)
+                check(limit in listOf(720, 1080, 1440))
+                val ratio = maxOf(1.0, minOf(width, height).toDouble()/limit,
+                    maxOf(width,height).toDouble()/(limit*16/9))
+                val vw = (width/ratio).toInt()/16*16
+                val vh = (height/ratio).toInt()/16*16
+                val live = VideoEncoder(::packet) { main.post { finishSharing() } }
+                encoder = live
+                val input = live.start(vw, vh, fps, intent.getBooleanExtra("hevc",false), Handler(thread.looper))
+                display = requireNotNull(token.createVirtualDisplay("TaigaLabs Video", vw, vh, metrics.densityDpi,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, input, null, main))
+                main.postDelayed({ finishSharing() }, 300_000L)
+                return START_NOT_STICKY
+            }
             val images = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
             reader = images
             images.setOnImageAvailableListener({ source ->
@@ -163,6 +182,8 @@ class ProjectionService : Service() {
         if (granted) end()
         projection?.unregisterCallback(callback)
         display?.release()
+        encoder?.close()
+        encoder = null
         projection?.stop()
         reader?.setOnImageAvailableListener(null, null)
         if (thread.isAlive) {

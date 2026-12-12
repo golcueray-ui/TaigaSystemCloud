@@ -12,6 +12,8 @@ class _ScreenRoomState extends State<ScreenRoom>
     with Operations<ScreenRoom>, WidgetsBindingObserver {
   static const channel = MethodChannel('taiga/platform');
   String? peer, watching;
+  int fps = 30, resolution = 720;
+  bool hevc = false;
   Uint8List? image;
   bool reading = false, interactive = false;
   String? ticket;
@@ -232,7 +234,7 @@ class _ScreenRoomState extends State<ScreenRoom>
     );
   }
 
-  void share([bool pointer = false]) => run(() async {
+  void share([bool pointer = false, bool video = false]) => run(() async {
     final target = peer;
     if (target == null ||
         !await details(
@@ -253,6 +255,9 @@ class _ScreenRoomState extends State<ScreenRoom>
     final ok = await channel.invokeMethod<bool>('project', {
       'peer': target,
       'pointer': pointer,
+      'fps': video ? fps : 0,
+      'resolution': resolution,
+      'hevc': hevc,
     });
     if (ok != true) throw StateError('Ekran paylaşımı onaylanmadı.');
   });
@@ -296,7 +301,7 @@ class _ScreenRoomState extends State<ScreenRoom>
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const Text(
-              'Görüntü paylaşımı · En fazla 2 kare/sn · Giriş ayrı onay gerektirir',
+              'Android video · Yalnız izleme. JPEG uyumluluk modu en fazla 2 kare/sn. Giriş ayrı onay gerektirir.',
             ),
             if (widget.viewer != null)
               Card(
@@ -315,6 +320,87 @@ class _ScreenRoomState extends State<ScreenRoom>
               stop();
               setState(() => peer = v);
             }),
+            if (Platform.isAndroid &&
+                peer != null &&
+                widget.viewer == null &&
+                watching == null)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Android → Android · Deneysel video'),
+                      const Text(
+                        'Çözünürlük üst sınırdır. Gerçek kare hızı kodek ve ağa bağlıdır. Yön değişiminde yeniden izin verin.',
+                      ),
+                      Wrap(
+                        spacing: 16,
+                        children: [
+                          DropdownButton<int>(
+                            value: fps,
+                            items: [
+                              for (final v in [30, 60])
+                                DropdownMenuItem(
+                                  value: v,
+                                  child: Text('$v FPS hedef'),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() => fps = v!),
+                          ),
+                          DropdownButton<int>(
+                            value: resolution,
+                            items: [
+                              for (final v in [720, 1080, 1440])
+                                DropdownMenuItem(
+                                  value: v,
+                                  child: Text('${v}p'),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() => resolution = v!),
+                          ),
+                          DropdownButton<bool>(
+                            value: hevc,
+                            items: const [
+                              DropdownMenuItem(
+                                value: false,
+                                child: Text('H.264'),
+                              ),
+                              DropdownMenuItem(
+                                value: true,
+                                child: Text('H.265'),
+                              ),
+                            ],
+                            onChanged: (v) => setState(() => hevc = v!),
+                          ),
+                        ],
+                      ),
+                      Wrap(
+                        spacing: 12,
+                        children: [
+                          FilledButton(
+                            onPressed: busy ? null : () => share(false, true),
+                            child: const Text('Video paylaş'),
+                          ),
+                          OutlinedButton(
+                            onPressed: busy
+                                ? null
+                                : () => run(() async {
+                                    if (await channel.invokeMethod<bool>(
+                                          'viewVideo',
+                                          {'peer': peer},
+                                        ) !=
+                                        true)
+                                      throw StateError('İzleyici açılamadı');
+                                  }),
+                            child: const Text('Video izle'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (peer != null)
               Wrap(
                 spacing: 10,
@@ -323,7 +409,7 @@ class _ScreenRoomState extends State<ScreenRoom>
                       widget.viewer == null)
                     OutlinedButton(
                       onPressed: busy ? null : share,
-                      child: const Text('Ekranımı paylaş'),
+                      child: const Text('JPEG paylaş'),
                     ),
                   if ((Platform.isAndroid || Platform.isWindows) &&
                       widget.viewer == null)
@@ -337,7 +423,9 @@ class _ScreenRoomState extends State<ScreenRoom>
                     ),
                   FilledButton(
                     onPressed: watching == null ? watch : stop,
-                    child: Text(watching == null ? 'İzle' : 'İzlemeyi bırak'),
+                    child: Text(
+                      watching == null ? 'JPEG izle' : 'İzlemeyi bırak',
+                    ),
                   ),
                 ],
               ),

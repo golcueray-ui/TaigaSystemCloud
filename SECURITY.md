@@ -74,3 +74,6 @@ TAIGA_RELEASE_PUBLIC_KEY derleme ortamında tanımlanmış, yalnız sürüm imza
 ## HTTPS indirme kuyruğu
 
 Yalnız HTTPS 443 ve genel IPv4 alan adı. DNS sonucundan tek adres sabitlenir. Yönlendirme ve proxy kapalı. Yerel kullanıcı her indirme ve sürdürme için göndereni, bağlantıyı, adı ve BLAKE3 değerini denetler. Gönderenin verdiği özet kaynağın güvenilirliğini kanıtlamaz. Gizli URL göndermeyin. İçerik çalıştırılmaz. İndirme alanı yönetilen gelen kutusudur. Kuyruk 12 kayıtla ve gönderen başına 4 kayıtla sınırlı, tek etkin görev, hedef hız 4 MiB/sn. İptal veya oturum sonu kısmi veriyi kaybettirebilir. Zorla süreç sonlandırmada geçici dosyaların temizliği bekliyor. TLS için mevcut ring sağlayıcısının kuantum sonrası anahtar değişimi desteği yok.
+
+## Video izleme
+Android ekranı yalnız yeni MediaProjection onayı, görünür bildirim, önceden eşleşmiş tek izleyici ve en fazla beş dakika ile açılır. Video giriş yetkisi vermez. İstemci ekranı kapatınca uzaktaki paylaşım süresi içinde aynı izleyici tekrar bağlanabilir. Yayınlayan kişi Durdur ile izni kaldırır. Bekleyen dört erişim birimi aşılırsa ana kare beklenir. Ağ ve donanım tamponları ayrıca ölçülmelidir. Aynı QUIC oturumu için video1 isteği, ardından en fazla 2 MiB boyutlu uzunluk önekli ikili erişim birimleri kullanılır. H.264/H.265 dağıtımındaki bölgesel patent yükümlülükleri ayrıca incelenmelidir.

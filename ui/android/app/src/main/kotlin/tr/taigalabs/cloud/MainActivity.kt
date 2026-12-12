@@ -35,6 +35,10 @@ class MainActivity : FlutterActivity() {
     private val apps by lazy { AppCatalog(this) }
     private val trees by lazy { TreeAccess(applicationContext) }
     private var treeResult: MethodChannel.Result? = null
+    private var viewer: VideoViewer? = null
+    private var fps = 0
+    private var limit = 720
+    private var hevc = false
     private var pointer = false
     private var pendingViewer: String? = null
     private var pendingResult: MethodChannel.Result? = null
@@ -76,6 +80,7 @@ class MainActivity : FlutterActivity() {
         if (code != 4650 || pendingViewer == null) return
         if (status != RESULT_OK || data == null) { finishConsent(false); return }
         val intent = Intent(this, ProjectionService::class.java)
+            .putExtra("fps", fps).putExtra("limit", limit).putExtra("hevc", hevc)
             .putExtra("pointer", pointer).putExtra("peer", pendingViewer).putExtra("consent", data)
         finishConsent(runCatching {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
@@ -167,12 +172,24 @@ class MainActivity : FlutterActivity() {
                 }.isSuccess)
                 return@setMethodCallHandler
             }
+            if (call.method == "viewVideo") {
+                result.success(runCatching {
+                    check(started && hasWindowFocus() && !isDestroyed)
+                    viewer?.close()
+                    viewer = VideoViewer(this, requireNotNull(call.argument<String>("peer")))
+                    viewer!!.show()
+                }.isSuccess)
+                return@setMethodCallHandler
+            }
             if (call.method == "project") {
                 if (!started || pendingViewer != null || Build.VERSION.SDK_INT < 24) {
                     result.success(false)
                     return@setMethodCallHandler
                 }
                 pointer = call.argument<Boolean>("pointer") == true
+                fps = if (pointer) 0 else call.argument<Int>("fps") ?: 0
+                limit = call.argument<Int>("resolution") ?: 720
+                hevc = call.argument<Boolean>("hevc") == true
                 if (pointer && !GestureService.available()) {
                     result.success(false)
                     return@setMethodCallHandler
@@ -237,6 +254,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() { super.onResume(); enableDiscovery() }
     override fun onPause() {
+        viewer?.close()
+        viewer = null
         reader?.close()
         reader = null
         silence()

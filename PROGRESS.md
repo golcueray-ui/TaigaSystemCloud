@@ -115,3 +115,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.6 · NectarLink MPL sınırlayıcı gerçek gelen Iroh isteklerine bağlandı. İki upstream test, iki eşin bağımsız kota testi, tek kullanımlık katalog ve admin_isolation geçti. INTEGRATIONS.md kaynak ve lisans kanıtlarını içeriyor.
 
 0.6.1 çalışması · video_scope iki Iroh ucu ile izinsiz bağlantı, boyut sınırı, ana kareyi bekleme ve oturum sonlandırmayı sınadı. Sentetik baytlar kullanıldı, gerçek kodek ve FPS ölçümü yok.
+
+0.6.1-dev · Android H.264/H.265 gönderici ve çözümleyici kaynağı, JNI ile Iroh ve Flutter seçimleri. ProjectionService, GestureService ve VideoCodec izole API 35 Kotlin kontrolü geçti. JNI ve gerçek görüntü doğrulanmadı. Windows video, ses, yüksek hızlı giriş yok.

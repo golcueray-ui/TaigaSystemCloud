@@ -413,3 +413,53 @@ pub extern "system" fn Java_tr_taigalabs_cloud_MediaReader_readRange(
     .and_then(Result::ok)
     .unwrap_or(std::ptr::null_mut())
 }
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_packet(
+    env: jni::JNIEnv,
+    _: jni::objects::JObject,
+    data: jni::objects::JByteArray,
+) -> jni::sys::jboolean {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
+        ensure!(
+            env.get_array_length(&data)? <= 2 * 1024 * 1024,
+            "Video sınırı"
+        );
+        NODE.get()
+            .context("Oturum yok")?
+            .video_packet(env.convert_byte_array(data)?)
+    }))
+    .is_ok_and(|r| r.is_ok()) as u8
+}
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_tr_taigalabs_cloud_VideoViewer_receive(
+    mut env: jni::JNIEnv,
+    viewer: jni::objects::JObject,
+    peer: jni::objects::JString,
+) {
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
+        let id = String::from(env.get_string(&peer)?).parse()?;
+        let node = NODE.get().context("Oturum yok")?;
+        RUNTIME
+            .get()
+            .context("Motor yok")?
+            .block_on(node.receive_video(id, |packet| {
+                let array = env.auto_local(jni::objects::JObject::from(
+                    env.byte_array_from_slice(packet)?,
+                ));
+                let ok = env
+                    .call_method(
+                        &viewer,
+                        "consume",
+                        "([B)Z",
+                        &[jni::objects::JValue::Object(&array)],
+                    )?
+                    .z()?;
+                ensure!(ok, "İzleme durdu");
+                Ok(())
+            }))
+    }));
+}
