@@ -40,3 +40,5 @@ cloud::versions_and_dedup geçti. İki QUIC ucu arasında yetkisiz yükleme redd
 
 Linux üzerinde önceki aşamalarda doğrulanan hedefler: kalıcı kuyruk ve içerik sabitleme, çalışma alanı sınırı, özel relay URL denetimi, iki Iroh uçlu sürümlü Cloud, tek yönlü eşitleme, klasör aktarımı, güvenli dışa aktarma, izleyici yetkisi, yedek zamanlayıcısı. Restic 0.20.0 ile iki anlık görüntü, tam kontrol, önceki sürümü geri yükleme ve dolu hedefi reddetme geçti. Kamera, Windows, Android ve gerçek internet sınanmadı.
 Bu oturumda offline_resets_access ve cargo fmt --check geçti. Çevrimdışı geçiş uç noktayı kapatıyor, oturum izinleri siliniyor ve eş kimliği kalıyor. Yeniden bağlanmada gerçek ağ testi bekliyor.
+
+viewer_scope kontrolünde gerçek iki Iroh düğümü ve test kare baytları kullanıldı. Yalnız görüntü izni, yanlış eş, biletin yeniden kullanımı, koordinat sınırı, klavye yetkisi ve oturum sonu bekleyen girdinin atılması geçti. GestureService ve ProjectionService birlikte yalnız Kotlin/JVM tür kontrolünden geçti. API 35 sınıflarına karşı geçici çıktı silindi. MainActivity, Android JNI, sistem izinleri ve gerçek hareketler doğrulanmadı.

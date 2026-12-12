@@ -210,10 +210,16 @@ pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_begin(
     mut env: jni::JNIEnv,
     _: jni::objects::JObject,
     peer: jni::objects::JString,
+    pointer: jni::sys::jboolean,
 ) -> jni::sys::jboolean {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
         let id = String::from(env.get_string(&peer)?).parse()?;
-        NODE.get().context("Motor kapalı")?.start_screen(id)
+        let node = NODE.get().context("Motor kapalı")?;
+        node.start_screen(id)?;
+        if pointer != 0 {
+            node.allow_pointer(id, false)?;
+        }
+        Ok(())
     }))
     .is_ok_and(|r| r.is_ok()) as u8
 }
@@ -242,4 +248,24 @@ pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_end(
             node.stop_screen()
         }
     });
+}
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_tr_taigalabs_cloud_ProjectionService_pollGesture(
+    env: jni::JNIEnv,
+    _: jni::objects::JObject,
+) -> jni::sys::jstring {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let node = NODE.get()?;
+        let event = if node.viewer().is_none() {
+            String::from("stop")
+        } else {
+            node.take_input()?.to_string()
+        };
+        Some(env.new_string(event).ok()?.into_raw())
+    }))
+    .ok()
+    .flatten()
+    .unwrap_or(std::ptr::null_mut())
 }

@@ -26,12 +26,18 @@ class MainActivity : FlutterActivity() {
     private external fun prepare(home: String, key: ByteArray, create: Boolean): Boolean
     private val worker = Executors.newSingleThreadExecutor()
     private var multicast: WifiManager.MulticastLock? = null
+    private var pointer = false
     private var pendingViewer: String? = null
     private var pendingResult: MethodChannel.Result? = null
     private fun consent() {
         val manager = getSystemService(MediaProjectionManager::class.java)
         if (manager == null) { finishConsent(false); return }
-        runCatching { startActivityForResult(manager.createScreenCaptureIntent(), 4650) }
+        runCatching {
+            val request = if (pointer && Build.VERSION.SDK_INT >= 34) {
+                manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+            } else manager.createScreenCaptureIntent()
+            startActivityForResult(request, 4650)
+        }
             .onFailure { finishConsent(false) }
     }
     private fun finishConsent(ok: Boolean) {
@@ -51,7 +57,7 @@ class MainActivity : FlutterActivity() {
         if (code != 4650 || pendingViewer == null) return
         if (status != RESULT_OK || data == null) { finishConsent(false); return }
         val intent = Intent(this, ProjectionService::class.java)
-            .putExtra("peer", pendingViewer).putExtra("consent", data)
+            .putExtra("pointer", pointer).putExtra("peer", pendingViewer).putExtra("consent", data)
         finishConsent(runCatching {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
         }.isSuccess)
@@ -61,8 +67,23 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "taiga/platform").setMethodCallHandler { call, result ->
+            if (call.method == "gestures") {
+                result.success(GestureService.available())
+                return@setMethodCallHandler
+            }
+            if (call.method == "gestureSettings") {
+                result.success(runCatching {
+                    startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }.isSuccess)
+                return@setMethodCallHandler
+            }
             if (call.method == "project") {
                 if (!started || pendingViewer != null || Build.VERSION.SDK_INT < 24) {
+                    result.success(false)
+                    return@setMethodCallHandler
+                }
+                pointer = call.argument<Boolean>("pointer") == true
+                if (pointer && !GestureService.available()) {
                     result.success(false)
                     return@setMethodCallHandler
                 }

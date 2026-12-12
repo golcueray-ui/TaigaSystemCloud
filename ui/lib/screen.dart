@@ -13,7 +13,11 @@ class _ScreenRoomState extends State<ScreenRoom>
   static const channel = MethodChannel('taiga/platform');
   String? peer, watching;
   Uint8List? image;
-  bool reading = false;
+  bool reading = false, interactive = false;
+  String? ticket;
+  Offset? origin;
+  Offset last = Offset.zero;
+  double aspect = 1;
   Timer? timer;
   @override
   void initState() {
@@ -46,6 +50,9 @@ class _ScreenRoomState extends State<ScreenRoom>
     timer?.cancel();
     setState(() {
       image = null;
+      ticket = null;
+      interactive = false;
+      origin = null;
       watching = null;
     });
   }
@@ -56,20 +63,34 @@ class _ScreenRoomState extends State<ScreenRoom>
       error = null;
     });
     timer = Timer.periodic(const Duration(milliseconds: 600), (timer) async {
-      if (reading || watching == null) return;
+      if (reading || watching == null || origin != null || busy) return;
       reading = true;
       try {
-        final data = await command('frame', {'peer': watching});
+        final data = await command('view', {'peer': watching});
         if (!mounted || !timer.isActive) return;
-        final pixels = base64Decode(data);
+        final pixels = base64Decode(data['image']);
+        final buffer = await ui.ImmutableBuffer.fromUint8List(pixels);
+        late double ratio;
+        try {
+          final descriptor = await ui.ImageDescriptor.encoded(buffer);
+          ratio = descriptor.width / descriptor.height;
+          descriptor.dispose();
+        } finally {
+          buffer.dispose();
+        }
+        if (!mounted || !timer.isActive) return;
         setState(() {
           image = pixels;
+          ticket = data['ticket'];
+          aspect = ratio;
           error = null;
         });
       } catch (_) {
         if (mounted && timer.isActive)
           setState(() {
             image = null;
+            ticket = null;
+            origin = null;
             error =
                 'Güncel görüntü yok. Karşı cihazdaki paylaşımı kontrol edin.';
           });
@@ -79,30 +100,115 @@ class _ScreenRoomState extends State<ScreenRoom>
     });
   }
 
-  void share() => run(() async {
+  Future<void> grant() async {
+    if (Platform.isAndroid &&
+        await channel.invokeMethod<bool>('gestures') != true) {
+      if (mounted &&
+          await details(
+            context,
+            'Dokunma izni',
+            const Text(
+              'Bu hizmet açık uygulamalarda dokunma ve kaydırma yapabilir. Android ayarlarında yalnızca TaigaSystemCloud · Dokunma hizmetini kendiniz etkinleştirin. Geri dönünce paylaşımı tekrar başlatın.',
+            ),
+            accept: 'Sistem ayarları',
+          )) {
+        await channel.invokeMethod<bool>('gestureSettings');
+      }
+      return;
+    }
+    if (mounted) share(true);
+  }
+
+  void gesture(Offset end, Size surface) {
+    final first = origin;
+    origin = null;
+    final nonce = ticket;
+    if (first == null || nonce == null || watching == null) return;
+    List<int> scale(Offset p) => [
+      (p.dx / surface.width * 10000).round(),
+      (p.dy / surface.height * 10000).round(),
+    ];
+    final points = [
+      ...scale(first),
+      ...scale((first - end).distance < 5 ? first : end),
+    ];
+    if (points.any((p) => p < 300 || p > 9700)) {
+      message('Sistem kenarlarında giriş kapalı');
+      return;
+    }
+    final target = watching;
+    ticket = null;
+    run(() async {
+      await command('input', {
+        'peer': target,
+        'ticket': nonce,
+        'kind': 'gesture',
+        'points': points,
+      });
+    });
+  }
+
+  Widget picture() {
+    final content = Image.memory(
+      image!,
+      cacheWidth: 960,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+      errorBuilder: (_, e, s) => const Text('Kare açılamadı'),
+    );
+    if (!interactive) return InteractiveViewer(maxScale: 5, child: content);
+    return Center(
+      child: AspectRatio(
+        aspectRatio: aspect,
+        child: LayoutBuilder(
+          builder: (context, box) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (d) {
+              origin = d.localPosition;
+              gesture(d.localPosition, box.biggest);
+            },
+            onPanStart: (d) {
+              origin = d.localPosition;
+              last = d.localPosition;
+            },
+            onPanUpdate: (d) => last = d.localPosition,
+            onPanCancel: () => origin = null,
+            onPanEnd: (_) => gesture(last, box.biggest),
+            child: content,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void share([bool pointer = false]) => run(() async {
     final target = peer;
     if (target == null ||
         !await details(
           context,
-          'Ekranı paylaş?',
+          pointer ? 'Ekran ve dokunma izni ver?' : 'Ekranı paylaş?',
           Text(
-            '$target\nBu cihaz ekranınızı ve görünen hassas bilgileri en fazla 5 dakika izleyebilir. Android bildiriminden paylaşımı durdurabilirsiniz.',
+            pointer
+                ? '$target\nBu cihaz 5 dakika boyunca tüm ekranınızı görebilir, açık uygulamalarda dokunma ve kaydırma yapabilir. Hassas uygulamaları kapatın. Bildirimden durdurabilirsiniz.'
+                : '$target\nBu cihaz ekranınızı ve görünen hassas bilgileri en fazla 5 dakika izleyebilir. Android bildiriminden paylaşımı durdurabilirsiniz.',
           ),
           accept: 'Sistem onayına git',
         ))
       return;
-    final ok = await channel.invokeMethod<bool>('project', {'peer': target});
+    final ok = await channel.invokeMethod<bool>('project', {
+      'peer': target,
+      'pointer': pointer,
+    });
     if (ok != true) throw StateError('Ekran paylaşımı onaylanmadı.');
   });
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(16),
     children: [
-      Text(
-        'Uzaktan görüntüleme',
-        style: Theme.of(context).textTheme.headlineSmall,
+      Text('Uzaktan erişim', style: Theme.of(context).textTheme.headlineSmall),
+      const Text(
+        'Görüntü paylaşımı · En fazla 2 kare/sn · Giriş ayrı onay gerektirir',
       ),
-      const Text('Yalnızca görüntü · Android kaynak · En fazla 2 kare/sn'),
       if (widget.viewer != null)
         Card(
           child: ListTile(
@@ -129,26 +235,31 @@ class _ScreenRoomState extends State<ScreenRoom>
                 onPressed: busy ? null : share,
                 child: const Text('Ekranımı paylaş'),
               ),
+            if (Platform.isAndroid && widget.viewer == null)
+              OutlinedButton(
+                onPressed: busy ? null : grant,
+                child: const Text('Dokunma izniyle paylaş'),
+              ),
             FilledButton(
               onPressed: watching == null ? watch : stop,
               child: Text(watching == null ? 'İzle' : 'İzlemeyi bırak'),
             ),
           ],
         ),
+      if (ticket != null || interactive)
+        SwitchListTile(
+          value: interactive,
+          onChanged: (v) => setState(() {
+            interactive = v;
+            origin = null;
+          }),
+          title: const Text('Tıklama ve kaydırmayı gönder'),
+        ),
       status,
       if (image != null)
         SizedBox(
           height: MediaQuery.sizeOf(context).height * 0.65,
-          child: InteractiveViewer(
-            maxScale: 5,
-            child: Image.memory(
-              image!,
-              cacheWidth: 960,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-              errorBuilder: (_, e, s) => const Text('Kare açılamadı'),
-            ),
-          ),
+          child: picture(),
         ),
     ],
   );

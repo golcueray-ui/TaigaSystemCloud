@@ -46,3 +46,5 @@ Platformlar · Runner hazırlama betiği ve iki genişlik için Flutter testi ka
 Ağ durdurma · Linux testi geçti. Flutter düğmesi ve gerçek Wi-Fi geçişi doğrulanmadı.
 
 Klasör düzenleme · Linux testinde iç içe boş klasör, kopya doğrulama, hedef çakışması, sembolik bağ reddi ve çöp kutusundan dönüş geçti. Uzak Flutter menüsü izin sorguluyor.
+
+Ekran girişi · İki uçta tek kullanımlık bilet ve izin sınırları test edildi. Android dokunma/kaydırma hizmeti kaynakta. Fiziksel giriş ve klavye cihaz testi yok.

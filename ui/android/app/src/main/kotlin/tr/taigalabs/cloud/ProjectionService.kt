@@ -16,7 +16,8 @@ import kotlin.math.max
 
 // Started only by a fresh system picker result. No persistent capture tokens.
 class ProjectionService : Service() {
-    private external fun begin(peer: String): Boolean
+    private external fun begin(peer: String, pointer: Boolean): Boolean
+    private external fun pollGesture(): String?
     private external fun frame(bytes: ByteArray): Boolean
     private external fun end()
     private var projection: MediaProjection? = null
@@ -26,7 +27,36 @@ class ProjectionService : Service() {
     private val thread = HandlerThread("TaigaProjection")
     private var last = 0L
     private var granted = false
+    private var pointer = false
+    private var sizeConfirmed = false
+    private var width = 0
+    private var height = 0
+    private val poll = object : Runnable {
+        override fun run() {
+            if (!granted) return
+            val event = pollGesture()
+            if (event == "stop" || (pointer && (!GestureService.available() ||
+                getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false))) {
+                finishSharing()
+                return
+            }
+            if (event != null && pointer && sizeConfirmed) {
+                runCatching { GestureService.send(event, width, height) }
+            }
+            main.postDelayed(this, if (pointer) 100L else 1000L)
+        }
+    }
+    override fun onConfigurationChanged(config: android.content.res.Configuration) {
+        super.onConfigurationChanged(config)
+        if (pointer) finishSharing()
+    }
     private val callback = object : MediaProjection.Callback() {
+        override fun onCapturedContentResize(w: Int, h: Int) {
+            if (pointer) {
+                sizeConfirmed = w == width && h == height
+                if (!sizeConfirmed) finishSharing()
+            }
+        }
         override fun onStop() { finishSharing() }
     }
 
@@ -38,6 +68,7 @@ class ProjectionService : Service() {
         }
         if (projection != null) return START_NOT_STICKY
         runCatching {
+            pointer = intent.getBooleanExtra("pointer", false)
             val peer = requireNotNull(intent.getStringExtra("peer"))
             @Suppress("DEPRECATION")
             val consent = requireNotNull(intent.getParcelableExtra<Intent>("consent"))
@@ -53,7 +84,7 @@ class ProjectionService : Service() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             @Suppress("DEPRECATION")
             val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channel) else Notification.Builder(this)
-            val notification = builder.setContentTitle("TaigaSystemCloud · Ekran paylaşılıyor")
+            val notification = builder.setContentTitle(if (pointer) "TaigaSystemCloud · Dokunma izni açık" else "TaigaSystemCloud · Ekran paylaşılıyor")
                 .setContentText("İzleyen " + peer.take(12) + "… · En fazla 5 dakika")
                 .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true)
                 .addAction(Notification.Action.Builder(null, "Durdur", stop).build()).build()
@@ -64,9 +95,15 @@ class ProjectionService : Service() {
             val token = requireNotNull(manager.getMediaProjection(Activity.RESULT_OK, consent))
             projection = token
             token.registerCallback(callback, main)
-            check(begin(peer))
+            check(begin(peer, pointer))
             granted = true
-            val metrics = resources.displayMetrics
+            val metrics = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION")
+            getSystemService(android.view.WindowManager::class.java)!!.defaultDisplay.getRealMetrics(metrics)
+            width = metrics.widthPixels
+            height = metrics.heightPixels
+            sizeConfirmed = Build.VERSION.SDK_INT < 34
+            main.post(poll)
             val factor = max(1.0, max(metrics.widthPixels, metrics.heightPixels) / 960.0)
             val w = (metrics.widthPixels / factor).toInt()
             val h = (metrics.heightPixels / factor).toInt()

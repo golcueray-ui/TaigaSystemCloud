@@ -279,6 +279,10 @@ impl Node {
                     return files::provide(&root, path, &self.home, conn.clone(), tx).await;
                 }
                 files::list(&root, path)?
+            } else if op == "view" {
+                self.view(id)?
+            } else if op == "input" {
+                self.input(id, &req)?
             } else if op == "frame" {
                 self.frame(id)?
             } else if op == "info" {
@@ -599,7 +603,7 @@ impl Node {
                 self.stop_screen();
                 Ok(Value::Null)
             }
-            "frame" | "info" | "note" | "cloudList" => {
+            "view" | "input" | "frame" | "info" | "note" | "cloudList" => {
                 let (_, value) = self.trusted(peer()?, msg, WAIT).await?;
                 Ok(value)
             }

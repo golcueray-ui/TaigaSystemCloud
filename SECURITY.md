@@ -32,3 +32,9 @@ Relay boşken seçili özel IPv4 arayüzüne, ağ yoksa loopback adresine bağla
 Kurtarma yalnız yerel komuttan erişilir. TaigaLabs-Recovery.key açık kurtarma sırrıdır. Çevrimdışı, erişimi kısıtlı ve kaynakla farklı fiziksel medyada tutulmalı. Her yeni depoya ayrı boş anahtar dizini seçilir. Aynı sürücü koruma sağlamaz. Farklı bölüm de aynı diskte olabilir. Windows disk numarası ölçümü belirsiz kalabilir. Restic check ve gerçek geri yükleme ayrı işlemlerdir. Format kararı üretilmez. Append-only garantisi REST sunucusunun ayrı yönetim politikasına bağlıdır.
 
 0.4 Cloud yetkisi tek cihazda ortak havuzdaki tüm sürümleri okuma ve yeni içerik ekleme hakkıdır. Silme ve komut çalıştırma yetkisi vermez. Disk şifreleme ve kapasite yönetimi cihaz sahibindedir. Yazma izni alan bir cihaz depolamayı tüketebilir.
+
+### Etkileşimli paylaşım
+
+Görüntü ve dokunma varsayılan olarak kapalıdır. Sistem onaylı paylaşım bir eşe ve en fazla 300 saniyeye bağlı. Giriş için paylaşan cihazda ayrıca izin istenir. Yeni kareyle verilen 24 baytlık rastgele bilet tek kullanımlıdır ve karenin üretiminden en geç iki saniye sonra geçersizdir. Onay yalnız kuyruğa kabul anlamına gelir. İstemci olayı otomatik tekrar göndermez.
+
+Android erişilebilirlik hizmeti yalnız hareket gönderebilir. Pencere metni ve bildirim içeriği okuma yetkisi istemez. Yerel kullanıcı sistem ayarından açmalıdır. Bu güçlü izin, açık uygulamalarda geri alınamaz işlemler yapabilir. Yalnız güvenilir eşle, hassas uygulamalar kapalıyken deneyin. Kilit ve ekran sınırı kontrolü vardır, fiziksel cihazda doğrulanmadı. Android 14+ etkileşim için tam ekran boyutu doğrulanmalıdır. Paylaşım bildirimden durdurulabilir. Hizmet etkin bırakılmış olsa bile tek başına ağdan girişe izin vermez. Dağıtım öncesi erişilebilirlik politikası ve izin açıklamalarını cihazda sınayın.

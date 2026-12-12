@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application android:label="TaigaSystemCloud" android:allowBackup="false" android:usesCleartextTraffic="false">
+        <service android:name="tr.taigalabs.cloud.GestureService" android:label="TaigaSystemCloud · Dokunma"
+            android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/gesture_access"/>
+        </service>
         <service android:name="tr.taigalabs.cloud.ProjectionService" android:exported="false"
             android:stopWithTask="true" android:foregroundServiceType="mediaProjection"/>
         <activity android:name="tr.taigalabs.cloud.MainActivity" android:exported="true"
