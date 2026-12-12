@@ -108,6 +108,7 @@ class MainActivity : FlutterActivity() {
                     val network = getSystemService(ConnectivityManager::class.java)
                     val caps = network?.activeNetwork?.let { network.getNetworkCapabilities(it) }
                     mapOf(
+                        "networkId" to network?.activeNetwork?.networkHandle,
                         "memory" to memory.totalMem.takeIf { it > 0 },
                         "available" to memory.availMem.takeIf { memory.totalMem > 0 },
                         "charging" to (battery?.isCharging == true),

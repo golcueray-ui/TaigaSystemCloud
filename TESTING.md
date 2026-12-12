@@ -48,3 +48,5 @@ windows_input_layout Linux Rust testinde C giriş yapısı boyutu, Türkçe UTF-
 three_device_copy ve versions_and_dedup geçti. Üç gerçek yerel Iroh düğümünde önce yetki reddi, sonra doğrudan kopya, başlatan cihazda boş katalog, yerel sürümün dışarı alınması, hedef çakışması ve aynı boyutta bozulmuş nesnenin reddi sınandı.
 
 conflict_keeps_both ve pull_versions geçti. Karşılıklı uygulamada ilk aktarım, ters yönde güncelleme, iki tarafta ayrışan içerik ve uzak sürümü başka adla kurtarma sınandı. Büyük ağaç ve taşıma sırasında kapanma bekliyor.
+
+observe_path gerçek iki yerel Iroh uç noktasında ağ değişimi sinyalinin öncesinde ve sonrasında seçili doğrudan yolu ve QUIC gidiş-dönüş süresini gördü. Bu sinyal fiziksel ağ değişimi, STUN veya relay kanıtı sağlamaz.

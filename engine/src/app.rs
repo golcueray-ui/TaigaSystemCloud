@@ -46,6 +46,7 @@ struct Access {
     last_seen: Option<Instant>,
     last_time: Option<u64>,
     latency: Option<u64>,
+    route: Option<&'static str>,
     info: bool,
     notes: bool,
     mirror: bool,
@@ -61,6 +62,7 @@ impl Default for Access {
             last_seen: None,
             last_time: None,
             latency: None,
+            route: None,
             info: false,
             notes: false,
             mirror: false,
@@ -193,10 +195,27 @@ impl Node {
         s.session.require(id)?;
         Ok(s.access.get(&id).context("Yetki yok")?.lease.clone())
     }
-    fn seen(&self, id: EndpointId) {
-        if let Some(a) = self.state.lock().unwrap().access.get_mut(&id) {
+    fn seen(&self, id: EndpointId, conn: &Connection) {
+        let sample = conn.paths().iter().find(|p| p.is_selected()).map(|p| {
+            (
+                if p.is_relay() {
+                    "relay"
+                } else if p.is_ip() {
+                    "direct"
+                } else {
+                    "unknown"
+                },
+                p.rtt().as_micros().div_ceil(1000) as u64,
+            )
+        });
+        let mut state = self.state.lock().unwrap();
+        if !state.offline
+            && let Some(a) = state.access.get_mut(&id)
+        {
             a.last_seen = Some(Instant::now());
             a.last_time = Some(jobs::now());
+            a.route = sample.map(|v| v.0);
+            a.latency = sample.map(|v| v.1);
         }
     }
     fn remember(&self, id: EndpointId) -> Result<()> {
@@ -258,7 +277,7 @@ impl Node {
             return Ok(());
         }
         let token = self.lease(id)?;
-        self.seen(id);
+        self.seen(id, &conn);
         let work = async {
             let value = if matches!(op, "cloudCopy" | "cloudList" | "cloudGet" | "cloudPut") {
                 self.can_store(id)?;
@@ -386,7 +405,7 @@ impl Node {
         let addr = self.state.lock().unwrap().hints.get(&id).map(|v| v.0);
         tokio::select! {biased;
             _=token.cancelled()=>bail!("İzin iptal edildi"),
-            response=self.request(id,addr,request,wait)=>{let pair=response?;self.seen(id);Ok(pair)}
+            response=self.request(id,addr,request,wait)=>{let pair=response?;self.seen(id,&pair.0);Ok(pair)}
         }
     }
 
@@ -400,15 +419,17 @@ impl Node {
                     .copied()
                     .collect()
             };
-            for id in ids {
-                let start = Instant::now();
-                if let Ok((conn, _)) = self.trusted(id, json!({"op":"ping"}), WAIT).await {
-                    if let Some(a) = self.state.lock().unwrap().access.get_mut(&id) {
-                        a.latency = Some(start.elapsed().as_millis() as u64);
+            use futures_util::StreamExt;
+            futures_util::stream::iter(ids)
+                .for_each_concurrent(4, |id| {
+                    let node = self.clone();
+                    async move {
+                        if let Ok((conn, _)) = node.trusted(id, json!({"op":"ping"}), WAIT).await {
+                            conn.close(0u32.into(), b"ok");
+                        }
                     }
-                    conn.close(0u32.into(), b"ok");
-                }
-            }
+                })
+                .await;
             sleep(Duration::from_secs(15)).await;
         }
     }
@@ -576,6 +597,14 @@ impl Node {
                 Ok(Value::Null)
             }
             "scan" => self.scan(peer()?).await,
+            "networkChange" => {
+                self.network_changed.notify_one();
+                let endpoint = self.endpoint();
+                if !endpoint.is_closed() {
+                    endpoint.network_change().await;
+                }
+                Ok(Value::Null)
+            }
             "visibility" => {
                 self.state.lock().unwrap().visible = msg["visible"] == true;
                 self.network_changed.notify_one();
@@ -728,7 +757,7 @@ impl Node {
                 {
                     s.pending = None;
                 }
-                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"last":a.last_time,"info":a.info,"mirror":a.mirror,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
+                let peers:Vec<_>=s.access.iter().map(|(id,a)|json!({"id":id.to_string(),"online":was_seen(a),"sharing":a.root.is_some(),"edit":a.edit,"latency":a.latency,"route":a.route,"last":a.last_time,"info":a.info,"mirror":a.mirror,"notes":a.notes,"delegate":a.delegate,"cloud":a.cloud})).collect();
                 let nearby: Vec<_> = s
                     .hints
                     .iter()

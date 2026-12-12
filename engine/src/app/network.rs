@@ -77,7 +77,21 @@ impl Node {
                 continue;
             }
             let ip = discovery::address().unwrap_or(Ipv4Addr::LOCALHOST);
-            if ip != *self.address().ip() || self.endpoint().is_closed() {
+            if ip != *self.address().ip() && self.relay.is_some() && !self.endpoint().is_closed() {
+                // Custom relay mode binds IPv4 wildcard. Keep the live QUIC
+                // endpoint and let Iroh migrate paths without dropping transfers.
+                if let Some(task) = listener.take() {
+                    task.abort();
+                }
+                self.link.write().unwrap().addr.set_ip(ip);
+                {
+                    let mut s = self.state.lock().unwrap();
+                    s.gate = Gate::default();
+                    s.pending = None;
+                    s.hints.clear();
+                }
+                self.endpoint().network_change().await;
+            } else if ip != *self.address().ip() || self.endpoint().is_closed() {
                 let key = self.state.lock().unwrap().session.key().clone();
                 if let Ok(link) = Link::open(key, ip, self.relay.clone()).await {
                     let old = std::mem::replace(&mut *self.link.write().unwrap(), link);
@@ -184,5 +198,29 @@ async fn offline_resets_access() -> Result<()> {
     assert!(a.lease(peer).is_ok());
     assert!(!a.state.lock().unwrap().access[&peer].info);
     a.store.shutdown().await?;
+    Ok(())
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn observe_path() -> Result<()> {
+    let t = tempfile::tempdir()?;
+    let a = super::tests::device(t.path().join("a")).await?;
+    let b = super::tests::device(t.path().join("b")).await?;
+    a.remember(b.id)?;
+    b.remember(a.id)?;
+    a.hint(b.id, b.address());
+    for _ in 0..2 {
+        let (conn, _) = a.trusted(b.id, json!({"op":"ping"}), WAIT).await?;
+        let status = a.command(json!({"op":"state"})).await?;
+        assert_eq!(status["peers"][0]["route"], "direct");
+        assert!(status["peers"][0]["latency"].is_u64());
+        conn.close(0u32.into(), b"ok");
+        a.command(json!({"op":"networkChange"})).await?;
+    }
+    for node in [a, b] {
+        node.endpoint().close().await;
+        node.store.shutdown().await?;
+    }
     Ok(())
 }

@@ -54,3 +54,5 @@ Windows ekran kaynağı ve sınırlı giriş · Geliştiriliyor. Standart Edit m
 Cloud · Yerel ve üçüncü cihazdan izinli sürüm çoğaltma Linux döngü ağında test edildi. Aynı boyutta bozuk içerik reddedilir. Üç fiziksel cihaz ve otomatik çoğaltma bekliyor.
 
 Senkronizasyon · İki tarafta izin verilirse karşılıklı uygulama Linux testinden geçti. Silme yayılmaz. Aynı dosyada çakışmada yerel içerik ve gelen sürüm korunur.
+
+Ağ · Son seçilmiş doğrudan/relay yolu ve QUIC RTT ölçülüyor. Yerel sinyal testi geçti. Gerçek relay, CGNAT ve Wi-Fi/mobil geçiş sınanmadı.

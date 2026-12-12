@@ -82,6 +82,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   final relay = TextEditingController();
   bool loading = false, polling = false, foreground = true;
   int page = 0;
+  int? networkId;
   Timer? timer;
   final invite = ValueNotifier<String?>(null);
 
@@ -146,7 +147,14 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         final power = await const MethodChannel(
           'taiga/platform',
         ).invokeMapMethod<String, dynamic>('power');
-        if (power != null) await command('power', power);
+        if (power != null) {
+          final nextId = power['networkId'] as int?;
+          if (networkId != nextId) {
+            networkId = nextId;
+            await command('networkChange');
+          }
+          await command('power', power);
+        }
       }
       final next = await command('state') as Map;
       if (mounted) {
@@ -381,7 +389,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               ? ' · Düzenleme'
               : device['sharing']
               ? ' · Okuma'
-              : ''}\n${online && device['latency'] != null ? "${device['latency']} ms" : stamp(device['last'])}",
+              : ''}\n${online && device['latency'] != null ? "${device['route'] == 'relay'
+                    ? 'Relay'
+                    : device['route'] == 'direct'
+                    ? 'Doğrudan'
+                    : 'QUIC'} · ${device['latency']} ms RTT" : stamp(device['last'])}",
         ),
         onTap: () => setState(() {
           selected = id;

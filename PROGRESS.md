@@ -61,3 +61,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.15 Cloud yerel yükleme, eski sürümü Gelenlere alma, izinli cihazlar arası doğrudan çoğaltma. Üç düğüm ve sürüm testleri geçti. Farklı ağlarda aktarım bekliyor.
 
 0.4.16 İki uçta çalışma alanına uygula seçeneği ile karşılıklı eşitleme ve çakışmada farklı adla kurtarma eklendi. İki Linux testi geçti. Çökme aralığı SECURITY.md içinde.
+
+0.4.17 Iroh yol ve RTT ölçümü, dört eşle sınırlı paralel ping ve Android ağ değişimi sinyali eklendi. observe_path yerel testi geçti.
