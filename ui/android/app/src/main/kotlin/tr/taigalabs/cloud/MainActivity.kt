@@ -68,11 +68,22 @@ class MainActivity : FlutterActivity() {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
         }.isSuccess)
     }
+    private var reader: MediaReader? = null
     private var started = false
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "taiga/platform").setMethodCallHandler { call, result ->
+            if (call.method == "media") {
+                result.success(runCatching {
+                    reader?.close()
+                    val request = org.json.JSONObject(requireNotNull(call.argument<String>("request")))
+                    val current = MediaReader(this, request)
+                    reader = current
+                    current.show(request.getString("kind"))
+                }.onFailure { reader?.close() }.isSuccess)
+                return@setMethodCallHandler
+            }
             if (call.method == "silence") {
                 silence()
                 result.success(null)
@@ -175,6 +186,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() { super.onResume(); enableDiscovery() }
     override fun onPause() {
+        reader?.close()
+        reader = null
         silence()
         if (multicast?.isHeld == true) multicast?.release()
         super.onPause()

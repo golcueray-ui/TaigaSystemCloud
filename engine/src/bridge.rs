@@ -375,3 +375,29 @@ mod desktop_capture {
         assert!(action(&json!({"points":[120,0,90,400]})).is_none());
     }
 }
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_tr_taigalabs_cloud_MediaReader_readRange(
+    mut env: jni::JNIEnv,
+    _: jni::objects::JObject,
+    request: jni::objects::JString,
+) -> jni::sys::jbyteArray {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<_> {
+        let text = String::from(env.get_string(&request)?);
+        let mut req: Value = serde_json::from_str(&text)?;
+        req["op"] = json!(if req["peer"].is_null() {
+            "local"
+        } else {
+            "range"
+        });
+        req["action"] = json!("range");
+        let result = dispatch(&serde_json::to_vec(&req)?)?;
+        let bytes = data_encoding::BASE64
+            .decode(result["data"].as_str().context("Veri yok")?.as_bytes())?;
+        Ok(env.byte_array_from_slice(&bytes)?.into_raw())
+    }))
+    .ok()
+    .and_then(Result::ok)
+    .unwrap_or(std::ptr::null_mut())
+}

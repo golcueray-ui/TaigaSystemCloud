@@ -62,3 +62,7 @@ navigation_privacy geçti. Bilinmeyen eş ve geçersiz yol reddedildi, geçmiş 
 archive_scope testinde UTF-8 dosya adları, boş alt klasör, ZIP oluşturma/açma, hedef çakışması ve gerçek üst dizin kaçış girdili arşivin reddi geçti. Büyük arşiv, cihaz yetersiz alanı ve Windows özel yol testleri bekliyor.
 
 Son ZIP entegrasyonu sonrasında önceki app::tests::paired_transfer tekrar geçti. Cargo fmt --check ve Linux app kitaplığı/testleri için Clippy -D warnings temiz. Bu oturumun hedefli testleri tam uygulama, Flutter, platform, tam test paketi veya paketleme çalışması değildir.
+
+## 0.5.0-dev
+
+media_addresses geçti. Aynı bulut makinesindeki iki özel IPv4 adresine bağlanan Iroh uçlarıyla izin reddi, aralık sonunda kısa okuma, tek istek üst sınırı ve değişmiş dosya reddi denendi. Örnek baytlar codec testi değildir. MediaReader.kt tek başına Android API 35 tip kontrolünden geçti. JNI ve oynatma cihaz bekliyor.

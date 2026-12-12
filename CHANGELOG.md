@@ -1,5 +1,9 @@
 # Değişiklikler
 
+## 0.5.0-dev · yayımlanmadı
+
+İzinli aralık okuma, Android medya ve belge görüntüleme kaynakları.
+
 ## 0.4.0-dev · yayımlanmadı
 
 Kalıcı kuyruk, çalışma alanı, izinli Cloud, Restic kurtarma, tek yönlü eşitleme, özel relay seçeneği ve çevrimdışı mod. Android ekran paylaşımı ve Flutter panelleri platform testi bekliyor.

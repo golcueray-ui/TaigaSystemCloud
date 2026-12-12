@@ -351,6 +351,7 @@ impl Node {
                 tmp.persist_noclobber(dst.join(name.rsplit('/').next().context("Ad yok")?))?;
                 Ok(json!({"bytes":n,"hash":hash.to_hex().to_string()}))
             }
+            "range" => media::range(&root, field(req, "path")?, req),
             "preview" => preview(&root, field(req, "path")?),
             "import" => {
                 ensure!(req["area"] == "workspace", "Çalışma klasörü gerekli");

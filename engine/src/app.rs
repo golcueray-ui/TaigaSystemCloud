@@ -3,6 +3,7 @@ mod cloud;
 mod devices;
 mod jobs;
 mod library;
+mod media;
 mod network;
 mod places;
 mod recovery;
@@ -378,6 +379,10 @@ impl Node {
                         json!({"rows":root.list(path)?,"editable":can_edit})
                     }
                     "edit" => self.remote_edit(id, &req)?,
+                    "range" => {
+                        root.check(path)?;
+                        media::range(&root.dir, path, &req)?
+                    }
                     "preview" => {
                         root.check(path)?;
                         library::preview(&root.dir, path)?
@@ -733,7 +738,7 @@ impl Node {
             }
             "places" => self.places(&msg),
             "local" => self.local_file(&msg),
-            "browse" | "edit" | "preview" => {
+            "range" | "browse" | "edit" | "preview" => {
                 let (_, v) = self.trusted(peer()?, msg, WAIT).await?;
                 Ok(v)
             }

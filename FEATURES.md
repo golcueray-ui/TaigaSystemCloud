@@ -1,4 +1,4 @@
-# TaigaSystemCloud · 0.4.0-dev
+# TaigaSystemCloud · 0.5.0-dev
 
 Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Android üzerinde tamamlanmış ürün testi yok. Ayrıntılar [TESTING.md](TESTING.md) ve [SECURITY.md](SECURITY.md) içinde.
 
@@ -26,3 +26,5 @@ Durumlar yalnız belirtilen alt işlevler için geçerlidir. Windows veya Androi
 | Windows uygulama paketi | Geliştiriliyor | JAR var, EXE bekliyor |
 | Şifreli kimlik, yeniden başlatmada kalıcılık, güven iptali ve yabancı kimliği reddetme | Otomatik test edildi | CLI, işletim sistemi deposu bekliyor |
 | Karşılıklı tam kimlik eşleştirmesi ve iki yönlü LAN ping | Otomatik test edildi | Linux üzerinde iki süreç, fiziksel ağ ve grafik arayüz bekliyor |
+
+0.5 · İki özel IP arasında 256 KiB sınırlı aralık okuma testi geçti. Android yerel ve uzak fotoğraf, PDF ve medya oynatma kaynağı eklendi. Codec ve JNI doğrulanmadı.

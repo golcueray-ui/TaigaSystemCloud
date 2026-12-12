@@ -1,4 +1,4 @@
-# Devam noktası · 0.4.0-dev · 2026-12-12
+# Devam noktası · 0.5.0-dev · 2026-12-12
 ## Güncel durum · feature/bootstrap
 
 Son çalışma 6c662ad üzerindeki dört kaydedilmemiş ağ değişikliğinden başladı. Ağ durdurma 288b89c ile kaydedildi. Sonraki kod ve kanıtlar aşağıda. 0.4.1–0.4.22 ifadeleri tek geliştirme sürümünün çalışma adımlarıdır. Yayın yapılmadı. main korunuyor. Kullanıcı yeniden izin verene kadar tam derleme, paket, çapraz derleme, Actions, release ve ücretli işlem yok. Rust + Flutter kalıcı mimari. Java/Swing tarihsel.
@@ -81,3 +81,5 @@ Aşama 0 ön incelemesi ve aşama 1'in yerel doğrulama dilimi yapıldı. DEPEND
 **0.1 sonundaki hedef (tarihsel):** Ağ açmadan kalıcı cihaz kimliği. Önce cihaz açık anahtarı kimliği, sürümlü yetenek modeli ve anahtar sağlayıcı arayüzü. Android Keystore ve Windows kullanıcıya bağlı CNG sağlayıcısının kullanılabilirliğini kontrol et. Düz metin yedek anahtara düşme. Aynı cihaz yeniden başlatıldığında kimlik korunmalı, iki kurulum farklı olmalı, yanlış anahtar reddedilmeli, anahtar kaybında sessiz güven devri olmamalı. JVM sözleşme testleri ve platform testlerini ayır. Ardından iki uçlu LAN eşleşme deneyi.
 
 Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap. Referans cihazlar Galaxy S23 ve Windows 11 Ryzen 5 5500, RTX 3060 Ti, 16 GB, 1440p. Donanımı veya disk kapasitesini sabit varsayma. Gizlilik, ücretsiz kullanım, tek paket ve format güvenliği öncelikli.
+
+0.5 · İki özel IP arasında 256 KiB sınırlı aralık okuma testi geçti. Android yerel ve uzak fotoğraf, PDF ve medya oynatma kaynağı eklendi. Codec ve JNI doğrulanmadı.

@@ -412,6 +412,46 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
       return;
     }
     if (op == 'preview') {
+      final ext = file.split('.').last.toLowerCase();
+      final kind = ext == 'pdf'
+          ? 'pdf'
+          : const ['jpeg', 'jpg', 'webp', 'png', 'heic'].contains(ext)
+          ? 'image'
+          : const [
+              'mp4',
+              'm4a',
+              'mp3',
+              'wav',
+              'webm',
+              'mkv',
+              'ogg',
+              'flac',
+            ].contains(ext)
+          ? 'player'
+          : null;
+      if (Platform.isAndroid && kind != null) {
+        final args = <String, dynamic>{
+          'path': file,
+          'peer': widget.peer,
+          'area': area,
+          'action': 'range',
+          'offset': 0,
+          'count': 0,
+        };
+        final meta = await command(remote ? 'range' : 'local', args);
+        if (!mounted) return;
+        final ok = await const MethodChannel('taiga/platform')
+            .invokeMethod<bool>('media', {
+              'request': jsonEncode({
+                ...args,
+                'kind': kind,
+                'stamp': meta['stamp'],
+                'bytes': meta['bytes'],
+              }),
+            });
+        if (ok != true) throw StateError('Medya açılamadı');
+        return;
+      }
       final v = await request(op, file);
       if (mounted)
         await details(
