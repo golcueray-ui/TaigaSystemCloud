@@ -1,4 +1,5 @@
 //! Writes are restricted to a managed workspace. Normal disk shares stay read-only.
+mod archive;
 use super::*;
 use cap_std::fs::OpenOptions;
 use std::{
@@ -310,6 +311,9 @@ impl Node {
             _ => bail!("Geçersiz alan"),
         };
         match field(req, "action")? {
+            "zip" | "unzip" if req["area"] == "workspace" => {
+                archive::process(&root, &self.home, req)
+            }
             "list" => files::list(&root, field(req, "path")?),
             "chunk" | "export" => {
                 use std::io::{Seek, SeekFrom};

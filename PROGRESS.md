@@ -71,3 +71,5 @@ Kullanıcı telefon üzerinden çalışıyor. PC istemeden bulut testlerini yap.
 0.4.20 Telefonu çaldırma isteklerinde ayrı izin, yerel yanıt ve hız sınırı eklendi. Rust testi geçti. Fiziksel ses ve Windows sayaçları doğrulanmadı.
 
 0.4.21 Favoriler, isteğe bağlı son 12 konum ve eş iptali temizliği eklendi. navigation_privacy testi geçti.
+
+0.4.22 zip 9.9.0 ile yerel ZIP oluşturma/açma, UTF-8 içerik ve dizin kaçışı reddi geçti. Sadece ek bağımlılıklar incelendi. Flutter platform testi yok.

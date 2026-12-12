@@ -64,3 +64,5 @@ Kurtarma · Temiz Linux profilinde ayrı anahtar kopyasıyla tek dosya geri geti
 Cihazlar · Android önde ve normal ses modundayken çaldırma, Windows CPU/RAM/pil kaynak kodu hazır. Linux izin testi ve CPU matematiği geçti. Ortam ölçümü yok.
 
 Konumlar · Alan ve eşe göre yerel favoriler ve isteğe bağlı geçmiş Rust testinden geçti. Flutter kullanım testi yok.
+
+ZIP · Çalışma alanında güvenli geçici hedef, çakışma reddi ve açma sınırları Linux testinden geçti. ZIP64 ve mobil cihaz testleri bekliyor.

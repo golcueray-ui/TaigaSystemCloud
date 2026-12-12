@@ -365,6 +365,21 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
   }
 
   void action(String op, [String file = '']) => run(() async {
+    if (op == 'zip' || op == 'unzip') {
+      final initial = op == 'zip'
+          ? '$file.zip'
+          : file.substring(0, file.length - 4);
+      final dest = await ask(
+        context,
+        op == 'zip' ? 'Yeni ZIP yolu' : 'Yeni klasör yolu',
+        initial,
+      );
+      if (dest != null) {
+        await request(op, file, {'dest': dest});
+        await load();
+      }
+      return;
+    }
     if (op == 'tree') {
       if (!await details(
         context,
@@ -610,6 +625,18 @@ class _FilePaneState extends State<FilePane> with Operations<FilePane> {
                                   value: 'preview',
                                   child: Text('Önizle'),
                                 ),
+                              if (editable && !remote) ...[
+                                const PopupMenuItem(
+                                  value: 'zip',
+                                  child: Text('ZIP oluştur'),
+                                ),
+                                if (!folder &&
+                                    name.toLowerCase().endsWith('.zip'))
+                                  const PopupMenuItem(
+                                    value: 'unzip',
+                                    child: Text('Yeni klasöre aç'),
+                                  ),
+                              ],
                               if (editable) ...const [
                                 PopupMenuItem(
                                   value: 'copy',

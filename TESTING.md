@@ -58,3 +58,5 @@ cache_retains_resumable_jobs ve reopen_partial_blob geçti. Boşaltma işleminde
 ring_requires_consent gerçek Iroh çiftinde izin yokken ret, izinli talepte yerel onay yanıtı, bir dakika içinde ikinci çağrı reddi ve CPU sayaç farkları ile geçti. Onay testte taklit edildi. Telefonun ses üretmesi, Windows sayaç okumaları ve Android yaşam döngüsü henüz denenmedi.
 
 navigation_privacy geçti. Bilinmeyen eş ve geçersiz yol reddedildi, geçmiş varsayılan olarak kapalı kaldı, tekrarlanan konum tekilleştirildi ve güven iptali sonrası eşe ait favori yüklenmedi.
+
+archive_scope testinde UTF-8 dosya adları, boş alt klasör, ZIP oluşturma/açma, hedef çakışması ve gerçek üst dizin kaçış girdili arşivin reddi geçti. Büyük arşiv, cihaz yetersiz alanı ve Windows özel yol testleri bekliyor.

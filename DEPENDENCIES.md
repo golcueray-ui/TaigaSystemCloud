@@ -51,3 +51,7 @@ cargo-audit 0.23.0 taramasında ilk age denemesi x25519-dalek üzerinden curve25
 Restic v0.20.0 CLI BSD-2-Clause. Uygulama sadece kendi dizinindeki engines/restic(.exe) yolunu kullanır. Linux testi için doğrulanmış hazır motor geçici dizindeydi. Dağıtımda sabit sürüm, doğrulanmış imza ve sağlama toplamı ile motoru ekle. Rest Server ayrı bir isteğe bağlı HTTPS depo hedefi. Iroh tabanlı çoğaltma için ikinci Syncthing kimliği eklenmedi. Serde 1.0.230 MIT veya Apache-2.0 kuyruk için doğrudan kullanılır.
 
 0.4 klasör taşıma işlemleri için zaten Cargo.lock içinde bulunan rustix 1.1.6 doğrudan kullanılır. Linux ve Android hedeflerinde fs özelliğiyle renameat2 NOREPLACE, Windows tarafında mevcut windows-sys 0.61.2 MoveFileExW. Kilide yeni paket eklenmedi. Sürüm güncellemesinde hedef testleri ve duyuru kontrolü gerekli.
+
+### 0.4 yerel ZIP
+
+[zip-rs/zip2](https://github.com/zip-rs/zip2) 9.9.0 (MIT), varsayılan özellikler kapalı, deflate-flate2-zlib-rs etkin. Akış tabanlı ZIP ve Deflate desteği, ayrı süreç yok. Cargo.lock ekleri crc32fast 1.5.6, flate2 1.1.11 ve typed-path 0.13.0 (MIT veya Apache-2.0), zlib-rs 0.6.9 (Zlib) ve hedefe bağlı nix 0.32.0 (MIT). Yerel RustSec kayıtlarında zip için 9.0.5, zlib-rs için 0.4.0 ve nix için 0.23.0 düzeltme eşikleri geçiliyor. Yalnız eklenen paketler incelendi. Dağıtım öncesi güncel denetim gerekli.
